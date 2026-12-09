@@ -49,6 +49,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
   local costMap = {}
   local timeMap = {}
   local hasEstimateMap = {}
+  local hasMissingTimeMap = {}
   local usedNonFlightMap = {}
   local prev = {}
   local prevMode = {}
@@ -60,12 +61,14 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
       costMap[node] = 0
       timeMap[node] = 0
       hasEstimateMap[node] = false
+      hasMissingTimeMap[node] = false
       usedNonFlightMap[node] = false
       unvisited[node] = true
     end
   end
   score[endNode] = 99999999
   hasEstimateMap[endNode] = false
+  hasMissingTimeMap[endNode] = false
   usedNonFlightMap[endNode] = false
   unvisited[endNode] = true
   score[startNode] = 0
@@ -91,12 +94,13 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
       for neighbor, data in pairs(edges[current]) do
         local travelMode = data.mode or "flight"
         if IsModeAllowed(travelMode, settings) then
+          local legTime = data.time or 0
           neighbors[neighbor] = {
             cost = data.cost or 0,
-            time = data.time or 0,
+            time = legTime,
             waitTime = data.waitTime or 0,
             mode = travelMode,
-            isEstimated = data.isEstimated ~= false
+            isEstimated = (legTime > 0) and (data.isEstimated == true) or false
           }
         end
       end
@@ -105,12 +109,13 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
     if current == startNode and liveCosts then
       for neighbor, liveCost in pairs(liveCosts) do
         local existing = neighbors[neighbor]
+        local legTime = existing and existing.time or 0
         neighbors[neighbor] = {
           cost = liveCost,
-          time = existing and existing.time or 0,
+          time = legTime,
           waitTime = existing and existing.waitTime or 0,
           mode = "flight",
-          isEstimated = existing and existing.isEstimated or true
+          isEstimated = (legTime > 0) and (existing and existing.isEstimated == true) or false
         }
       end
     end
@@ -118,6 +123,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
     for neighbor, data in pairs(neighbors) do
       if unvisited[neighbor] then
         local legTotalTime, edgeWeight = SmartFlight_GetLegMetrics(data, modeCriterion)
+        local legMissingTime = (data.time or 0) <= 0
 
         if edgeWeight then
           local altScore = score[current] + edgeWeight
@@ -126,6 +132,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
             costMap[neighbor] = costMap[current] + data.cost
             timeMap[neighbor] = timeMap[current] + (legTotalTime or 0)
             hasEstimateMap[neighbor] = hasEstimateMap[current] or data.isEstimated
+            hasMissingTimeMap[neighbor] = hasMissingTimeMap[current] or legMissingTime
             usedNonFlightMap[neighbor] = usedNonFlightMap[current] or (data.mode ~= "flight")
             prev[neighbor] = current
             prevMode[neighbor] = data.mode
@@ -156,6 +163,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
     totalCost = costMap[endNode],
     totalTime = timeMap[endNode],
     hasEstimatedTime = hasEstimateMap[endNode],
+    hasMissingTime = hasMissingTimeMap[endNode],
     usedNonFlight = usedNonFlightMap[endNode]
   }
 end

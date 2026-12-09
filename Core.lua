@@ -247,11 +247,16 @@ local function ScanTaxiMap()
       if destName and cost and cost > 0 then
         currentLiveCosts[destName] = cost
         local existing = SmartFlightDB.edges[currentOrigin][destName]
+        local recordedTime = existing and existing.time or 0
+        local isEst = false
+        if existing and existing.isEstimated == true and recordedTime > 0 then
+          isEst = true
+        end
         SmartFlightDB.edges[currentOrigin][destName] = {
           cost = cost,
-          time = existing and existing.time or 0,
+          time = recordedTime,
           mode = "flight",
-          isEstimated = existing and existing.isEstimated ~= false or true
+          isEstimated = isEst
         }
       end
     end
@@ -304,15 +309,19 @@ function TaxiNodeOnButtonEnter(button)
     GameTooltip:AddLine("|cff00ff00[SmartFlight] Next layover hop toward " .. trip.finalDestination .. "!|r")
   end
 
-  -- 1. Direktsträckan som användaren hovrar över
+  -- 1. Hovered direct route
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("|cffaaaaaa[SmartFlight] Direct flight: " .. FormatMoney(directCost or 0) .. "|r")
+  GameTooltip:AddLine("|cffffd100[SmartFlight] Direct|r")
+  GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(directCost or 0) .. "|r")
   if directTime > 0 then
-    local estTag = directEstimated and " (est.)" or " (exact)"
-    GameTooltip:AddLine("|cffaaaaaaTime: " .. FormatTime(directTime) .. estTag .. "|r")
+    local isDirectEst = directData and directData.isEstimated == true
+    local directTag = isDirectEst and "est." or "exact"
+    GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(directTime) .. "|r |cffaaaaaa(" .. directTag .. ")|r")
+  else
+    GameTooltip:AddLine("  Time: |cffaaaaaaUnknown|r")
   end
 
-  -- 2. Separat sektion för föreslagen snabbare/billigare rutt
+  -- 2. Separate section for suggested faster/cheaper split route
   local criterion = SmartFlightDB.settings.optimizeFor or "cheapest"
   local best = SmartFlight_FindOptimalPath(currentOrigin, destName, SmartFlightCharDB.knownNodes, currentLiveCosts,
       criterion)
@@ -351,34 +360,42 @@ function TaxiNodeOnButtonEnter(button)
 
     GameTooltip:AddLine(" ")
     if criterion == "fastest" then
-      GameTooltip:AddLine("|cff00ccff[SmartFlight] Faster split ticket (rebook at stop):|r")
+      GameTooltip:AddLine("|cff66ccff[SmartFlight] Split Ticket (Fastest)|r")
     else
-      GameTooltip:AddLine("|cff00ff00[SmartFlight] Cheaper split ticket (rebook at stop):|r")
+      GameTooltip:AddLine("|cff33ff66[SmartFlight] Split Ticket (Cheapest)|r")
     end
 
-    GameTooltip:AddLine("Stop: |cffffffff" .. viaText .. "|r (new ticket)")
+    GameTooltip:AddLine("  Stop: |cffffffff" .. viaText .. "|r |cffaaaaaa(new ticket)|r")
 
     if savedCopper > 0 then
-      GameTooltip:AddLine("Cost: |cff00ff00" .. FormatMoney(best.totalCost) .. "|r (Saves |cff00ff00" ..
-                              FormatMoney(savedCopper) .. "|r)")
+      GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(best.totalCost) .. "|r |cff33ff66(-" ..
+                              FormatMoney(savedCopper) .. ")|r")
     elseif savedCopper < 0 then
-      GameTooltip:AddLine("Cost: |cffffaa00" .. FormatMoney(best.totalCost) .. "|r (+" ..
-                              FormatMoney(math.abs(savedCopper)) .. ")")
+      GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(best.totalCost) .. "|r |cffffaa00(+" ..
+                              FormatMoney(math.abs(savedCopper)) .. ")|r")
     else
-      GameTooltip:AddLine("Cost: |cffffffff" .. FormatMoney(best.totalCost) .. "|r (Same price)")
+      GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(best.totalCost) .. "|r |cffaaaaaa(same)|r")
     end
 
+    -- Show partial time when at least one leg has unknown travel time
+    local hasMissingLegTime = best.hasMissingTime or best.hasUnknownTime
     if best.totalTime and best.totalTime > 0 then
-      local estTag = (best.hasEstimatedTime or directEstimated) and " |cffaaaaaa(est.)|r" or " |cff00ff00(exact)|r"
-      if directTime > 0 then
-        local sign = timeDiff >= 0 and "+" or "-"
-        GameTooltip:AddLine("Time: " .. FormatTime(best.totalTime) .. " (" .. sign .. FormatTime(math.abs(timeDiff)) ..
-                                ")" .. estTag)
+      if hasMissingLegTime then
+        GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) ..
+                                "|r |cffffaa00(partial, missing leg time)|r")
       else
-        GameTooltip:AddLine("Time: " .. FormatTime(best.totalTime) .. estTag)
+        local estTag = best.hasEstimatedTime and "est." or "exact"
+        if directTime > 0 then
+          local sign = timeDiff >= 0 and "+" or "-"
+          local diffColor = timeDiff <= 0 and "|cff33ff66" or "|cffffaa00"
+          GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diffColor .. "(" .. sign ..
+                                  FormatTime(math.abs(timeDiff)) .. ")|r |cffaaaaaa(" .. estTag .. ")|r")
+        else
+          GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r |cffaaaaaa(" .. estTag .. ")|r")
+        end
       end
     else
-      GameTooltip:AddLine("Time: |cffaaaaaaUnknown time|r")
+      GameTooltip:AddLine("  Time: |cff888888Unknown|r")
     end
   end
 

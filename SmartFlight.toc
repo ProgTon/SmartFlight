@@ -2,7 +2,7 @@
 ## Title: SmartFlight
 ## Notes: Finds the cheapest and fastest flight paths, boat, zeppelin, and tram routes — and tracks your saved gold and travel time.
 ## Author: Anton Karlsson (Prixzy)
-## Version: 0.6.0
+## Version: 0.7.0
 ## SavedVariables: SmartFlightDB
 ## SavedVariablesPerCharacter: SmartFlightCharDB
 ## IconTexture: Interface\AddOns\SmartFlight\logo

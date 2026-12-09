@@ -2,26 +2,39 @@
 
 All notable changes to **SmartFlight** are documented in this file.
 
+## [0.7.0] - 2026-12-09
+
+### Changed
+
+- Improved flight tooltip layout with clearer sections for Direct flights and Split Ticket routes (`Cost`, `Time`, `Stop`, and cost difference indicators).
+- Refined travel-time status labels so unmeasured routes show `Unknown` instead of `est.`, and split-ticket routes with missing leg times display `(partial, missing leg time)`.
+
 ## [0.6.0]
-* Added default `waitTime` buffers for non-flight transport modes (`120s` for boats and zeppelins, `45s` for Deeprun Tram) and automatic migration for existing saved edges in `Database.lua`.
-* Updated `Router.lua` (`SmartFlight_GetLegMetrics` and `SmartFlight_FindOptimalPath`) so `Fastest` mode includes `waitTime` in route weights and total time while skipping edges without known travel time.
-* Separated direct flight details from suggested split-ticket routes in the flight map tooltip (`Core.lua`), displaying `Time:` (including `waitTime` and `Unknown time` fallback) under both sections and clarifying layover stops (`Stop: ... (new ticket)`).
+
+- Added default `waitTime` buffers for non-flight transport modes (`120s` for boats and zeppelins, `45s` for Deeprun Tram) and automatic migration for existing saved edges in `Database.lua`.
+- Updated `Router.lua` (`SmartFlight_GetLegMetrics` and `SmartFlight_FindOptimalPath`) so `Fastest` mode includes `waitTime` in route weights and total time while skipping edges without known travel time.
+- Separated direct flight details from suggested split-ticket routes in the flight map tooltip (`Core.lua`), displaying `Time:` (including `waitTime` and `Unknown time` fallback) under both sections and clarifying layover stops (`Stop: ... (new ticket)`).
 
 ## [0.5.0]
-* Added a compact flight map side panel (`SmartFlightTaxiPanel`) next to `TaxiFrame` for toggling `Cheapest` / `Fastest` modes, transport toggles (`Boats`, `Deeprun Tram`, `Zeppelins`), and viewing total saved copper.
-* Added custom addon logo integration on the flight map panel (`logo.tga` / `.toc` metadata updates).
-* Added a fallback tooltip status line showing direct cost and estimated/exact flight time even when no faster or cheaper multi-hop detour applies.
+
+- Added a compact flight map side panel (`SmartFlightTaxiPanel`) next to `TaxiFrame` for toggling `Cheapest` / `Fastest` modes, transport toggles (`Boats`, `Deeprun Tram`, `Zeppelins`), and viewing total saved copper.
+- Added custom addon logo integration on the flight map panel (`logo.tga` / `.toc` metadata updates).
+- Added a fallback tooltip status line showing direct cost and estimated/exact flight time even when no faster or cheaper multi-hop detour applies.
 
 ## [0.4.0]
-* Expanded `Database.lua` across Eastern Kingdoms and Kalimdor (Alliance & Horde), including flight paths, boats, zeppelins, the Deeprun Tram, and connecting walks.
-* Added `/sf export` to print learned exact flight routes (`isEstimated = false`) to chat for easy database contribution.
+
+- Expanded `Database.lua` across Eastern Kingdoms and Kalimdor (Alliance & Horde), including flight paths, boats, zeppelins, the Deeprun Tram, and connecting walks.
+- Added `/sf export` to print learned exact flight routes (`isEstimated = false`) to chat for easy database contribution.
 
 ## [0.3.0]
-* Added automatic flight duration tracking upon landing and multi-hop layover reminders/trip tracking.
-* Integrated multi-hop route comparisons, cost/time differences, and `(est.)` / `(exact)` tags into the flight map tooltip.
+
+- Added automatic flight duration tracking upon landing and multi-hop layover reminders/trip tracking.
+- Integrated multi-hop route comparisons, cost/time differences, and `(est.)` / `(exact)` tags into the flight map tooltip.
 
 ## [0.2.0]
-* Added Dijkstra-based multi-hop pathfinding and support for `cheapest` and `fastest` optimization criteria plus transport toggles (`/sf`).
+
+- Added Dijkstra-based multi-hop pathfinding and support for `cheapest` and `fastest` optimization criteria plus transport toggles (`/sf`).
 
 ## [0.1.0]
-* Initial SmartFlight addon setup and *WoW Forever* (v1.60.1) compatibility fixes (`## Interface` set to `16001`, Lua modulo compatibility, and `ADDON_LOADED` event handling).
+
+- Initial SmartFlight addon setup and _WoW Forever_ (v1.60.1) compatibility fixes (`## Interface` set to `16001`, Lua modulo compatibility, and `ADDON_LOADED` event handling).
