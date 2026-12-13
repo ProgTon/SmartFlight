@@ -1,0 +1,27 @@
+# SmartFlight — agent notes
+
+Follow the shared rules in `../wow-addon-kit/AGENTS.md` (clone
+https://github.com/ProgTon/wow-addon-kit next to this repo if it's missing).
+
+- **Target client:** WoW Forever (`## Interface: 16001`, Lua 5.1). Read
+  `../wow-addon-kit/flavors/forever/README.md` before using any WoW API.
+- **Architecture:** `docs/addon-architecture.md` — read it first, and update it in the same
+  change when behavior, files, SavedVariables or hooks change. Its "Known issues" list is the
+  backlog of sensitive areas.
+- **Releases:** `docs/release-workflow.md`. A pushed tag publishes to CurseForge.
+
+## Current focus
+
+Finish the original feature: on hover, show the cheaper split-ticket route, money saved and
+time lost. Don't extend the secondary features (fastest mode, transports, stats, side panel)
+unless asked.
+
+## Checks
+
+```sh
+../wow-addon-kit/scripts/check.sh      # syntax, luacheck, LuaLS, plugin validator, tests
+lua5.1 tests/test_router.lua           # route-search tests only
+../wow-addon-kit/scripts/deploy.sh     # copy to the game for in-game testing
+```
+
+`Router.lua` is pure logic: change it with tests. `Core.lua` needs in-game testing.

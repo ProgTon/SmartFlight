@@ -1,7 +1,8 @@
 # OS & editor
 .DS_Store
 Thumbs.db
-.vscode/
+.vscode/*
+!.vscode/extensions.json
 .idea/
 
 # Local / temporary

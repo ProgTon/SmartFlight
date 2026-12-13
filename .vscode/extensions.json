@@ -1,0 +1,4 @@
+{
+  "recommendations": ["sumneko.lua", "JohnnyMorganz.stylua"],
+  "unwantedRecommendations": ["ketho.wow-api"]
+}
