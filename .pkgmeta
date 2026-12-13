@@ -1,0 +1,21 @@
+# CurseForge packaging config: https://support.curseforge.com/support/solutions/articles/9000197952
+# The ZIP must contain only what the game needs, in a folder matching SmartFlight.toc.
+package-as: SmartFlight
+
+ignore:
+  # Git, editor and CI files
+  - .github
+  - .vscode
+  - .gitignore
+  - .mailmap
+  # Agent instructions and development docs
+  - AGENTS.md
+  - CLAUDE.md
+  - README.md
+  - docs
+  # Local checks and tests
+  - tests
+  - .luarc.json
+  - .luacheckrc
+  - stylua.toml
+  - .deployignore
