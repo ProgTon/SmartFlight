@@ -19,3 +19,9 @@ ignore:
   - .luacheckrc
   - stylua.toml
   - .deployignore
+
+# CurseForge shows this file as the release's changelog (instead of commit messages).
+# It holds only the version being released; CHANGELOG.md keeps the full history.
+manual-changelog:
+  filename: RELEASE_NOTES.md
+  markup-type: markdown
