@@ -9,6 +9,8 @@ a pushed tag needs the owner's explicit approval (see `../wow-addon-kit/AGENTS.m
 - Pushing a tag makes CurseForge build a ZIP from that commit. Pushes without a tag don't build.
 - `.pkgmeta` packages the files as `SmartFlight/` and leaves out development files (docs, tests,
   agent and tool config, dotfiles).
+- The CurseForge changelog for each file is `RELEASE_NOTES.md` (`manual-changelog` in `.pkgmeta`):
+  the notes for that version only. `CHANGELOG.md` keeps the full history.
 - A plain version tag (`v0.8.0`) is expected to become a **release** file. Tags containing
   `alpha` or `beta` are expected to become alpha/beta files (not used so far; verify the file
   type on CurseForge after first use).
@@ -21,16 +23,18 @@ a pushed tag needs the owner's explicit approval (see `../wow-addon-kit/AGENTS.m
 
 ## Release steps
 
-An agent may prepare steps 1–3 and suggest the version; the owner does 4–6.
+An agent may prepare steps 1–4 and suggest the version; the owner does 5–7.
 
 1. Move `## [Unreleased]` entries in `CHANGELOG.md` to `## [x.y.z] - YYYY-MM-DD`.
-2. Set `## Version: x.y.z` in `SmartFlight.toc`.
-3. Run `../wow-addon-kit/scripts/check.sh`; test the deployed build in game.
-4. Commit: `chore: release vx.y.z`, merge to `main`.
-5. Tag and push: `git tag vx.y.z && git push origin vx.y.z`. **This publishes.**
-6. On CurseForge: check the new file (type, game version), download it, and confirm the ZIP
-   holds one `SmartFlight/` folder with only `SmartFlight.toc`, `*.lua`, `logo.tga`,
-   `CHANGELOG.md`, `LICENSE`.
+2. Replace the contents of `RELEASE_NOTES.md` with that version's section, under the heading
+   `# SmartFlight x.y.z`. If this is skipped, CurseForge shows the previous version's notes.
+3. Set `## Version: x.y.z` in `SmartFlight.toc`.
+4. Run `../wow-addon-kit/scripts/check.sh`; test the deployed build in game.
+5. Commit: `chore: release vx.y.z`, merge to `main`.
+6. Tag and push: `git tag vx.y.z && git push origin vx.y.z`. **This publishes.**
+7. On CurseForge: check the new file (type, game version, changelog), download it, and confirm
+   the ZIP holds one `SmartFlight/` folder with only `SmartFlight.toc`, `*.lua`, `logo.tga`,
+   `CHANGELOG.md`, `RELEASE_NOTES.md`, `LICENSE`.
 
 ## History notes
 
