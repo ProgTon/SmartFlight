@@ -18,9 +18,12 @@ time lost.
 Decided:
 - **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections are to be
   removed (data, settings, toggles, `/sf` commands, panel checkboxes). Don't fix or extend them.
+- **Fastest mode stays.**
 
-Don't extend the other secondary features (fastest mode, stats, trip reminders, side panel)
-unless asked.
+Don't extend the other secondary features (stats, trip reminders, side panel) unless asked.
+
+Before changing addon code, check whether the owner has unpushed local work (e.g. an updated
+`Database.lua` with measured flight times) and build on it rather than replacing it.
 
 ## Checks
 
