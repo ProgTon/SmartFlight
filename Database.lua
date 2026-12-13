@@ -1,829 +1,134 @@
-SmartFlight_DefaultData = {
-  -- =========================================================================
-  -- ALLIANCE: EASTERN KINGDOMS
-  -- =========================================================================
-  ["Stormwind"] = {
-    ["Sentinel Hill"] = {
-      cost = 45,
-      time = 75,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Lakeshire"] = {
-      cost = 90,
-      time = 110,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Darkshire"] = {
-      cost = 297,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge"] = {
-      cost = 45,
-      time = 130,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge (Tram)"] = {
-      cost = 0,
-      time = 90,
-      mode = "tram",
-      isEstimated = true
-    },
-    ["Menethil Harbor"] = {
-      cost = 342,
-      time = 210,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Booty Bay"] = {
-      cost = 540,
-      time = 240,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Nethergarde Keep"] = {
-      cost = 450,
-      time = 200,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Southshore"] = {
-      cost = 630,
-      time = 330,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Ironforge"] = {
-    ["Stormwind"] = {
-      cost = 45,
-      time = 130,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stormwind (Tram)"] = {
-      cost = 0,
-      time = 90,
-      mode = "tram",
-      isEstimated = true
-    },
-    ["Thelsamar"] = {
-      cost = 90,
-      time = 95,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Menethil Harbor"] = {
-      cost = 225,
-      time = 95,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Refuge Pointe"] = {
-      cost = 450,
-      time = 195,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Southshore"] = {
-      cost = 450,
-      time = 205,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Aerie Peak"] = {
-      cost = 540,
-      time = 250,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Chillwind Camp"] = {
-      cost = 630,
-      time = 285,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Light's Hope Chapel"] = {
-      cost = 900,
-      time = 370,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Darkshire"] = {
-      cost = 1980,
-      time = 245,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Booty Bay"] = {
-      cost = 2250,
-      time = 370,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Stormwind (Tram)"] = {
-    ["Stormwind"] = {
-      cost = 0,
-      time = 35,
-      mode = "walk",
-      isEstimated = true
-    },
-    ["Ironforge (Tram)"] = {
-      cost = 0,
-      time = 90,
-      mode = "tram",
-      isEstimated = true
-    }
-  },
-  ["Ironforge (Tram)"] = {
-    ["Ironforge"] = {
-      cost = 0,
-      time = 35,
-      mode = "walk",
-      isEstimated = true
-    },
-    ["Stormwind (Tram)"] = {
-      cost = 0,
-      time = 90,
-      mode = "tram",
-      isEstimated = true
-    }
-  },
-  ["Sentinel Hill"] = {
-    ["Stormwind"] = {
-      cost = 45,
-      time = 75,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Darkshire"] = {
-      cost = 180,
-      time = 85,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Lakeshire"] = {
-      cost = 180,
-      time = 120,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Booty Bay"] = {
-      cost = 450,
-      time = 195,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Lakeshire"] = {
-    ["Stormwind"] = {
-      cost = 90,
-      time = 110,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Darkshire"] = {
-      cost = 150,
-      time = 65,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sentinel Hill"] = {
-      cost = 180,
-      time = 120,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Morgan's Vigil"] = {
-      cost = 180,
-      time = 70,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Darkshire"] = {
-    ["Stormwind"] = {
-      cost = 297,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Lakeshire"] = {
-      cost = 150,
-      time = 65,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sentinel Hill"] = {
-      cost = 180,
-      time = 85,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Booty Bay"] = {
-      cost = 360,
-      time = 165,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Nethergarde Keep"] = {
-      cost = 270,
-      time = 105,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Menethil Harbor"] = {
-      cost = 2727,
-      time = 250,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge"] = {
-      cost = 1980,
-      time = 245,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Menethil Harbor"] = {
-    ["Ironforge"] = {
-      cost = 225,
-      time = 95,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stormwind"] = {
-      cost = 342,
-      time = 210,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Thelsamar"] = {
-      cost = 180,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Refuge Pointe"] = {
-      cost = 270,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Southshore"] = {
-      cost = 270,
-      time = 125,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Darkshire"] = {
-      cost = 2727,
-      time = 250,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Auberdine"] = {
-      cost = 0,
-      time = 240,
-      mode = "boat",
-      isEstimated = true
-    },
-    ["Theramore"] = {
-      cost = 0,
-      time = 240,
-      mode = "boat",
-      isEstimated = true
-    }
-  },
-  ["Southshore"] = {
-    ["Menethil Harbor"] = {
-      cost = 270,
-      time = 125,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Refuge Pointe"] = {
-      cost = 180,
-      time = 80,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Aerie Peak"] = {
-      cost = 180,
-      time = 85,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Chillwind Camp"] = {
-      cost = 270,
-      time = 100,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge"] = {
-      cost = 450,
-      time = 205,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stormwind"] = {
-      cost = 630,
-      time = 330,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Refuge Pointe"] = {
-    ["Menethil Harbor"] = {
-      cost = 270,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Southshore"] = {
-      cost = 180,
-      time = 80,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Aerie Peak"] = {
-      cost = 180,
-      time = 90,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge"] = {
-      cost = 450,
-      time = 195,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Booty Bay"] = {
-    ["Darkshire"] = {
-      cost = 360,
-      time = 165,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sentinel Hill"] = {
-      cost = 450,
-      time = 195,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stormwind"] = {
-      cost = 540,
-      time = 240,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ironforge"] = {
-      cost = 2250,
-      time = 370,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ratchet"] = {
-      cost = 0,
-      time = 210,
-      mode = "boat",
-      isEstimated = true
-    }
-  },
+function SmartFlight_GetPlayerFaction()
+  local faction = UnitFactionGroup and UnitFactionGroup("player")
+  if faction == "Alliance" or faction == "Horde" then
+    return faction
+  end
+  return nil
+end
 
-  -- =========================================================================
-  -- ALLIANCE & NEUTRAL: KALIMDOR
-  -- =========================================================================
-  ["Auberdine"] = {
-    ["Menethil Harbor"] = {
-      cost = 0,
-      time = 240,
-      mode = "boat",
-      isEstimated = true
-    },
-    ["Rut'theran Village"] = {
-      cost = 0,
-      time = 150,
-      mode = "boat",
-      isEstimated = true
-    },
-    ["Astranaar"] = {
-      cost = 270,
-      time = 165,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stonetalon Peak"] = {
-      cost = 450,
-      time = 190,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Nijel's Point"] = {
-      cost = 630,
-      time = 290,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Feathermoon"] = {
-      cost = 900,
-      time = 460,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Theramore"] = {
-      cost = 1350,
-      time = 580,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Rut'theran Village"] = {
-    ["Auberdine"] = {
-      cost = 0,
-      time = 150,
-      mode = "boat",
-      isEstimated = true
-    }
-  },
-  ["Astranaar"] = {
-    ["Auberdine"] = {
-      cost = 270,
-      time = 165,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stonetalon Peak"] = {
-      cost = 270,
-      time = 120,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Talrendis Point"] = {
-      cost = 270,
-      time = 145,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Theramore"] = {
-      cost = 900,
-      time = 380,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Theramore"] = {
-    ["Menethil Harbor"] = {
-      cost = 0,
-      time = 240,
-      mode = "boat",
-      isEstimated = true
-    },
-    ["Thalanaar"] = {
-      cost = 360,
-      time = 160,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Gadgetzan"] = {
-      cost = 540,
-      time = 175,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Astranaar"] = {
-      cost = 900,
-      time = 380,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Nijel's Point"] = {
-      cost = 900,
-      time = 330,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ratchet"] = {
-      cost = 0,
-      time = 180,
-      mode = "walk",
-      isEstimated = true
-    }
-  },
-  ["Gadgetzan"] = {
-    ["Theramore"] = {
-      cost = 540,
-      time = 175,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Thalanaar"] = {
-      cost = 360,
-      time = 150,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ratchet"] = {
-      cost = 630,
-      time = 240,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Crossroads"] = {
-      cost = 720,
-      time = 290,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Orgrimmar"] = {
-      cost = 900,
-      time = 350,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Ratchet"] = {
-    ["Booty Bay"] = {
-      cost = 0,
-      time = 210,
-      mode = "boat",
-      isEstimated = true
-    },
-    ["Crossroads"] = {
-      cost = 90,
-      time = 65,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Orgrimmar"] = {
-      cost = 270,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Gadgetzan"] = {
-      cost = 630,
-      time = 240,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Theramore"] = {
-      cost = 0,
-      time = 180,
-      mode = "walk",
-      isEstimated = true
-    }
-  },
+function SmartFlight_GetFactionDefaultData(faction)
+  faction = faction or SmartFlight_GetPlayerFaction()
+  if type(SmartFlight_DefaultData) ~= "table" or not faction then
+    return nil
+  end
+  return SmartFlight_DefaultData[faction]
+end
 
-  -- =========================================================================
-  -- HORDE: KALIMDOR & EASTERN KINGDOMS
-  -- =========================================================================
-  ["Orgrimmar"] = {
-    ["Crossroads"] = {
-      cost = 180,
-      time = 110,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ratchet"] = {
-      cost = 270,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Thunder Bluff"] = {
-      cost = 450,
-      time = 210,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Splintertree Post"] = {
-      cost = 270,
-      time = 105,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sun Rock Retreat"] = {
-      cost = 450,
-      time = 220,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Gadgetzan"] = {
-      cost = 900,
-      time = 350,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Undercity"] = {
-      cost = 0,
-      time = 210,
-      mode = "zeppelin",
-      isEstimated = true
-    },
-    ["Grom'gol"] = {
-      cost = 0,
-      time = 220,
-      mode = "zeppelin",
-      isEstimated = true
-    }
-  },
-  ["Crossroads"] = {
-    ["Orgrimmar"] = {
-      cost = 180,
-      time = 110,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Ratchet"] = {
-      cost = 90,
-      time = 65,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Camp Taurajo"] = {
-      cost = 180,
-      time = 90,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Thunder Bluff"] = {
-      cost = 270,
-      time = 135,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sun Rock Retreat"] = {
-      cost = 270,
-      time = 140,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Splintertree Post"] = {
-      cost = 270,
-      time = 145,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Freewind Post"] = {
-      cost = 450,
-      time = 185,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Gadgetzan"] = {
-      cost = 720,
-      time = 290,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Thunder Bluff"] = {
-    ["Crossroads"] = {
-      cost = 270,
-      time = 135,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Camp Taurajo"] = {
-      cost = 180,
-      time = 95,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Orgrimmar"] = {
-      cost = 450,
-      time = 210,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Sun Rock Retreat"] = {
-      cost = 360,
-      time = 155,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Freewind Post"] = {
-      cost = 450,
-      time = 190,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Gadgetzan"] = {
-      cost = 810,
-      time = 310,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Undercity"] = {
-    ["The Sepulcher"] = {
-      cost = 90,
-      time = 95,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Tarren Mill"] = {
-      cost = 180,
-      time = 130,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Hammerfall"] = {
-      cost = 450,
-      time = 220,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Grom'gol"] = {
-      cost = 0,
-      time = 210,
-      mode = "zeppelin",
-      isEstimated = true
-    },
-    ["Orgrimmar"] = {
-      cost = 0,
-      time = 210,
-      mode = "zeppelin",
-      isEstimated = true
-    },
-    ["Booty Bay"] = {
-      cost = 1800,
-      time = 540,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Tarren Mill"] = {
-    ["Undercity"] = {
-      cost = 180,
-      time = 130,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["The Sepulcher"] = {
-      cost = 180,
-      time = 115,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Hammerfall"] = {
-      cost = 270,
-      time = 125,
-      mode = "flight",
-      isEstimated = true
-    }
-  },
-  ["Grom'gol"] = {
-    ["Booty Bay"] = {
-      cost = 180,
-      time = 85,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Stonard"] = {
-      cost = 270,
-      time = 140,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Kargath"] = {
-      cost = 540,
-      time = 240,
-      mode = "flight",
-      isEstimated = true
-    },
-    ["Undercity"] = {
-      cost = 0,
-      time = 210,
-      mode = "zeppelin",
-      isEstimated = true
-    },
-    ["Orgrimmar"] = {
-      cost = 0,
-      time = 220,
-      mode = "zeppelin",
-      isEstimated = true
-    }
-  }
-}
+function SmartFlight_GetEdgesTable(createIfMissing, faction)
+  faction = faction or SmartFlight_GetPlayerFaction()
+  if type(SmartFlightDB) ~= "table" or not faction then
+    return nil
+  end
+
+  if type(SmartFlightDB.edges) ~= "table" then
+    if not createIfMissing then
+      return nil
+    end
+    SmartFlightDB.edges = {}
+  end
+
+  if type(SmartFlightDB.edges[faction]) ~= "table" then
+    if not createIfMissing then
+      return nil
+    end
+    SmartFlightDB.edges[faction] = {}
+  end
+
+  return SmartFlightDB.edges[faction]
+end
+
+function SmartFlight_GetEdge(fromNode, toNode, faction)
+  local edges = SmartFlight_GetEdgesTable(false, faction)
+  if not edges or not fromNode or not toNode then
+    return nil
+  end
+  local fromEdges = edges[fromNode]
+  return fromEdges and fromEdges[toNode] or nil
+end
+
+function SmartFlight_SetEdge(fromNode, toNode, data, faction)
+  local edges = SmartFlight_GetEdgesTable(true, faction)
+  if not edges or not fromNode or not toNode or type(data) ~= "table" then
+    return nil
+  end
+
+  if type(edges[fromNode]) ~= "table" then
+    edges[fromNode] = {}
+  end
+
+  edges[fromNode][toNode] = data
+  return data
+end
+
+local function SmartFlight_GetDefaultWaitTime(info)
+  if type(info) ~= "table" then
+    return 0
+  end
+  if info.waitTime ~= nil then
+    return info.waitTime
+  end
+  if info.mode == "boat" or info.mode == "zeppelin" then
+    return 120
+  elseif info.mode == "tram" then
+    return 45
+  end
+  return 0
+end
+
+local function SmartFlight_PopulateFactionDefaults(faction)
+  local factionDefaults = SmartFlight_GetFactionDefaultData(faction)
+  local factionEdges = SmartFlight_GetEdgesTable(true, faction)
+  if type(factionDefaults) ~= "table" or not factionEdges then
+    return
+  end
+
+  for fromNode, destinations in pairs(factionDefaults) do
+    if type(destinations) == "table" then
+      if type(factionEdges[fromNode]) ~= "table" then
+        factionEdges[fromNode] = {}
+      end
+      for toNode, info in pairs(destinations) do
+        if type(info) == "table" then
+          local existing = factionEdges[fromNode][toNode]
+          if not existing then
+            factionEdges[fromNode][toNode] = {
+              cost = info.cost or 0,
+              time = info.time or 0,
+              mode = info.mode or "flight",
+              waitTime = info.waitTime
+            }
+          else
+            if info.time and info.time > 0 then
+              existing.time = info.time
+            end
+            if info.mode then
+              existing.mode = info.mode
+            end
+            if info.waitTime ~= nil and existing.waitTime == nil then
+              existing.waitTime = info.waitTime
+            end
+            existing.isEstimated = nil
+          end
+        end
+      end
+    end
+  end
+end
 
 function SmartFlight_InitDB()
   if not SmartFlightDB then
     SmartFlightDB = {
-      edges = {},
+      edges = {
+        Alliance = {},
+        Horde = {}
+      },
       settings = {
         optimizeFor = "cheapest", -- "cheapest" | "fastest"
         allowBoat = true,
         allowZeppelin = true,
         allowTram = true,
-        allowWalk = true
+        allowWalk = true,
+        showSplitSuggestions = true
       },
       stats = {
         totalCopperSaved = 0,
@@ -840,7 +145,19 @@ function SmartFlight_InitDB()
       allowBoat = true,
       allowZeppelin = true,
       allowTram = true,
-      allowWalk = true
+      allowWalk = true,
+      showSplitSuggestions = true
+    }
+  end
+
+  SmartFlightDB.settings.secondsPerUnit = nil
+
+  if not SmartFlightDB.stats then
+    SmartFlightDB.stats = {
+      totalCopperSaved = 0,
+      totalTimeSaved = 0,
+      totalExtraTime = 0,
+      tripsCount = 0
     }
   end
 
@@ -849,58 +166,98 @@ function SmartFlight_InitDB()
       knownNodes = {},
       activeTrip = nil
     }
+  elseif not SmartFlightCharDB.knownNodes then
+    SmartFlightCharDB.knownNodes = {}
   end
 
-  -- Populate missing routes from the default dataset without overwriting learned exact times
-  for fromNode, destinations in pairs(SmartFlight_DefaultData) do
-    if not SmartFlightDB.edges[fromNode] then
-      SmartFlightDB.edges[fromNode] = {}
-    end
-    for toNode, info in pairs(destinations) do
-      if not SmartFlightDB.edges[fromNode][toNode] then
-        SmartFlightDB.edges[fromNode][toNode] = {
-          cost = info.cost,
-          time = info.time,
-          mode = info.mode or "flight",
-          isEstimated = info.isEstimated ~= false
-        }
-      end
-    end
+  if type(SmartFlight_DefaultData) == "table" then
+    SmartFlight_PopulateFactionDefaults("Alliance")
+    SmartFlight_PopulateFactionDefaults("Horde")
   end
 
-  -- Apply default waitTime values to new and migrated edges
   if type(SmartFlight_ApplyDefaultWaitTimes) == "function" then
     SmartFlight_ApplyDefaultWaitTimes()
   end
 end
 
--- Get default wait time in seconds for non-flight edges
-local function SmartFlight_GetDefaultWaitTime(info)
-  if info.waitTime ~= nil then
-    return info.waitTime
-  end
-  if info.mode == "boat" or info.mode == "zeppelin" then
-    return 120
-  elseif info.mode == "tram" then
-    return 45
-  end
-  return 0
-end
-
 -- Populate waitTime on new and existing SavedVariables edges
 function SmartFlight_ApplyDefaultWaitTimes()
-  if not SmartFlightDB or not SmartFlightDB.edges then
+  if type(SmartFlight_DefaultData) ~= "table" or not SmartFlightDB or type(SmartFlightDB.edges) ~= "table" then
     return
   end
 
-  for fromNode, destinations in pairs(SmartFlight_DefaultData) do
-    if SmartFlightDB.edges[fromNode] then
-      for toNode, info in pairs(destinations) do
-        local edge = SmartFlightDB.edges[fromNode][toNode]
-        if edge and edge.waitTime == nil then
-          edge.waitTime = SmartFlight_GetDefaultWaitTime(info)
+  for faction, destinationsByFrom in pairs(SmartFlight_DefaultData) do
+    local factionEdges = SmartFlightDB.edges[faction]
+    if type(destinationsByFrom) == "table" and type(factionEdges) == "table" then
+      for fromNode, destinations in pairs(destinationsByFrom) do
+        if type(destinations) == "table" and type(factionEdges[fromNode]) == "table" then
+          for toNode, info in pairs(destinations) do
+            local edge = factionEdges[fromNode][toNode]
+            if edge and edge.waitTime == nil then
+              edge.waitTime = SmartFlight_GetDefaultWaitTime(info)
+            end
+          end
         end
       end
     end
   end
+end
+
+local function SF_GetFactionTotalRoutes()
+  local faction = SmartFlight_GetPlayerFaction()
+  local factionDefaults = SmartFlight_GetFactionDefaultData(faction)
+  if type(factionDefaults) ~= "table" then
+    return 0, faction or "Unknown"
+  end
+
+  local total = 0
+  for _, destinations in pairs(factionDefaults) do
+    if type(destinations) == "table" then
+      for _, info in pairs(destinations) do
+        if type(info) == "table" then
+          total = total + 1
+        end
+      end
+    end
+  end
+
+  return total, faction or "Unknown"
+end
+
+function SmartFlight_CountTimedRoutes()
+  local factionEdges = SmartFlight_GetEdgesTable(false)
+  if not factionEdges then
+    return 0, 0
+  end
+
+  local timedCount = 0
+  local savedTotalCount = 0
+
+  for _, destinations in pairs(factionEdges) do
+    if type(destinations) == "table" then
+      for _, info in pairs(destinations) do
+        if type(info) == "table" then
+          savedTotalCount = savedTotalCount + 1
+          if info.time and info.time > 0 then
+            timedCount = timedCount + 1
+          end
+        end
+      end
+    end
+  end
+
+  return timedCount, savedTotalCount
+end
+
+function SmartFlight_LogExactRoutes(reason)
+  if type(SmartFlight_CountTimedRoutes) ~= "function" then
+    return
+  end
+
+  local timedCount, savedTotalCount = SmartFlight_CountTimedRoutes()
+  local factionTotal = SF_GetFactionTotalRoutes()
+
+  DEFAULT_CHAT_FRAME:AddMessage(string.format(
+      "|cff00ff00[SmartFlight]|r (%s) Timed: |cffffffff%d|r | Saved Edges: |cffffffff%d|r | Faction Total: |cffffffff%d|r",
+      reason or "Event", timedCount, savedTotalCount, factionTotal))
 end

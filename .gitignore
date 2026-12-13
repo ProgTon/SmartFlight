@@ -8,3 +8,5 @@ Thumbs.db
 # Local / temporary
 *.bak
 *.tmp
+
+sync.ps1

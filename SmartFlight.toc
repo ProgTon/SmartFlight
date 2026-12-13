@@ -7,6 +7,7 @@
 ## SavedVariablesPerCharacter: SmartFlightCharDB
 ## IconTexture: Interface\AddOns\SmartFlight\logo
 
+SmartFlight_ForeverData.lua
 Database.lua
 Router.lua
 Core.lua

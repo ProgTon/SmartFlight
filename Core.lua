@@ -1,6 +1,7 @@
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 local currentOrigin = nil
 local currentLiveCosts = {}
@@ -12,7 +13,31 @@ local modeButton = nil
 local boatCheck = nil
 local tramCheck = nil
 local zeppCheck = nil
+local splitCheck = nil
 local statsLabel = nil
+
+local function GetCurrentFactionEdges(createIfMissing)
+  if type(SmartFlight_GetEdgesTable) == "function" then
+    return SmartFlight_GetEdgesTable(createIfMissing)
+  end
+  local faction = UnitFactionGroup and UnitFactionGroup("player")
+  if not SmartFlightDB or not faction then
+    return nil
+  end
+  if type(SmartFlightDB.edges) ~= "table" then
+    if not createIfMissing then
+      return nil
+    end
+    SmartFlightDB.edges = {}
+  end
+  if type(SmartFlightDB.edges[faction]) ~= "table" then
+    if not createIfMissing then
+      return nil
+    end
+    SmartFlightDB.edges[faction] = {}
+  end
+  return SmartFlightDB.edges[faction]
+end
 
 local function FormatMoney(copper)
   local gold = math.floor(copper / 10000)
@@ -76,6 +101,9 @@ local function RefreshTaxiPanel()
   if zeppCheck then
     zeppCheck:SetChecked(cfg.allowZeppelin and true or false)
   end
+  if splitCheck then
+    splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)
+  end
 
   if statsLabel then
     statsLabel:SetText("Saved: " .. FormatMoney(stats.totalCopperSaved or 0))
@@ -117,8 +145,8 @@ local function EnsureTaxiPanel()
 
   taxiPanel = CreateFrame("Frame", "SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(165)
-  taxiPanel:SetHeight(148)
-  taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 4, -12)
+  taxiPanel:SetHeight(170)
+  taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
   if taxiPanel.SetBackdrop then
     taxiPanel:SetBackdrop({
       bgFile = "Interface/Tooltips/UI-Tooltip-Background",
@@ -171,6 +199,12 @@ local function EnsureTaxiPanel()
     return SmartFlightDB.settings.allowZeppelin
   end, function(v)
     SmartFlightDB.settings.allowZeppelin = v
+  end)
+
+  splitCheck = CreateCheckOption(taxiPanel, "Split Routes", -120, function()
+    return SmartFlightDB.settings.showSplitSuggestions ~= false
+  end, function(v)
+    SmartFlightDB.settings.showSplitSuggestions = v
   end)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -236,8 +270,13 @@ local function ScanTaxiMap()
   if not currentOrigin then
     return
   end
-  if not SmartFlightDB.edges[currentOrigin] then
-    SmartFlightDB.edges[currentOrigin] = {}
+
+  local edges = GetCurrentFactionEdges(true)
+  if not edges then
+    return
+  end
+  if not edges[currentOrigin] then
+    edges[currentOrigin] = {}
   end
 
   for i = 1, numNodes do
@@ -246,23 +285,25 @@ local function ScanTaxiMap()
       local cost = TaxiNodeCost(i)
       if destName and cost and cost > 0 then
         currentLiveCosts[destName] = cost
-        local existing = SmartFlightDB.edges[currentOrigin][destName]
-        local recordedTime = existing and existing.time or 0
-        local isEst = false
-        if existing and existing.isEstimated == true and recordedTime > 0 then
-          isEst = true
-        end
-        SmartFlightDB.edges[currentOrigin][destName] = {
+        local existing = edges[currentOrigin][destName]
+        local recordedTime = (existing and existing.time and existing.time > 0) and existing.time or 0
+        local mode = (existing and existing.mode) or "flight"
+        local waitTime = existing and existing.waitTime or nil
+
+        edges[currentOrigin][destName] = {
           cost = cost,
           time = recordedTime,
-          mode = "flight",
-          isEstimated = isEst
+          mode = mode,
+          waitTime = waitTime
         }
       end
     end
   end
 
   CheckActiveTripOnMapOpen()
+  if type(SmartFlight_LogExactRoutes) == "function" then
+    SmartFlight_LogExactRoutes("FP Open")
+  end
 end
 
 local function GetEdgeTravelTime(edge)
@@ -283,6 +324,42 @@ local function GetEdgeTotalTime(edge)
   return GetEdgeTravelTime(edge) + GetEdgeWaitTime(edge)
 end
 
+local function AppendDebugTooltip(index, destName, directCost, directData, directTime, best, criterion, showSplit,
+    isBetter)
+  local cfg = SmartFlightDB and SmartFlightDB.settings
+  if not cfg or not cfg.debugMode then
+    return
+  end
+
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine("|cffff55ff[SmartFlight Debug]|r")
+  GameTooltip:AddLine(string.format("  Node #%d: |cffffffff%s|r -> |cffffffff%s|r", index or -1,
+      tostring(currentOrigin), tostring(destName)))
+  GameTooltip:AddLine(string.format("  LiveCost: |cffffffff%s|r | Crit: |cffffffff%s|r | SplitCfg: |cffffffff%s|r",
+      tostring(directCost), tostring(criterion), tostring(showSplit)))
+
+  if directData then
+    GameTooltip:AddLine(string.format("  DB Edge: cost=%s, time=%s, wait=%s, mode=%s", tostring(directData.cost),
+        tostring(directData.time), tostring(directData.waitTime or 0), tostring(directData.mode)))
+  else
+    GameTooltip:AddLine("  DB Edge: |cffff6666nil|r")
+  end
+
+  GameTooltip:AddLine(string.format("  DirectTime: |cffffffff%s|r", tostring(directTime)))
+
+  if best then
+    local pathStr = best.path and table.concat(best.path, " > ") or "nil"
+    local modesStr = best.modes and table.concat(best.modes, ",") or "nil"
+    GameTooltip:AddLine(string.format("  BestPath (%d): |cffffffff%s|r", best.path and #best.path or 0, pathStr))
+    GameTooltip:AddLine(string.format("  BestModes: [%s] | isBetter: |cffffffff%s|r", modesStr, tostring(isBetter)))
+    GameTooltip:AddLine(string.format("  BestTotals: cost=%s, time=%s, unknownCost=%s, missingTime=%s",
+        tostring(best.totalCost), tostring(best.totalTime), tostring(best.hasUnknownCost),
+        tostring(best.hasMissingTime or best.hasUnknownTime)))
+  else
+    GameTooltip:AddLine("  BestPath: |cffff6666nil|r")
+  end
+end
+
 local orig_TaxiNodeOnButtonEnter = TaxiNodeOnButtonEnter
 function TaxiNodeOnButtonEnter(button)
   if orig_TaxiNodeOnButtonEnter then
@@ -299,9 +376,31 @@ function TaxiNodeOnButtonEnter(button)
 
   local destName = CleanNodeName(TaxiNodeName(index))
   local directCost = TaxiNodeCost(index)
-  local directData = SmartFlightDB.edges[currentOrigin] and SmartFlightDB.edges[currentOrigin][destName]
+  local edges = GetCurrentFactionEdges(true)
+  if edges and not edges[currentOrigin] then
+    edges[currentOrigin] = {}
+  end
+
+  if destName and directCost and directCost > 0 then
+    currentLiveCosts[destName] = directCost
+    if edges then
+      local existing = edges[currentOrigin][destName]
+      if not existing then
+        edges[currentOrigin][destName] = {
+          cost = directCost,
+          time = 0,
+          mode = "flight",
+          waitTime = nil
+        }
+      elseif (existing.cost or 0) <= 0 then
+        existing.cost = directCost
+      end
+    end
+  end
+
+  local directData = edges and edges[currentOrigin] and edges[currentOrigin][destName]
+  local effectiveDirectCost = (directCost and directCost > 0) and directCost or (directData and directData.cost) or 0
   local directTime = GetEdgeTotalTime(directData)
-  local directEstimated = directData and (directData.isEstimated ~= false) or true
 
   local trip = SmartFlightCharDB and SmartFlightCharDB.activeTrip
   if trip and trip.nextHop == destName then
@@ -312,11 +411,13 @@ function TaxiNodeOnButtonEnter(button)
   -- 1. Hovered direct route
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("|cffffd100[SmartFlight] Direct|r")
-  GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(directCost or 0) .. "|r")
+  if directData and directData.mode == "flight" and effectiveDirectCost <= 0 then
+    GameTooltip:AddLine("  Cost: |cffaaaaaaUnknown|r")
+  else
+    GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(effectiveDirectCost) .. "|r")
+  end
   if directTime > 0 then
-    local isDirectEst = directData and directData.isEstimated == true
-    local directTag = isDirectEst and "est." or "exact"
-    GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(directTime) .. "|r |cffaaaaaa(" .. directTag .. ")|r")
+    GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(directTime) .. "|r")
   else
     GameTooltip:AddLine("  Time: |cffaaaaaaUnknown|r")
   end
@@ -326,9 +427,13 @@ function TaxiNodeOnButtonEnter(button)
   local best = SmartFlight_FindOptimalPath(currentOrigin, destName, SmartFlightCharDB.knownNodes, currentLiveCosts,
       criterion)
 
+  local cfg = SmartFlightDB and SmartFlightDB.settings
+  local showSplit = (cfg == nil or cfg.showSplitSuggestions ~= false)
+
   local isBetter = false
-  if best and #best.path > 2 then
-    if criterion == "cheapest" and best.totalCost < directCost then
+  if showSplit and best and #best.path > 2 then
+    if criterion == "cheapest" and not best.hasUnknownCost and effectiveDirectCost > 0 and best.totalCost <
+        effectiveDirectCost then
       isBetter = true
     elseif criterion == "fastest" and directTime > 0 and best.totalTime > 0 and best.totalTime < directTime then
       isBetter = true
@@ -336,7 +441,7 @@ function TaxiNodeOnButtonEnter(button)
   end
 
   if isBetter then
-    local savedCopper = directCost - best.totalCost
+    local savedCopper = effectiveDirectCost - best.totalCost
     local timeDiff = (directTime > 0 and best.totalTime > 0) and (best.totalTime - directTime) or 0
 
     local viaList = {}
@@ -377,27 +482,25 @@ function TaxiNodeOnButtonEnter(button)
       GameTooltip:AddLine("  Cost: |cffffffff" .. FormatMoney(best.totalCost) .. "|r |cffaaaaaa(same)|r")
     end
 
-    -- Show partial time when at least one leg has unknown travel time
     local hasMissingLegTime = best.hasMissingTime or best.hasUnknownTime
     if best.totalTime and best.totalTime > 0 then
       if hasMissingLegTime then
         GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) ..
                                 "|r |cffffaa00(partial, missing leg time)|r")
+      elseif directTime > 0 then
+        local sign = timeDiff >= 0 and "+" or "-"
+        local diffColor = timeDiff <= 0 and "|cff33ff66" or "|cffffaa00"
+        GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diffColor .. "(" .. sign ..
+                                FormatTime(math.abs(timeDiff)) .. ")|r")
       else
-        local estTag = best.hasEstimatedTime and "est." or "exact"
-        if directTime > 0 then
-          local sign = timeDiff >= 0 and "+" or "-"
-          local diffColor = timeDiff <= 0 and "|cff33ff66" or "|cffffaa00"
-          GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diffColor .. "(" .. sign ..
-                                  FormatTime(math.abs(timeDiff)) .. ")|r |cffaaaaaa(" .. estTag .. ")|r")
-        else
-          GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r |cffaaaaaa(" .. estTag .. ")|r")
-        end
+        GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r")
       end
     else
       GameTooltip:AddLine("  Time: |cff888888Unknown|r")
     end
   end
+
+  AppendDebugTooltip(index, destName, effectiveDirectCost, directData, directTime, best, criterion, showSplit, isBetter)
 
   GameTooltip:Show()
 end
@@ -462,12 +565,13 @@ frame:SetScript("OnUpdate", function()
     wasOnTaxi = false
     if flightStartTime and currentOrigin and flightDestination then
       local elapsed = math.floor(GetTime() - flightStartTime)
-      if elapsed > 5 and SmartFlightDB.edges[currentOrigin] and SmartFlightDB.edges[currentOrigin][flightDestination] then
-        local edge = SmartFlightDB.edges[currentOrigin][flightDestination]
+      local edges = GetCurrentFactionEdges(true)
+      if elapsed > 5 and edges and edges[currentOrigin] and edges[currentOrigin][flightDestination] then
+        local edge = edges[currentOrigin][flightDestination]
         edge.time = elapsed
-        edge.isEstimated = false
-        DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[SmartFlight]|r Recorded exact flight time for " .. currentOrigin ..
-                                          " -> " .. flightDestination .. ": " .. FormatTime(elapsed))
+        DEFAULT_CHAT_FRAME:AddMessage(
+            "|cff00ff00[SmartFlight]|r Recorded flight time for " .. currentOrigin .. " -> " .. flightDestination ..
+                ": " .. FormatTime(elapsed))
       end
 
       local trip = SmartFlightCharDB and SmartFlightCharDB.activeTrip
@@ -499,10 +603,16 @@ frame:SetScript("OnUpdate", function()
   end
 end)
 
+local loggedLoginOnce = false
 frame:SetScript("OnEvent", function(self, event, arg1)
   if event == "ADDON_LOADED" and arg1 == "SmartFlight" then
     SmartFlight_InitDB()
     DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00SmartFlight|r loaded! Type |cffffff00/sf|r for stats & settings.")
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    if not loggedLoginOnce and type(SmartFlight_LogExactRoutes) == "function" then
+      loggedLoginOnce = true
+      SmartFlight_LogExactRoutes("Login")
+    end
   elseif event == "TAXIMAP_OPENED" then
     ScanTaxiMap()
   end
@@ -552,28 +662,22 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[SmartFlight]|r Include short walks: |cffffffff" ..
                                       (cfg.allowWalk and "ON" or "OFF") .. "|r.")
     return
-  elseif cmd == "export" then
-    local count = 0
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00=== SmartFlight Learned Exact Routes ===|r")
-    for fromNode, dests in pairs(SmartFlightDB.edges) do
-      for toNode, info in pairs(dests) do
-        if info.isEstimated == false and info.time and info.time > 0 then
-          count = count + 1
-          DEFAULT_CHAT_FRAME:AddMessage(string.format(
-              '["%s"] -> ["%s"] = { cost = %d, time = %d, mode = "%s", isEstimated = false }', fromNode, toNode,
-              info.cost or 0, info.time, info.mode or "flight"))
-        end
-      end
-    end
-    if count == 0 then
-      DEFAULT_CHAT_FRAME:AddMessage("No exact flight times recorded yet. Take a flight to record one!")
-    end
+  elseif cmd == "split" then
+    local current = cfg.showSplitSuggestions ~= false
+    cfg.showSplitSuggestions = not current
+    RefreshTaxiPanel()
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[SmartFlight]|r Split route suggestions: |cffffffff" ..
+                                      (cfg.showSplitSuggestions and "ON" or "OFF") .. "|r.")
     return
   elseif cmd == "debug" then
+    cfg.debugMode = not cfg.debugMode
+    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[SmartFlight]|r Debug tooltip mode: |cffffffff" ..
+                                      (cfg.debugMode and "ON" or "OFF") .. "|r.")
     DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00[SmartFlight Debug]|r Origin: " .. tostring(currentOrigin))
     local count = 0
-    if currentOrigin and SmartFlightDB.edges[currentOrigin] then
-      for _ in pairs(SmartFlightDB.edges[currentOrigin]) do
+    local edges = GetCurrentFactionEdges(false)
+    if currentOrigin and edges and edges[currentOrigin] then
+      for _ in pairs(edges[currentOrigin]) do
         count = count + 1
       end
     end
@@ -590,7 +694,9 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
   DEFAULT_CHAT_FRAME:AddMessage("Mode: |cffffffff" .. cfg.optimizeFor .. "|r | Boats: |cffffffff" ..
                                     (cfg.allowBoat and "ON" or "OFF") .. "|r | Tram: |cffffffff" ..
                                     (cfg.allowTram and "ON" or "OFF") .. "|r | Zepp: |cffffffff" ..
-                                    (cfg.allowZeppelin and "ON" or "OFF") .. "|r")
+                                    (cfg.allowZeppelin and "ON" or "OFF") .. "|r | Split: |cffffffff" ..
+                                    (cfg.showSplitSuggestions ~= false and "ON" or "OFF") .. "|r | Debug: |cffffffff" ..
+                                    (cfg.debugMode and "ON" or "OFF") .. "|r")
   DEFAULT_CHAT_FRAME:AddMessage(
-      "Commands: |cffffff00/sf cheapest|r, |cffffff00/sf fastest|r, |cffffff00/sf boat|r, |cffffff00/sf tram|r, |cffffff00/sf zeppelin|r, |cffffff00/sf export|r, |cffffff00/sf cancel|r")
+      "Commands: |cffffff00/sf cheapest|r, |cffffff00/sf fastest|r, |cffffff00/sf boat|r, |cffffff00/sf tram|r, |cffffff00/sf zeppelin|r, |cffffff00/sf split|r, |cffffff00/sf debug|r, |cffffff00/sf cancel|r")
 end

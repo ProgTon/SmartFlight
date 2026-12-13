@@ -37,38 +37,43 @@ end
 -- Finds the optimal path between startNode and endNode.
 -- criterion: "cheapest" (minimizes copper) or "fastest" (minimizes seconds including waitTime)
 function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, criterion)
-  local edges = SmartFlightDB.edges
-  local settings = SmartFlightDB.settings
+  local edges = type(SmartFlight_GetEdgesTable) == "function" and SmartFlight_GetEdgesTable(false) or nil
+  local settings = SmartFlightDB and SmartFlightDB.settings
+  if not settings then
+    return nil
+  end
   local modeCriterion = criterion or settings.optimizeFor or "cheapest"
 
-  if not edges[startNode] and not liveCosts then
+  if (not edges or not edges[startNode]) and not liveCosts then
     return nil
   end
 
   local score = {}
   local costMap = {}
   local timeMap = {}
-  local hasEstimateMap = {}
   local hasMissingTimeMap = {}
+  local hasUnknownCostMap = {}
   local usedNonFlightMap = {}
   local prev = {}
   local prevMode = {}
   local unvisited = {}
 
-  for node, _ in pairs(edges) do
-    if knownNodes[node] or node == startNode or node == endNode then
-      score[node] = 99999999
-      costMap[node] = 0
-      timeMap[node] = 0
-      hasEstimateMap[node] = false
-      hasMissingTimeMap[node] = false
-      usedNonFlightMap[node] = false
-      unvisited[node] = true
+  if edges then
+    for node, _ in pairs(edges) do
+      if knownNodes[node] or node == startNode or node == endNode then
+        score[node] = 99999999
+        costMap[node] = 0
+        timeMap[node] = 0
+        hasMissingTimeMap[node] = false
+        hasUnknownCostMap[node] = false
+        usedNonFlightMap[node] = false
+        unvisited[node] = true
+      end
     end
   end
   score[endNode] = 99999999
-  hasEstimateMap[endNode] = false
   hasMissingTimeMap[endNode] = false
+  hasUnknownCostMap[endNode] = false
   usedNonFlightMap[endNode] = false
   unvisited[endNode] = true
   score[startNode] = 0
@@ -90,7 +95,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
     unvisited[current] = nil
 
     local neighbors = {}
-    if edges[current] then
+    if edges and edges[current] then
       for neighbor, data in pairs(edges[current]) do
         local travelMode = data.mode or "flight"
         if IsModeAllowed(travelMode, settings) then
@@ -99,8 +104,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
             cost = data.cost or 0,
             time = legTime,
             waitTime = data.waitTime or 0,
-            mode = travelMode,
-            isEstimated = (legTime > 0) and (data.isEstimated == true) or false
+            mode = travelMode
           }
         end
       end
@@ -114,8 +118,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
           cost = liveCost,
           time = legTime,
           waitTime = existing and existing.waitTime or 0,
-          mode = "flight",
-          isEstimated = (legTime > 0) and (existing and existing.isEstimated == true) or false
+          mode = "flight"
         }
       end
     end
@@ -124,6 +127,7 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
       if unvisited[neighbor] then
         local legTotalTime, edgeWeight = SmartFlight_GetLegMetrics(data, modeCriterion)
         local legMissingTime = (data.time or 0) <= 0
+        local legUnknownCost = (data.mode == "flight") and ((data.cost or 0) <= 0)
 
         if edgeWeight then
           local altScore = score[current] + edgeWeight
@@ -131,8 +135,8 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
             score[neighbor] = altScore
             costMap[neighbor] = costMap[current] + data.cost
             timeMap[neighbor] = timeMap[current] + (legTotalTime or 0)
-            hasEstimateMap[neighbor] = hasEstimateMap[current] or data.isEstimated
             hasMissingTimeMap[neighbor] = hasMissingTimeMap[current] or legMissingTime
+            hasUnknownCostMap[neighbor] = hasUnknownCostMap[current] or legUnknownCost
             usedNonFlightMap[neighbor] = usedNonFlightMap[current] or (data.mode ~= "flight")
             prev[neighbor] = current
             prevMode[neighbor] = data.mode
@@ -162,8 +166,8 @@ function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, 
     modes = modes,
     totalCost = costMap[endNode],
     totalTime = timeMap[endNode],
-    hasEstimatedTime = hasEstimateMap[endNode],
     hasMissingTime = hasMissingTimeMap[endNode],
+    hasUnknownCost = hasUnknownCostMap[endNode],
     usedNonFlight = usedNonFlightMap[endNode]
   }
 end
