@@ -1,7 +1,25 @@
 # SmartFlight — agent notes
 
-Follow the shared rules in `../wow-addon-kit/AGENTS.md` (clone
-https://github.com/ProgTon/wow-addon-kit next to this repo if it's missing).
+Follow the shared rules in `../wow-addon-kit/AGENTS.md`.
+
+## Setup check (do this first)
+
+This repo depends on the kit repo **in a sibling folder**:
+
+```
+<parent>/
+├── SmartFlight/      (this repo)
+└── wow-addon-kit/    https://github.com/ProgTon/wow-addon-kit
+```
+
+1. If `../wow-addon-kit/AGENTS.md` doesn't exist, stop and get the kit before doing anything else:
+   - locally: `git clone https://github.com/ProgTon/wow-addon-kit.git ../wow-addon-kit`
+   - in a Claude Code cloud session: attach the `ProgTon/wow-addon-kit` repository (it's cloned
+     next to this one).
+2. If `../wow-addon-kit/vendor/forever/VERSION` doesn't exist, run
+   `../wow-addon-kit/flavors/forever/update-api.sh` (downloads the Forever API reference).
+
+Don't work around a missing kit by guessing its rules.
 
 - **Target client:** WoW Forever (`## Interface: 16001`, Lua 5.1). Read
   `../wow-addon-kit/flavors/forever/README.md` before using any WoW API.
