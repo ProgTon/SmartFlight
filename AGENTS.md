@@ -13,7 +13,13 @@ https://github.com/ProgTon/wow-addon-kit next to this repo if it's missing).
 ## Current focus
 
 Finish the original feature: on hover, show the cheaper split-ticket route, money saved and
-time lost. Don't extend the secondary features (fastest mode, transports, stats, side panel)
+time lost.
+
+Decided:
+- **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections are to be
+  removed (data, settings, toggles, `/sf` commands, panel checkboxes). Don't fix or extend them.
+
+Don't extend the other secondary features (fastest mode, stats, trip reminders, side panel)
 unless asked.
 
 ## Checks

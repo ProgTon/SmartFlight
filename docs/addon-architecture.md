@@ -11,6 +11,9 @@ much money it saves and how much time it costs.
 That is the core. Everything else (fastest mode, boats/zeppelins/tram, trip reminders,
 flight timing, stats, side panel) was added later and is secondary.
 
+**Decision:** SmartFlight will support flights only. Non-flight travel (boats, zeppelins,
+tram, walks) is to be removed; until then it's documented here as it exists.
+
 ## Files and load order
 
 From `SmartFlight.toc` (Interface `16001`, WoW Forever):
@@ -115,7 +118,7 @@ Sensitive areas first; check these before changing related code.
 1. **Onward-leg costs are guesses.** The game only reveals live costs from the flight master the
    player is standing at. The cost of every later leg comes from built-in estimates or from
    earlier visits. This limits how accurate the core feature can be.
-2. **Tram and walk transfer points are never used.** Nodes like `"Stormwind (Tram)"` are not
+2. **Tram and walk transfer points are never used** (moot once non-flight travel is removed). Nodes like `"Stormwind (Tram)"` are not
    flight masters, so they're never in `knownNodes`, and Dijkstra skips them. The Deeprun Tram
    option has no effect. (Boat and zeppelin edges only work where both ends share a name with a
    known flight master.)

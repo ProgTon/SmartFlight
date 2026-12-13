@@ -81,7 +81,7 @@ test("nodes the character doesn't know are not used as stops", function()
   eq(table.concat(r.path, ">"), "A>B", "path")
 end)
 
-test("disabled transport modes are skipped", function()
+test("disabled transport modes are skipped (delete with non-flight travel)", function()
   setDB({
     A = { B = edge(1000, 100), C = edge(0, 60, "boat", 120) },
     C = { B = edge(100, 60) },
@@ -91,7 +91,7 @@ test("disabled transport modes are skipped", function()
   eq(table.concat(r.path, ">"), "A>B", "path")
 end)
 
-test("fastest: waitTime counts toward total time", function()
+test("fastest: waitTime counts toward total time (delete with non-flight travel)", function()
   setDB({
     A = { B = edge(1000, 200), C = edge(0, 60, "boat", 120) },
     C = { B = edge(100, 60) },
@@ -127,7 +127,8 @@ test("no route returns nil", function()
   eq(SmartFlight_FindOptimalPath("A", "B", known("A", "B"), nil, "cheapest"), nil, "result")
 end)
 
--- Documents current behavior (see docs/addon-architecture.md, "Known issues"):
+-- Documents current behavior (see docs/addon-architecture.md, "Known issues").
+-- Delete this test when non-flight travel is removed.
 -- transfer points that are not flight masters, like "Stormwind (Tram)", are never
 -- in knownNodes, so routes through them are never found.
 test("current behavior: non-flight-master transfer nodes are never used", function()
