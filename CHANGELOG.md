@@ -7,6 +7,7 @@ All notable changes to **SmartFlight** are documented in this file.
 ### Added
 
 - SmartFlight window (`/sf`, or **More** on the flight map panel): the trip under way, totals, your recent split-ticket trips and settings. Movable, closes with Escape.
+- Minimap button (left-click: window, right-click: switch mode) and Titan Panel / LibDataBroker support showing what you've saved. Hide the minimap button in the window.
 - The flight map panel shows your next ticket during a split-ticket trip, with a **Not continuing** button.
 - Built-in flight times for both factions on WoW Forever, from the InFlight addon (MIT; see `THIRD-PARTY-NOTICES.md`).
 - Built-in flight path prices from the game's own data, so split tickets can be suggested before you've visited every flight master.
