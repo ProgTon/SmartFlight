@@ -2,7 +2,9 @@
 -- Source: InFlight by TotalPackage, Deranjata and LudiusMaximus (MIT),
 -- https://github.com/LudiusMaximus/InFlight. See THIRD-PARTY-NOTICES.md.
 -- Node names are flight master names before the first comma.
-SmartFlight_DefaultData = {
+local _, ns = ...
+
+ns.DefaultTimes = {
   ["Alliance"] = {
     ["Aerie Peak"] = {
       ["Booty Bay"] = {
