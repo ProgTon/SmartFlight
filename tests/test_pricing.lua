@@ -236,6 +236,18 @@ test("migration runs once", function()
   eq(ns.InitDB(), 0, "kept on second run")
 end)
 
+test("stale flight measurement is dropped at load", function()
+  fresh()
+  time = function() return 10000 end
+  SmartFlightCharDB.flight = { from = "Stormwind", to = "Ironforge", startTime = 10000 - 4000 }
+  ns.InitDB()
+  eq(SmartFlightCharDB.flight, nil, "stale flight")
+  SmartFlightCharDB.flight = { from = "Stormwind", to = "Ironforge", startTime = 10000 - 60 }
+  ns.InitDB()
+  eq(SmartFlightCharDB.flight.from, "Stormwind", "recent flight kept")
+  time = nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

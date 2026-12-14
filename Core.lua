@@ -9,12 +9,12 @@ frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
 frame:RegisterEvent("PLAYER_CONTROL_LOST")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
+frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip
-local flight = nil -- { from, to, startTime, speedFactor } while a flight is pending or in the air
 
 local taxiPanel, modeButton, splitCheck, statsLabel
 
@@ -391,7 +391,9 @@ local function OnTakeTaxiNode(index)
   if not currentOrigin or not dest then
     return
   end
-  flight = { from = currentOrigin, to = dest, startTime = GetTime(), speedFactor = ns.SpeedFactor() }
+  -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
+  -- GetTime) so the clock is still valid after a client restart.
+  SmartFlightCharDB.flight = { from = currentOrigin, to = dest, startTime = time(), speedFactor = ns.SpeedFactor() }
 
   local route = hoveredRoutes[dest]
   if route then
@@ -403,9 +405,9 @@ end
 
 -- Landing: record the measured time, then move the trip on.
 local function OnFlightEnded()
-  local f = flight
-  flight = nil
-  local elapsed = GetTime() - f.startTime
+  local f = SmartFlightCharDB.flight
+  SmartFlightCharDB.flight = nil
+  local elapsed = time() - f.startTime
   local stored, reason = ns.RecordTime(ns.PlayerSide(), f.from, f.to, elapsed, f.speedFactor)
   if stored then
     Debug(string.format("Recorded %s -> %s: %ds (stored %ds without boosts)", f.from, f.to, math.floor(elapsed),
@@ -434,12 +436,19 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     ScanTaxiMap()
   elseif event == "PLAYER_CONTROL_LOST" then
     -- The flight starts when the player loses control; more exact than the click.
-    if flight and GetTime() - flight.startTime < 10 then
-      flight.startTime = GetTime()
+    local f = SmartFlightCharDB and SmartFlightCharDB.flight
+    if f and time() - f.startTime < 10 then
+      f.startTime = time()
     end
   elseif event == "PLAYER_CONTROL_GAINED" then
-    if flight and not UnitOnTaxi("player") then
+    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
       OnFlightEnded()
+    end
+  elseif event == "PLAYER_ENTERING_WORLD" then
+    -- Landed during a loading screen or while logged out: the time can't be trusted.
+    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
+      Debug("Dropped the flight time measurement: landed while not watching.")
+      SmartFlightCharDB.flight = nil
     end
   end
 end)
