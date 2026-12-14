@@ -19,11 +19,14 @@ much time it costs.
 | 2026-12-14 | **Measured times always win.** Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
 | 2026-12-14 | **Prices are collected by players** (from each flight master map they open) unless a built-in source is found. Live prices always win over stored ones (reputation discounts change prices per character). |
+| 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
 
 ## Open questions
 
-1. **Price data source.** Does https://wago.tools/db2/TaxiPath list a WoW Forever (`wowf`, 1.60)
-   build, with a cost column? If yes, use it for built-in price estimates. (Owner checking.)
+1. **Price data source.** ✅ Answered 2026-12-14: https://wago.tools/db2/TaxiPath has WoW Forever
+   builds (newest seen: `1.60.1.71346`) with `FromTaxiNode`, `ToTaxiNode` and `Cost` (copper) per
+   direct flight path. Next: get `TaxiPath` and `TaxiNodes` (IDs → names) for that build, and
+   generate built-in segment prices. These are base prices; reputation discounts still apply in game.
 2. **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
    If so, split tickets win when the game picks a pricier route, and segment prices would let
    SmartFlight compute every price. Verify against collected prices.
