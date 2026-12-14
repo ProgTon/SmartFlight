@@ -1,263 +1,242 @@
-function SmartFlight_GetPlayerFaction()
-  local faction = UnitFactionGroup and UnitFactionGroup("player")
-  if faction == "Alliance" or faction == "Horde" then
-    return faction
+-- SavedVariables, built-in data lookups and migration. No UI.
+--
+-- Account-wide (SmartFlightDB), per faction side ("Alliance" / "Horde"):
+--   routes[side][from][to] = { time = seconds, listPrice = copper }
+--     time:      measured by a player, stored WITHOUT speed boosts (Frequent Flier).
+--     listPrice: seen at a flight master, stored WITHOUT discounts (reputation, Frequent Flier).
+--   Built-in times (ns.DefaultTimes) and segment prices (ns.SegmentPrices) are never copied
+--   into SavedVariables, so they can't overwrite what players measured.
+--   standingDiscount[reaction] = price factor seen for that reputation standing.
+-- Per character (SmartFlightCharDB):
+--   knownNodes[name] = true, discounts[node] = reputation price factor seen there, activeTrip.
+local _, ns = ...
+
+ns.SCHEMA_VERSION = 2
+ns.MIN_MEASURED_SECONDS = 10 -- shorter "flights" are aborted or broken measurements
+ns.MAX_MEASURED_RATIO = 2 -- measurements over 2x the built-in time are ignored
+
+function ns.PlayerSide()
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  if side == "Alliance" or side == "Horde" then
+    return side
   end
   return nil
 end
 
-function SmartFlight_GetFactionDefaultData(faction)
-  faction = faction or SmartFlight_GetPlayerFaction()
-  if type(SmartFlight_DefaultData) ~= "table" or not faction then
+local function SideRoutes(side, create)
+  local routes = SmartFlightDB and SmartFlightDB.routes
+  if not routes or not side then
     return nil
   end
-  return SmartFlight_DefaultData[faction]
+  if not routes[side] and create then
+    routes[side] = {}
+  end
+  return routes[side]
 end
 
-function SmartFlight_GetEdgesTable(createIfMissing, faction)
-  faction = faction or SmartFlight_GetPlayerFaction()
-  if type(SmartFlightDB) ~= "table" or not faction then
+local function SavedRoute(side, from, to, create)
+  local sideRoutes = SideRoutes(side, create)
+  if not sideRoutes then
     return nil
   end
-
-  if type(SmartFlightDB.edges) ~= "table" then
-    if not createIfMissing then
+  if not sideRoutes[from] then
+    if not create then
       return nil
     end
-    SmartFlightDB.edges = {}
+    sideRoutes[from] = {}
   end
+  if not sideRoutes[from][to] and create then
+    sideRoutes[from][to] = {}
+  end
+  return sideRoutes[from][to]
+end
 
-  if type(SmartFlightDB.edges[faction]) ~= "table" then
-    if not createIfMissing then
-      return nil
+local function BuiltinTime(side, from, to)
+  local t = ns.DefaultTimes and ns.DefaultTimes[side] and ns.DefaultTimes[side][from]
+  t = t and t[to]
+  if t and t.time and t.time > 0 then
+    return t.time
+  end
+  return nil
+end
+
+-- Flight time in seconds without speed boosts, and where it came from ("measured" | "builtin").
+function ns.GetTime(side, from, to)
+  local saved = SavedRoute(side, from, to, false)
+  if saved and saved.time and saved.time > 0 then
+    return saved.time, "measured"
+  end
+  local builtin = BuiltinTime(side, from, to)
+  if builtin then
+    return builtin, "builtin"
+  end
+  return nil
+end
+
+-- Records a measured flight. actualSeconds is what the flight took; speedFactor is the
+-- character's speed factor (1, or 1/1.2 with Frequent Flier). Returns the stored time, or
+-- nil and a reason when the measurement is ignored.
+function ns.RecordTime(side, from, to, actualSeconds, speedFactor)
+  if not side or not from or not to or not actualSeconds then
+    return nil, "missing data"
+  end
+  if actualSeconds < ns.MIN_MEASURED_SECONDS then
+    return nil, "too short"
+  end
+  local stored = math.floor(actualSeconds / (speedFactor or 1) + 0.5)
+  local builtin = BuiltinTime(side, from, to)
+  if builtin and stored > builtin * ns.MAX_MEASURED_RATIO then
+    return nil, "much longer than expected"
+  end
+  SavedRoute(side, from, to, true).time = stored
+  return stored
+end
+
+-- List price (copper, without discounts) seen earlier for from -> to.
+function ns.GetListPrice(side, from, to)
+  local saved = SavedRoute(side, from, to, false)
+  return saved and saved.listPrice or nil
+end
+
+function ns.RecordListPrice(side, from, to, listPrice)
+  if side and from and to and listPrice and listPrice >= 0 then
+    SavedRoute(side, from, to, true).listPrice = listPrice
+  end
+end
+
+-- Base price of a single direct flight path (one segment), or nil.
+function ns.GetSegmentPrice(side, from, to)
+  local p = ns.SegmentPrices and ns.SegmentPrices[side] and ns.SegmentPrices[side][from]
+  return p and p[to] or nil
+end
+
+-- All destinations SmartFlight knows anything about from `from` (built-in times, segment
+-- prices, saved routes). Used by the route search.
+function ns.Destinations(side, from)
+  local out = {}
+  local sources = {
+    ns.DefaultTimes and ns.DefaultTimes[side] and ns.DefaultTimes[side][from],
+    ns.SegmentPrices and ns.SegmentPrices[side] and ns.SegmentPrices[side][from],
+    SideRoutes(side, false) and SideRoutes(side, false)[from],
+  }
+  for _, source in pairs(sources) do
+    for to in pairs(source) do
+      out[to] = true
     end
-    SmartFlightDB.edges[faction] = {}
   end
-
-  return SmartFlightDB.edges[faction]
+  return out
 end
 
-function SmartFlight_GetEdge(fromNode, toNode, faction)
-  local edges = SmartFlight_GetEdgesTable(false, faction)
-  if not edges or not fromNode or not toNode then
-    return nil
-  end
-  local fromEdges = edges[fromNode]
-  return fromEdges and fromEdges[toNode] or nil
-end
-
-function SmartFlight_SetEdge(fromNode, toNode, data, faction)
-  local edges = SmartFlight_GetEdgesTable(true, faction)
-  if not edges or not fromNode or not toNode or type(data) ~= "table" then
-    return nil
-  end
-
-  if type(edges[fromNode]) ~= "table" then
-    edges[fromNode] = {}
-  end
-
-  edges[fromNode][toNode] = data
-  return data
-end
-
-local function SmartFlight_GetDefaultWaitTime(info)
-  if type(info) ~= "table" then
+-- v0.7.0 stored edges[node][dest] = { cost, time, mode, isEstimated, waitTime } for both
+-- factions together; the unreleased per-faction version stored edges[side][node][dest] with
+-- built-in times copied in. Keep only times a player measured (v0.7.0 isEstimated == false,
+-- flights only, and only where the faction is unambiguous); prices are re-collected.
+local function MigrateEdges(db)
+  local edges = db.edges
+  if type(edges) ~= "table" then
     return 0
   end
-  if info.waitTime ~= nil then
-    return info.waitTime
-  end
-  if info.mode == "boat" or info.mode == "zeppelin" then
-    return 120
-  elseif info.mode == "tram" then
-    return 45
-  end
-  return 0
-end
-
-local function SmartFlight_PopulateFactionDefaults(faction)
-  local factionDefaults = SmartFlight_GetFactionDefaultData(faction)
-  local factionEdges = SmartFlight_GetEdgesTable(true, faction)
-  if type(factionDefaults) ~= "table" or not factionEdges then
-    return
-  end
-
-  for fromNode, destinations in pairs(factionDefaults) do
-    if type(destinations) == "table" then
-      if type(factionEdges[fromNode]) ~= "table" then
-        factionEdges[fromNode] = {}
-      end
-      for toNode, info in pairs(destinations) do
-        if type(info) == "table" then
-          local existing = factionEdges[fromNode][toNode]
-          if not existing then
-            factionEdges[fromNode][toNode] = {
-              cost = info.cost or 0,
-              time = info.time or 0,
-              mode = info.mode or "flight",
-              waitTime = info.waitTime
-            }
-          else
-            if info.time and info.time > 0 then
-              existing.time = info.time
+  local kept = 0
+  for from, dests in pairs(edges) do
+    local isSideTable = (from == "Alliance" or from == "Horde")
+    if not isSideTable and type(dests) == "table" then
+      for to, e in pairs(dests) do
+        if type(e) == "table" and e.isEstimated == false and (e.mode or "flight") == "flight" and e.time and
+            e.time > 0 then
+          local matches = {}
+          for side in pairs({ Alliance = true, Horde = true }) do
+            if BuiltinTime(side, from, to) or ns.GetSegmentPrice(side, from, to) then
+              matches[#matches + 1] = side
             end
-            if info.mode then
-              existing.mode = info.mode
-            end
-            if info.waitTime ~= nil and existing.waitTime == nil then
-              existing.waitTime = info.waitTime
-            end
-            existing.isEstimated = nil
           end
-        end
-      end
-    end
-  end
-end
-
-function SmartFlight_InitDB()
-  if not SmartFlightDB then
-    SmartFlightDB = {
-      edges = {
-        Alliance = {},
-        Horde = {}
-      },
-      settings = {
-        optimizeFor = "cheapest", -- "cheapest" | "fastest"
-        allowBoat = true,
-        allowZeppelin = true,
-        allowTram = true,
-        allowWalk = true,
-        showSplitSuggestions = true
-      },
-      stats = {
-        totalCopperSaved = 0,
-        totalTimeSaved = 0,
-        totalExtraTime = 0,
-        tripsCount = 0
-      }
-    }
-  end
-
-  if not SmartFlightDB.settings then
-    SmartFlightDB.settings = {
-      optimizeFor = "cheapest",
-      allowBoat = true,
-      allowZeppelin = true,
-      allowTram = true,
-      allowWalk = true,
-      showSplitSuggestions = true
-    }
-  end
-
-  SmartFlightDB.settings.secondsPerUnit = nil
-
-  if not SmartFlightDB.stats then
-    SmartFlightDB.stats = {
-      totalCopperSaved = 0,
-      totalTimeSaved = 0,
-      totalExtraTime = 0,
-      tripsCount = 0
-    }
-  end
-
-  if not SmartFlightCharDB then
-    SmartFlightCharDB = {
-      knownNodes = {},
-      activeTrip = nil
-    }
-  elseif not SmartFlightCharDB.knownNodes then
-    SmartFlightCharDB.knownNodes = {}
-  end
-
-  if type(SmartFlight_DefaultData) == "table" then
-    SmartFlight_PopulateFactionDefaults("Alliance")
-    SmartFlight_PopulateFactionDefaults("Horde")
-  end
-
-  if type(SmartFlight_ApplyDefaultWaitTimes) == "function" then
-    SmartFlight_ApplyDefaultWaitTimes()
-  end
-end
-
--- Populate waitTime on new and existing SavedVariables edges
-function SmartFlight_ApplyDefaultWaitTimes()
-  if type(SmartFlight_DefaultData) ~= "table" or not SmartFlightDB or type(SmartFlightDB.edges) ~= "table" then
-    return
-  end
-
-  for faction, destinationsByFrom in pairs(SmartFlight_DefaultData) do
-    local factionEdges = SmartFlightDB.edges[faction]
-    if type(destinationsByFrom) == "table" and type(factionEdges) == "table" then
-      for fromNode, destinations in pairs(destinationsByFrom) do
-        if type(destinations) == "table" and type(factionEdges[fromNode]) == "table" then
-          for toNode, info in pairs(destinations) do
-            local edge = factionEdges[fromNode][toNode]
-            if edge and edge.waitTime == nil then
-              edge.waitTime = SmartFlight_GetDefaultWaitTime(info)
+          if #matches == 1 then
+            local saved = SavedRoute(matches[1], from, to, true)
+            if not saved.time then
+              saved.time = e.time
+              kept = kept + 1
             end
           end
         end
       end
     end
   end
+  db.edges = nil
+  return kept
 end
 
-local function SF_GetFactionTotalRoutes()
-  local faction = SmartFlight_GetPlayerFaction()
-  local factionDefaults = SmartFlight_GetFactionDefaultData(faction)
-  if type(factionDefaults) ~= "table" then
-    return 0, faction or "Unknown"
+local function Default(t, key, value)
+  if t[key] == nil then
+    t[key] = value
+  end
+end
+
+function ns.InitDB()
+  if type(SmartFlightDB) ~= "table" then
+    SmartFlightDB = {}
+  end
+  local db = SmartFlightDB
+
+  if type(db.routes) ~= "table" then
+    db.routes = {}
+  end
+  if type(db.standingDiscount) ~= "table" then
+    db.standingDiscount = {}
   end
 
-  local total = 0
-  for _, destinations in pairs(factionDefaults) do
-    if type(destinations) == "table" then
-      for _, info in pairs(destinations) do
-        if type(info) == "table" then
-          total = total + 1
-        end
+  if type(db.settings) ~= "table" then
+    db.settings = {}
+  end
+  local s = db.settings
+  if s.optimizeFor ~= "fastest" then
+    s.optimizeFor = "cheapest"
+  end
+  Default(s, "showSplitSuggestions", true)
+  Default(s, "debugMode", false)
+  -- Removed in 0.8.0 (flights only).
+  s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
+
+  if type(db.stats) ~= "table" then
+    db.stats = {}
+  end
+  for _, key in ipairs({ "totalCopperSaved", "totalTimeSaved", "totalExtraTime", "tripsCount" }) do
+    Default(db.stats, key, 0)
+  end
+
+  local migrated = 0
+  if (db.version or 0) < ns.SCHEMA_VERSION then
+    migrated = MigrateEdges(db)
+    db.version = ns.SCHEMA_VERSION
+  end
+
+  if type(SmartFlightCharDB) ~= "table" then
+    SmartFlightCharDB = {}
+  end
+  local c = SmartFlightCharDB
+  if type(c.knownNodes) ~= "table" then
+    c.knownNodes = {}
+  end
+  if type(c.discounts) ~= "table" then
+    c.discounts = {}
+  end
+  if c.activeTrip and type(c.activeTrip.path) ~= "table" then
+    c.activeTrip = nil
+  end
+
+  return migrated
+end
+
+-- Counts for the debug output: measured times and seen prices for a side.
+function ns.CountSaved(side)
+  local times, prices = 0, 0
+  for _, dests in pairs(SideRoutes(side, false) or {}) do
+    for _, r in pairs(dests) do
+      if r.time then
+        times = times + 1
+      end
+      if r.listPrice then
+        prices = prices + 1
       end
     end
   end
-
-  return total, faction or "Unknown"
-end
-
-function SmartFlight_CountTimedRoutes()
-  local factionEdges = SmartFlight_GetEdgesTable(false)
-  if not factionEdges then
-    return 0, 0
-  end
-
-  local timedCount = 0
-  local savedTotalCount = 0
-
-  for _, destinations in pairs(factionEdges) do
-    if type(destinations) == "table" then
-      for _, info in pairs(destinations) do
-        if type(info) == "table" then
-          savedTotalCount = savedTotalCount + 1
-          if info.time and info.time > 0 then
-            timedCount = timedCount + 1
-          end
-        end
-      end
-    end
-  end
-
-  return timedCount, savedTotalCount
-end
-
-function SmartFlight_LogExactRoutes(reason)
-  if type(SmartFlight_CountTimedRoutes) ~= "function" then
-    return
-  end
-
-  local timedCount, savedTotalCount = SmartFlight_CountTimedRoutes()
-  local factionTotal = SF_GetFactionTotalRoutes()
-
-  DEFAULT_CHAT_FRAME:AddMessage(string.format(
-      "|cff00ff00[SmartFlight]|r (%s) Timed: |cffffffff%d|r | Saved Edges: |cffffffff%d|r | Faction Total: |cffffffff%d|r",
-      reason or "Event", timedCount, savedTotalCount, factionTotal))
+  return times, prices
 end

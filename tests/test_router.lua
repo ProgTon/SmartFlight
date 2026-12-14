@@ -1,6 +1,6 @@
--- Tests for Router.lua (route finding). Pure logic: no game client needed.
+-- Tests for Router.lua (route search). Pure logic: no game client needed.
 -- Run from the repo root: lua5.1 tests/test_router.lua
--- A stub SmartFlightDB replaces SavedVariables; nothing here proves in-game behavior.
+-- The graph, prices and times here are made up; nothing here proves in-game behavior.
 
 local passed, failed = 0, 0
 local function test(name, fn)
@@ -19,127 +19,118 @@ local function eq(actual, expected, what)
   end
 end
 
-dofile("Router.lua")
+local ns = {}
+assert(loadfile("Router.lua"))("SmartFlight", ns)
 
-local function edge(cost, time, mode, waitTime)
-  return { cost = cost, time = time, mode = mode or "flight", waitTime = waitTime, isEstimated = true }
-end
-
-local function setDB(edges, settings)
-  SmartFlightDB = {
-    edges = edges,
-    settings = settings or {
-      optimizeFor = "cheapest", allowBoat = true, allowZeppelin = true, allowTram = true, allowWalk = true,
-    },
-  }
-end
-
-local function known(...)
-  local t = {}
-  for _, n in ipairs({ ... }) do
-    t[n] = true
-  end
-  return t
-end
-
--- The Facebook example: A->B direct is expensive, A->C->B is cheaper but slower.
-local function splitTicketGraph()
+-- graph[from][to] = { price, time }; price or time may be false (unknown).
+local function opts(graph, mode, known, estimated)
   return {
-    A = { B = edge(2727, 100), C = edge(300, 80) },
-    C = { B = edge(339, 90), A = edge(300, 80) },
-    B = {},
+    mode = mode,
+    neighbors = function(node)
+      local out = {}
+      for to in pairs(graph[node] or {}) do
+        out[to] = true
+      end
+      return out
+    end,
+    usable = function(node)
+      return not known or known[node]
+    end,
+    legPrice = function(from, to)
+      local p = graph[from][to][1]
+      return p or nil, estimated and estimated[from .. ">" .. to]
+    end,
+    legTime = function(from, to)
+      return graph[from][to][2] or nil
+    end,
   }
 end
 
-print("Router.lua")
+local function pathStr(r)
+  return r and table.concat(r.path, ">") or "nil"
+end
 
-test("cheapest: finds the cheaper split-ticket route", function()
-  setDB(splitTicketGraph())
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "cheapest")
-  eq(table.concat(r.path, ">"), "A>C>B", "path")
-  eq(r.totalCost, 639, "totalCost")
-  eq(r.totalTime, 170, "totalTime")
+-- A -> D direct costs 100; A -> C -> D costs 30 + 40.
+local graph = {
+  A = { D = { 100, 200 }, C = { 30, 100 }, B = { 10, 50 } },
+  C = { D = { 40, 90 } },
+  B = { D = { 95, 60 } },
+}
+
+test("cheapest picks the split ticket", function()
+  local r = ns.FindRoute("A", "D", opts(graph, "cheapest"))
+  eq(pathStr(r), "A>C>D", "path")
+  eq(r.totalPrice, 70, "price")
+  eq(r.totalTime, 100 + 90 + 15, "time incl. 15 s layover")
 end)
 
-test("fastest: keeps the direct flight", function()
-  setDB(splitTicketGraph())
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "fastest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
-  eq(r.totalTime, 100, "totalTime")
+test("fastest weighs time plus layovers", function()
+  -- A>B>D = 50 + 60 + 15 = 125 beats direct 200 and A>C>D 205.
+  local r = ns.FindRoute("A", "D", opts(graph, "fastest"))
+  eq(pathStr(r), "A>B>D", "path")
+  eq(r.totalTime, 125, "time")
+  eq(r.totalPrice, 105, "price")
 end)
 
-test("live costs from the open flight map override stored first-leg costs", function()
-  setDB(splitTicketGraph())
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), { B = 500, C = 300 }, "cheapest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
-  eq(r.totalCost, 500, "totalCost")
+test("stops must be known to the character", function()
+  -- Without C, the next best split (A>B>D, 105) costs more than direct (100).
+  local r = ns.FindRoute("A", "D", opts(graph, "cheapest", { A = true, D = true, B = true }))
+  eq(pathStr(r), "A>D", "path")
 end)
 
-test("nodes the character doesn't know are not used as stops", function()
-  setDB(splitTicketGraph())
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B"), nil, "cheapest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
+test("goal is allowed even if not known", function()
+  local r = ns.FindRoute("A", "D", opts(graph, "cheapest", { C = true }))
+  eq(pathStr(r), "A>C>D", "path")
 end)
 
-test("disabled transport modes are skipped (delete with non-flight travel)", function()
-  setDB({
-    A = { B = edge(1000, 100), C = edge(0, 60, "boat", 120) },
-    C = { B = edge(100, 60) },
-    B = {},
-  }, { optimizeFor = "cheapest", allowBoat = false, allowZeppelin = true, allowTram = true, allowWalk = true })
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "cheapest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
+test("cheapest skips legs with unknown price", function()
+  local g = { A = { D = { 100, 200 }, C = { 30, 100 } }, C = { D = { false, 90 } } }
+  local r = ns.FindRoute("A", "D", opts(g, "cheapest"))
+  eq(pathStr(r), "A>D", "path")
 end)
 
-test("fastest: waitTime counts toward total time (delete with non-flight travel)", function()
-  setDB({
-    A = { B = edge(1000, 200), C = edge(0, 60, "boat", 120) },
-    C = { B = edge(100, 60) },
-    B = {},
-  })
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "fastest")
-  eq(table.concat(r.path, ">"), "A>B", "path") -- 60 + 120 wait + 60 = 240 > 200
+test("fastest skips legs with unknown time, flags unknown price", function()
+  local g = { A = { D = { 100, false }, C = { 30, 100 } }, C = { D = { false, 90 } } }
+  local r = ns.FindRoute("A", "D", opts(g, "fastest"))
+  eq(pathStr(r), "A>C>D", "path")
+  eq(r.priceUnknown, true, "priceUnknown")
+  eq(r.timeUnknown, false, "timeUnknown")
 end)
 
-test("fastest: legs with unknown time are not used", function()
-  setDB({
-    A = { B = edge(1000, 200), C = edge(10, 0) },
-    C = { B = edge(10, 10) },
-    B = {},
-  })
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "fastest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
+test("cheapest flags unknown time", function()
+  local g = { A = { C = { 30, false } }, C = { D = { 40, 90 } } }
+  local r = ns.FindRoute("A", "D", opts(g, "cheapest"))
+  eq(r.timeUnknown, true, "timeUnknown")
 end)
 
-test("cheapest: unknown leg time is flagged as missing", function()
-  setDB({
-    A = { B = edge(1000, 200), C = edge(10, 0) },
-    C = { B = edge(10, 10) },
-    B = {},
-  })
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B", "C"), nil, "cheapest")
-  eq(table.concat(r.path, ">"), "A>C>B", "path")
-  eq(r.hasMissingTime, true, "hasMissingTime")
+test("estimated leg prices mark the route", function()
+  local r = ns.FindRoute("A", "D", opts(graph, "cheapest", nil, { ["C>D"] = true }))
+  eq(r.priceEstimated, true, "priceEstimated")
+  local r2 = ns.FindRoute("A", "D", opts(graph, "cheapest"))
+  eq(r2.priceEstimated, false, "priceEstimated without estimates")
+end)
+
+test("cheapest breaks price ties on time", function()
+  local g = { A = { D = { 70, 300 }, C = { 30, 100 } }, C = { D = { 40, 90 } } }
+  local r = ns.FindRoute("A", "D", opts(g, "cheapest"))
+  eq(pathStr(r), "A>C>D", "path")
 end)
 
 test("no route returns nil", function()
-  setDB({ A = {}, B = {} })
-  eq(SmartFlight_FindOptimalPath("A", "B", known("A", "B"), nil, "cheapest"), nil, "result")
+  eq(ns.FindRoute("A", "Z", opts(graph, "cheapest")), nil, "route")
+  eq(ns.FindRoute("A", "A", opts(graph, "cheapest")), nil, "same node")
 end)
 
--- Documents current behavior (see docs/addon-architecture.md, "Known issues").
--- Delete this test when non-flight travel is removed.
--- transfer points that are not flight masters, like "Stormwind (Tram)", are never
--- in knownNodes, so routes through them are never found.
-test("current behavior: non-flight-master transfer nodes are never used", function()
-  setDB({
-    A = { B = edge(1000, 300), ["A (Tram)"] = edge(0, 35, "walk") },
-    ["A (Tram)"] = { ["B (Tram)"] = edge(0, 90, "tram") },
-    ["B (Tram)"] = { B = edge(0, 35, "walk") },
-    B = {},
-  })
-  local r = SmartFlight_FindOptimalPath("A", "B", known("A", "B"), nil, "cheapest")
-  eq(table.concat(r.path, ">"), "A>B", "path")
+test("several stops", function()
+  local g = {
+    A = { D = { 500, 100 }, B = { 10, 10 } },
+    B = { C = { 10, 10 }, D = { 400, 10 } },
+    C = { D = { 10, 10 } },
+  }
+  local r = ns.FindRoute("A", "D", opts(g, "cheapest"))
+  eq(pathStr(r), "A>B>C>D", "path")
+  eq(r.totalPrice, 30, "price")
+  eq(r.totalTime, 30 + 2 * 15, "time")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

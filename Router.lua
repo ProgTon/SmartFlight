@@ -1,173 +1,93 @@
-local function IsModeAllowed(mode, settings)
-  local m = mode or "flight"
-  if m == "flight" then
-    return true
-  end
-  if m == "boat" then
-    return settings.allowBoat
-  end
-  if m == "zeppelin" then
-    return settings.allowZeppelin
-  end
-  if m == "tram" then
-    return settings.allowTram
-  end
-  if m == "walk" then
-    return settings.allowWalk
-  end
-  return true
-end
+-- Route search (Dijkstra). Pure logic: no SavedVariables, no game API. Everything it needs
+-- comes in through `opts`, so it can be tested outside the game (tests/test_router.lua).
+local _, ns = ...
+ns = ns or {}
 
--- Compute leg total time (travel + wait) and Dijkstra weight for a single edge
-local function SmartFlight_GetLegMetrics(edge, criterion)
-  local travelTime = (edge.time and edge.time > 0) and edge.time or 0
-  local waitTime = (edge.waitTime and edge.waitTime > 0) and edge.waitTime or 0
-  local legTotalTime = travelTime + waitTime
+-- Finds the best route from start to goal.
+-- opts:
+--   mode       "cheapest" (default) or "fastest"
+--   neighbors  function(node) -> set { [dest] = true } of possible tickets from node
+--   usable     function(node) -> true if the route may stop at node (the character knows it)
+--   legPrice   function(from, to) -> price or nil, estimated (bool)
+--   legTime    function(from, to) -> seconds or nil
+--   layover    seconds added for every stop (default 15)
+-- Cheapest skips legs with an unknown price; fastest skips legs with an unknown time.
+-- Returns nil, or { path = {start, ..., goal}, totalPrice, totalTime, priceUnknown,
+-- priceEstimated, timeUnknown }. totalTime includes layovers.
+function ns.FindRoute(start, goal, opts)
+  local fastest = opts.mode == "fastest"
+  local layover = opts.layover or 15
 
-  if criterion == "fastest" then
-    if travelTime <= 0 then
-      return nil, nil
-    end
-    return legTotalTime, legTotalTime
+  -- best[node] = { primary, secondary, price, time, flags..., prev }
+  local best = { [start] = { primary = 0, secondary = 0, price = 0, time = 0 } }
+  local done = {}
+
+  local function better(a1, a2, b)
+    return not b or a1 < b.primary or (a1 == b.primary and a2 < b.secondary)
   end
-
-  return legTotalTime, (edge.cost or 0)
-end
-
--- Finds the optimal path between startNode and endNode.
--- criterion: "cheapest" (minimizes copper) or "fastest" (minimizes seconds including waitTime)
-function SmartFlight_FindOptimalPath(startNode, endNode, knownNodes, liveCosts, criterion)
-  local edges = type(SmartFlight_GetEdgesTable) == "function" and SmartFlight_GetEdgesTable(false) or nil
-  local settings = SmartFlightDB and SmartFlightDB.settings
-  if not settings then
-    return nil
-  end
-  local modeCriterion = criterion or settings.optimizeFor or "cheapest"
-
-  if (not edges or not edges[startNode]) and not liveCosts then
-    return nil
-  end
-
-  local score = {}
-  local costMap = {}
-  local timeMap = {}
-  local hasMissingTimeMap = {}
-  local hasUnknownCostMap = {}
-  local usedNonFlightMap = {}
-  local prev = {}
-  local prevMode = {}
-  local unvisited = {}
-
-  if edges then
-    for node, _ in pairs(edges) do
-      if knownNodes[node] or node == startNode or node == endNode then
-        score[node] = 99999999
-        costMap[node] = 0
-        timeMap[node] = 0
-        hasMissingTimeMap[node] = false
-        hasUnknownCostMap[node] = false
-        usedNonFlightMap[node] = false
-        unvisited[node] = true
-      end
-    end
-  end
-  score[endNode] = 99999999
-  hasMissingTimeMap[endNode] = false
-  hasUnknownCostMap[endNode] = false
-  usedNonFlightMap[endNode] = false
-  unvisited[endNode] = true
-  score[startNode] = 0
 
   while true do
-    local current = nil
-    local lowestScore = 99999999
-    for node, _ in pairs(unvisited) do
-      if score[node] < lowestScore then
-        lowestScore = score[node]
-        current = node
+    local node, cur = nil, nil
+    for n, rec in pairs(best) do
+      if not done[n] and (not cur or rec.primary < cur.primary or
+          (rec.primary == cur.primary and rec.secondary < cur.secondary)) then
+        node, cur = n, rec
       end
     end
-
-    if not current or current == endNode then
+    if not node or node == goal then
       break
     end
+    done[node] = true
 
-    unvisited[current] = nil
-
-    local neighbors = {}
-    if edges and edges[current] then
-      for neighbor, data in pairs(edges[current]) do
-        local travelMode = data.mode or "flight"
-        if IsModeAllowed(travelMode, settings) then
-          local legTime = data.time or 0
-          neighbors[neighbor] = {
-            cost = data.cost or 0,
-            time = legTime,
-            waitTime = data.waitTime or 0,
-            mode = travelMode
-          }
+    for dest in pairs(opts.neighbors(node) or {}) do
+      if not done[dest] and dest ~= start and (dest == goal or opts.usable(dest)) then
+        local price, priceEst = opts.legPrice(node, dest)
+        local time = opts.legTime(node, dest)
+        if node ~= start and time then
+          time = time + layover
         end
-      end
-    end
-
-    if current == startNode and liveCosts then
-      for neighbor, liveCost in pairs(liveCosts) do
-        local existing = neighbors[neighbor]
-        local legTime = existing and existing.time or 0
-        neighbors[neighbor] = {
-          cost = liveCost,
-          time = legTime,
-          waitTime = existing and existing.waitTime or 0,
-          mode = "flight"
-        }
-      end
-    end
-
-    for neighbor, data in pairs(neighbors) do
-      if unvisited[neighbor] then
-        local legTotalTime, edgeWeight = SmartFlight_GetLegMetrics(data, modeCriterion)
-        local legMissingTime = (data.time or 0) <= 0
-        local legUnknownCost = (data.mode == "flight") and ((data.cost or 0) <= 0)
-
-        if edgeWeight then
-          local altScore = score[current] + edgeWeight
-          if altScore < score[neighbor] then
-            score[neighbor] = altScore
-            costMap[neighbor] = costMap[current] + data.cost
-            timeMap[neighbor] = timeMap[current] + (legTotalTime or 0)
-            hasMissingTimeMap[neighbor] = hasMissingTimeMap[current] or legMissingTime
-            hasUnknownCostMap[neighbor] = hasUnknownCostMap[current] or legUnknownCost
-            usedNonFlightMap[neighbor] = usedNonFlightMap[current] or (data.mode ~= "flight")
-            prev[neighbor] = current
-            prevMode[neighbor] = data.mode
+        local primaryStep, secondaryStep
+        if fastest then
+          primaryStep, secondaryStep = time, price or 0
+        else
+          primaryStep, secondaryStep = price, time or 0
+        end
+        if primaryStep then
+          local p1, p2 = cur.primary + primaryStep, cur.secondary + secondaryStep
+          if better(p1, p2, best[dest]) then
+            best[dest] = {
+              primary = p1,
+              secondary = p2,
+              price = cur.price + (price or 0),
+              time = cur.time + (time or 0),
+              priceUnknown = cur.priceUnknown or price == nil,
+              priceEstimated = cur.priceEstimated or (priceEst and true or false),
+              timeUnknown = cur.timeUnknown or time == nil,
+              prev = node,
+            }
           end
         end
       end
     end
   end
 
-  if not prev[endNode] then
+  local rec = best[goal]
+  if not rec or goal == start then
     return nil
   end
-
-  local path = {}
-  local modes = {}
-  local curr = endNode
-  while curr do
-    table.insert(path, 1, curr)
-    if prevMode[curr] then
-      table.insert(modes, 1, prevMode[curr])
-    end
-    curr = prev[curr]
+  local path, n = {}, goal
+  while n do
+    table.insert(path, 1, n)
+    n = best[n].prev
   end
-
   return {
     path = path,
-    modes = modes,
-    totalCost = costMap[endNode],
-    totalTime = timeMap[endNode],
-    hasMissingTime = hasMissingTimeMap[endNode],
-    hasUnknownCost = hasUnknownCostMap[endNode],
-    usedNonFlight = usedNonFlightMap[endNode]
+    totalPrice = rec.price,
+    totalTime = rec.time,
+    priceUnknown = rec.priceUnknown or false,
+    priceEstimated = rec.priceEstimated or false,
+    timeUnknown = rec.timeUnknown or false,
   }
 end
+
+return ns

@@ -2,6 +2,29 @@
 
 All notable changes to **SmartFlight** are documented in this file.
 
+## [Unreleased]
+
+### Added
+
+- Built-in flight times for both factions on WoW Forever, from the InFlight addon (MIT; see `THIRD-PARTY-NOTICES.md`).
+- Built-in flight path prices from the game's own data, so split tickets can be suggested before you've visited every flight master.
+- Reputation discounts: SmartFlight works out your discount at each flight master from the prices on its map, and uses your standing with the flight master's faction where it knows it.
+- Frequent Flier (Legacy perk) support: prices and flight times are adjusted for characters that have it.
+- Tooltips mark split-ticket prices as `(est.)` when the discount at a stop is guessed.
+
+### Changed
+
+- Flights only: boats, zeppelins, the Deeprun Tram and walks are removed, with their panel checkboxes and `/sf boat`, `/sf zeppelin`, `/sf tram`, `/sf walk`.
+- Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
+- Savings are counted when you arrive at the final destination of a split-ticket trip, not at the first takeoff.
+- Chat messages about routes are only shown with `/sf debug` on.
+- SavedVariables are migrated: measured flight times are kept, old stored prices are re-collected.
+
+### Fixed
+
+- SmartFlight no longer replaces Blizzard's flight map functions; it hooks them, which avoids taint.
+- The side panel background uses `BackdropTemplate` when the client has it.
+
 ## [0.7.0] - 2026-12-09
 
 ### Changed

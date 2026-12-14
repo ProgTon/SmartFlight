@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-14 (Phase 7 plan approved).
+question is answered. Last updated: 2026-12-14 (Phase 7 code written, awaiting in-game test).
 
 ## Goal
 
@@ -68,8 +68,9 @@ Reputation discount at flight master X (per character), first match wins:
 3. Same with the built-in percentage table.
 4. No discount (full price). Cautious: can only understate savings.
 
-Results relying on steps 2–4 of either list are marked "est." in the tooltip. The debug tooltip
-shows which step was used.
+A route is marked "est." in the tooltip when a leg's price uses a discount from steps 2–4 (the
+seen list price and the `TaxiPath` base price are exact list prices; the discount is the guess).
+The debug tooltip shows which step was used for each leg.
 
 ## Time model (Phase 7)
 
@@ -80,27 +81,17 @@ shows which step was used.
 - The game only routes through flight masters the character knows, so built-in game-route times
   can differ per character; measured times are the reliable ones.
 
-## Next: Phase 7 (addon code)
+## Phase 7 (addon code): written, needs in-game testing
 
-Build on the owner's branch `wip/local-changes` (pushed 2026-12-13). Keep:
-`SmartFlight_ForeverData.lua` (InFlight times, per faction), per-faction saved data in
-`Database.lua`, `hasUnknownCost` in `Router.lua`, `/sf split`, the debug tooltip.
+Branch `feat/split-tickets-v2` (built on the owner's `wip/local-changes`). Done: the decisions and
+price/time models above; namespace `ns` instead of globals; built-in prices generated into
+`SmartFlight_Prices.lua`; `3242` → Tainted Foothills; SavedVariables v2 with migration (see
+`docs/addon-architecture.md`); `hooksecurefunc` hooks; savings counted on arrival; landing via
+`PLAYER_CONTROL_GAINED`; panel with `BackdropTemplate`; flights only; tests; LF line endings
+(`.gitattributes`).
 
-Fix / do:
-- Apply the decisions and the price and time models above.
-- Data: `tools/generate_prices.py` + downloaded tables in `tools/data/` →
-  `SmartFlight_Prices.lua` (segment base prices per faction, flight master factions).
-  `.pkgmeta` ignores `tools` (approved 2026-12-14).
-- Fix the stray `3242` entry in the built-in times (= Tainted Foothills, Mount Hyjal).
-- Migrate v0.7.0 SavedVariables (flat `edges[node]` → `edges[faction][node]`), keeping measured
-  times; drop the old flat entries.
-- Remove the committed `sync.sh` (use `wow-addon-kit/scripts/deploy.sh`).
-- Add `THIRD-PARTY-NOTICES.md` and a credit line in `SmartFlight_ForeverData.lua`.
-- Hook Blizzard functions with `hooksecurefunc` instead of replacing them.
-- Count savings when the trip finishes, not at first takeoff.
-- Panel background via `BackdropTemplate` (verify in game).
-- Update tests (faction-aware edges), `.luacheckrc` globals, architecture doc, `CHANGELOG.md`.
-- Add `yinfei.luahelper` to unwanted extensions in `.vscode/extensions.json`.
+Next: test in game with the checklist in the PR, then answer open questions 2 and 4 from the
+debug tooltip, and extend `tools/node_factions.csv` with more flight master factions.
 
 ## Owner to-do (outside the repos)
 
