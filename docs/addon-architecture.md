@@ -137,4 +137,3 @@ Sensitive areas first; check these before changing related code.
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
 8. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.
-9. `logo.tga` is a 24-bit RLE TGA; the plugin validator recommends 32-bit uncompressed.
