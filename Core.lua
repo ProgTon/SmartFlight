@@ -14,7 +14,7 @@ frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map
 local nodeNames = {} -- [map index] = node name, from the open map
-local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip
+local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
 
 local taxiPanel, modeButton, splitCheck, statsLabel
 
@@ -156,48 +156,19 @@ end
 -- Split-ticket trips
 -------------------------------------------------------------------------------
 
--- Called on arrival at the trip's final destination: counts the savings once.
-local function FinishTrip(trip)
-  local stats = SmartFlightDB.stats
-  if (trip.savedCopper or 0) > 0 then
-    stats.totalCopperSaved = stats.totalCopperSaved + trip.savedCopper
-  end
-  local timeDiff = trip.timeDiff or 0
-  if timeDiff < 0 then
-    stats.totalTimeSaved = stats.totalTimeSaved - timeDiff
-  elseif timeDiff > 0 then
-    stats.totalExtraTime = stats.totalExtraTime + timeDiff
-  end
-  stats.tripsCount = stats.tripsCount + 1
-  SmartFlightCharDB.activeTrip = nil
-  RefreshTaxiPanel()
-
-  local msg = "Arrived at |cffffffff" .. trip.finalDestination .. "|r."
-  if (trip.savedCopper or 0) > 0 then
-    msg = msg .. " Split tickets saved you about " .. FormatMoney(trip.savedCopper) .. "."
-  end
-  Print(msg)
-end
-
--- The player is at flight master `node` (landed there or opened its map).
-local function AdvanceTrip(node)
-  local trip = SmartFlightCharDB.activeTrip
-  if not trip or not node then
-    return
-  end
-  if node == trip.finalDestination then
-    FinishTrip(trip)
-    return
-  end
-  for i = 1, #trip.path - 1 do
-    if trip.path[i] == node then
-      if trip.nextHop ~= trip.path[i + 1] then
-        trip.nextHop = trip.path[i + 1]
-        Print("At |cffffffff" .. node .. "|r. Next ticket toward |cffffffff" .. trip.finalDestination ..
-                  "|r: |cff00ff00" .. trip.nextHop .. "|r.")
-      end
-      return
+-- The player is at flight master `node`: landed there, or opened its map.
+local function ArrivedAt(node)
+  local result, info = ns.OnArrived(node, time(), UnitName("player"))
+  if result == "arrived" then
+    RefreshTaxiPanel()
+    local msg = "Split-ticket trip to |cffffffff" .. node .. "|r done."
+    if info.saved > 0 then
+      msg = msg .. " You saved " .. FormatMoney(info.saved) .. "."
     end
+    Print(msg)
+  elseif result == "stop" and not info.hinted then
+    info.hinted = true
+    Print("Continuing to |cffffffff" .. info.finalDestination .. "|r? Buy your next ticket here.")
   end
 end
 
@@ -240,7 +211,7 @@ local function ScanTaxiMap()
   Debug(string.format("Map at %s: reputation factor %s, Frequent Flier %s", currentOrigin, tostring(factor),
       tostring(ns.HasFrequentFlier())))
 
-  AdvanceTrip(currentOrigin)
+  ArrivedAt(currentOrigin)
 end
 
 local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
@@ -345,10 +316,10 @@ local function OnTaxiNodeEnter(button)
   local directPrice = livePrices[dest] or TaxiNodeCost(index)
   local directTime = LegTime(side, currentOrigin, dest)
 
-  local trip = SmartFlightCharDB.activeTrip
-  if trip and trip.nextHop == dest then
+  local journey = ns.PendingJourney(time())
+  if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cff00ff00[SmartFlight] Next stop toward " .. trip.finalDestination .. "|r")
+    GameTooltip:AddLine("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r")
   end
 
   GameTooltip:AddLine(" ")
@@ -373,9 +344,8 @@ local function OnTaxiNodeEnter(button)
     hoveredRoutes[best.path[2]] = {
       finalDestination = dest,
       path = best.path,
-      nextHop = best.path[2],
-      savedCopper = (saved and saved > 0) and saved or 0,
-      timeDiff = timeDiff or 0,
+      directPrice = directPrice,
+      directTime = directTime,
     }
     AddSplitLines(mode, best, saved, timeDiff)
   end
@@ -395,15 +365,13 @@ local function OnTakeTaxiNode(index)
   -- GetTime) so the clock is still valid after a client restart.
   SmartFlightCharDB.flight = { from = currentOrigin, to = dest, startTime = time(), speedFactor = ns.SpeedFactor() }
 
-  local route = hoveredRoutes[dest]
-  if route then
-    SmartFlightCharDB.activeTrip = route
-    Print("Split-ticket trip to |cffffffff" .. route.finalDestination .. "|r started. Buy a new ticket at |cffffffff" ..
-              dest .. "|r.")
+  local result = ns.OnTicketBought(currentOrigin, dest, livePrices[dest], time(), hoveredRoutes[dest])
+  if result then
+    Debug("Split-ticket trip: " .. result .. " (" .. currentOrigin .. " -> " .. dest .. ")")
   end
 end
 
--- Landing: record the measured time, then move the trip on.
+-- Landing: record the measured time, then check for a split-ticket trip.
 local function OnFlightEnded()
   local f = SmartFlightCharDB.flight
   SmartFlightCharDB.flight = nil
@@ -415,7 +383,7 @@ local function OnFlightEnded()
   else
     Debug(string.format("Ignored time %s -> %s: %ds (%s)", f.from, f.to, math.floor(elapsed), tostring(reason)))
   end
-  AdvanceTrip(f.to)
+  ArrivedAt(f.to)
 end
 
 -------------------------------------------------------------------------------
@@ -467,10 +435,7 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
   local cmd = string.lower(msg or "")
   local cfg = SmartFlightDB.settings
 
-  if cmd == "cancel" then
-    SmartFlightCharDB.activeTrip = nil
-    Print("Split-ticket trip cleared.")
-  elseif cmd == "cheapest" or cmd == "fastest" then
+  if cmd == "cheapest" or cmd == "fastest" then
     cfg.optimizeFor = cmd
     RefreshTaxiPanel()
     Print("Mode: |cffffffff" .. cmd .. "|r.")
@@ -496,6 +461,6 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
                                       OnOff(cfg.showSplitSuggestions ~= false) .. "|r | Debug: |cffffffff" ..
                                       OnOff(cfg.debugMode) .. "|r")
     DEFAULT_CHAT_FRAME:AddMessage("Commands: |cffffff00/sf cheapest|r, |cffffff00/sf fastest|r, " ..
-                                      "|cffffff00/sf split|r, |cffffff00/sf debug|r, |cffffff00/sf cancel|r")
+                                      "|cffffff00/sf split|r, |cffffff00/sf debug|r")
   end
 end
