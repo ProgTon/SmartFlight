@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-14.
+question is answered. Last updated: 2026-12-14 (Phase 7 plan approved).
 
 ## Goal
 
@@ -20,6 +20,8 @@ much time it costs.
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
 | 2026-12-14 | **Prices are collected by players** (from each flight master map they open) unless a built-in source is found. Live prices always win over stored ones (reputation discounts change prices per character). |
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
+| 2026-12-14 | **Frequent Flier = 50% cheaper and 20% faster** (spell 1225490 in the Forever client data: "You receive a 50% discount on all flight paths, and your flight path mount flies 20% faster"). Prices and times are stored without it and applied per character. |
+| 2026-12-14 | **Reputation discounts are applied per flight master** using the four-step order in "Price model" below, and corrected by what's seen in game. |
 
 ## Open questions
 
@@ -30,8 +32,53 @@ much time it costs.
 2. **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
    If so, split tickets win when the game picks a pricier route, and segment prices would let
    SmartFlight compute every price. Verify against collected prices.
-3. **Does fastest mode ever find anything?** With the new time data, check every A→D against
-   every stop C: is A→C + C→D + ~15 s (landing, new ticket) < A→D? If never, consider removing it.
+3. **Does fastest mode ever find anything?** ✅ Answered 2026-12-14: yes. With the InFlight times
+   and 15 s per stop, a stop beats the game's route for 36/479 Horde and 46/450 Alliance routes
+   (e.g. Astranaar → Talrendis Point → Ratchet saves 10 min). Some wins may exist only because the
+   times were recorded by characters who didn't know a newer flight master. Fastest mode stays.
+4. **How do reputation and Frequent Flier discounts combine** (multiply or add), and is the
+   reputation discount from the flight master's faction? Check with the debug tooltip.
+
+## Price model (Phase 7)
+
+Facts:
+- The game charges for a flight at the flight master where the ticket is bought. Base prices per
+  direct path (one segment) are in the client's `TaxiPath` table.
+- Evidence from v0.7.0 data suggests a multi-stop flight costs the **sum of the segment prices
+  along the route the game picks**, times the discount (Stormwind→Menethil 342 = (50 + 330) × 0.9).
+  To verify in game (open question 2).
+- Discounts: reputation with the flight master's faction (believed: Friendly 5%, Honored 10%,
+  Revered 15%, Exalted 20%; unverified for Forever) and Frequent Flier (50%). Whether they
+  multiply or add is unverified.
+
+Storage (account-wide, per faction): prices are stored as **list prices**, i.e. without reputation
+and Frequent Flier discounts: `list = live / (reputationFactor × perkFactor)`.
+
+Price of a leg X→Y, first match wins:
+1. Live price on the open flight map (only legs from where the player stands). Exact.
+2. A list price seen earlier for X→Y, × discount at X × perk factor.
+3. The `TaxiPath` base price, if X→Y is a single segment, × discount at X × perk factor.
+4. Unknown: the leg isn't used in cheapest mode.
+
+Reputation discount at flight master X (per character), first match wins:
+1. Seen at X: median of live ÷ (base × perk factor) over the map's one-segment destinations.
+2. X's faction (built-in table, unverified) + the character's standing
+   (`C_Reputation.GetFactionDataByID`) → percentage per standing (calibrated from step 1
+   observations, else the built-in table).
+3. Same with the built-in percentage table.
+4. No discount (full price). Cautious: can only understate savings.
+
+Results relying on steps 2–4 of either list are marked "est." in the tooltip. The debug tooltip
+shows which step was used.
+
+## Time model (Phase 7)
+
+- Stored times are without Frequent Flier (`stored = measured × 1.2` with the perk).
+- A time the player measured always wins; built-in (InFlight) times only fill gaps.
+- Ignored measurements: under 10 s, or over 2× the built-in time.
+- Each split-ticket stop adds 15 s (landing, new ticket).
+- The game only routes through flight masters the character knows, so built-in game-route times
+  can differ per character; measured times are the reliable ones.
 
 ## Next: Phase 7 (addon code)
 
@@ -40,7 +87,11 @@ Build on the owner's branch `wip/local-changes` (pushed 2026-12-13). Keep:
 `Database.lua`, `hasUnknownCost` in `Router.lua`, `/sf split`, the debug tooltip.
 
 Fix / do:
-- Apply the decisions above (flights only, measured times win, Frequent Flier, plausibility check).
+- Apply the decisions and the price and time models above.
+- Data: `tools/generate_prices.py` + downloaded tables in `tools/data/` →
+  `SmartFlight_Prices.lua` (segment base prices per faction, flight master factions).
+  `.pkgmeta` ignores `tools` (approved 2026-12-14).
+- Fix the stray `3242` entry in the built-in times (= Tainted Foothills, Mount Hyjal).
 - Migrate v0.7.0 SavedVariables (flat `edges[node]` → `edges[faction][node]`), keeping measured
   times; drop the old flat entries.
 - Remove the committed `sync.sh` (use `wow-addon-kit/scripts/deploy.sh`).
@@ -50,7 +101,6 @@ Fix / do:
 - Panel background via `BackdropTemplate` (verify in game).
 - Update tests (faction-aware edges), `.luacheckrc` globals, architecture doc, `CHANGELOG.md`.
 - Add `yinfei.luahelper` to unwanted extensions in `.vscode/extensions.json`.
-- Run the fastest-mode analysis (open question 3).
 
 ## Owner to-do (outside the repos)
 
