@@ -1,3 +1,7 @@
+-- Built-in flight times in seconds, per faction, without speed boosts.
+-- Source: InFlight by TotalPackage, Deranjata and LudiusMaximus (MIT),
+-- https://github.com/LudiusMaximus/InFlight. See THIRD-PARTY-NOTICES.md.
+-- Node names are flight master names before the first comma.
 SmartFlight_DefaultData = {
   ["Alliance"] = {
     ["Aerie Peak"] = {
@@ -3671,7 +3675,7 @@ SmartFlight_DefaultData = {
       }
     },
     ["Orgrimmar"] = {
-      ["3242"] = {
+      ["Tainted Foothills"] = {
         cost = 0,
         time = 309,
         mode = "flight"
@@ -4200,7 +4204,7 @@ SmartFlight_DefaultData = {
       }
     },
     ["Summit of Eternity"] = {
-      ["3242"] = {
+      ["Tainted Foothills"] = {
         cost = 0,
         time = 37,
         mode = "flight"

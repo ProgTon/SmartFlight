@@ -13,8 +13,9 @@ ignore:
   - CLAUDE.md
   - README.md
   - docs
-  # Local checks and tests
+  # Local checks, tests and data generation
   - tests
+  - tools
   - .luarc.json
   - .luacheckrc
   - stylua.toml
