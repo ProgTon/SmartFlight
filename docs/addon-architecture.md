@@ -10,7 +10,7 @@ When a player hovers a destination on the flight master map, show whether a **sp
 (flying to a stop, then buying a new ticket onward) is cheaper than the direct flight, how
 much money it saves and how much time it costs.
 
-That is the core. Fastest mode, trip reminders, flight timing, stats and the side panel are
+That is the core. Fastest mode, trip detection, flight timing, stats and the side panel are
 secondary. SmartFlight supports **flights only** (no boats, zeppelins, tram or walks).
 
 ## Files and load order
@@ -24,6 +24,7 @@ table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash c
 | `SmartFlight_Prices.lua` | **Generated** by `tools/generate_prices.py`: base price per direct flight path, flight master factions | `SegmentPrices`, `NodeFactions` |
 | `Database.lua` | SavedVariables setup and migration, time and list-price storage | `InitDB`, `GetTime`, `RecordTime`, `GetListPrice`, `RecordListPrice`, `GetSegmentPrice`, `Destinations`, `PlayerSide`, `CountSaved` |
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
+| `Trips.lua` | Split-ticket trip detection and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `PendingJourney`, `NextStop`, `DropJourney` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `Core.lua` | Everything that touches the game UI: events, hooks, map scan, tooltip, side panel, trips, flight timing, `/sf` | — |
 
@@ -57,7 +58,8 @@ overwrite measured data.
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `startTime` (`time()`), `speedFactor`; dropped at load if over an hour old |
-| `SmartFlightCharDB.activeTrip` | character | split-ticket trip in progress: `finalDestination`, `path`, `nextHop`, `savedCopper`, `timeDiff` |
+| `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
+| `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
 
 **Migration** (`InitDB`, when `version < 2`): v0.7.0's flat `edges[from][to]` keeps only
 measured flight times (`isEstimated == false`, mode flight) where the side is unambiguous from
@@ -71,19 +73,32 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 2. **`TAXIMAP_OPENED`** → `ScanTaxiMap()`: creates the side panel once, re-reads Frequent Flier,
    records every node as known and its map index → name, finds the current node and the live
    price of every `REACHABLE` node, then `ns.ObserveDiscount` (reputation factor here from the
-   one-segment destinations; stores list prices) and `AdvanceTrip`.
+   one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing was missed).
 3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): adds the direct price and time,
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
 4. **Click** (hook after `TakeTaxiNode`): stores the flight in `SmartFlightCharDB.flight` (`from`,
-   `to`, start time from `time()`, speed factor), so a `/reload` in the air keeps it. If the destination is the first stop of a route just shown, starts `activeTrip`.
+   `to`, start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then `ns.OnTicketBought` (see "Split-ticket trips").
 5. **`PLAYER_CONTROL_LOST`** → if a flight was just bought, restarts its clock (takeoff).
 6. **`PLAYER_CONTROL_GAINED`** with `not UnitOnTaxi("player")` → landing: `ns.RecordTime`
-   (ignored if under 10 s or over 2× the built-in time), then `AdvanceTrip`. Arriving at the
-   trip's final destination counts its savings in `stats` once and clears the trip.
+   (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
    happened during a loading screen or while logged out: the measurement is dropped.
+
+## Split-ticket trips
+
+A trip is counted only once it has happened, so clicking a stop never starts anything the
+player didn't mean:
+1. Hovering a destination that shows a split suggestion remembers it, keyed by its first stop.
+2. Buying a ticket to that first stop starts a `journey` (price paid = live price).
+3. Landing at the stop: `"stop"` → one chat hint ("Continuing to D?") and a tooltip line on the
+   next ticket.
+4. Buying a ticket at the stop to a later node on the route within 5 minutes (`TRIP_WINDOW`)
+   continues it. Any other ticket, landing elsewhere, or waiting longer drops it.
+5. Landing at the final destination with at least two tickets bought → `"arrived"`: saved =
+   direct price seen at the start − prices paid; time difference = actual door-to-door time −
+   direct flight time. Added to `stats` (also when negative) and `recentTrips`.
 
 ## Route search
 
@@ -106,7 +121,7 @@ Covered by `tests/test_router.lua` and `tests/test_pricing.lua`.
   discount.
 - **Side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, "Split tickets"
   checkbox, total saved, logo. Created with `BackdropTemplate` when `BackdropTemplateMixin` exists.
-- **`/sf`, `/smartflight`**: stats and settings; `cheapest`, `fastest`, `split`, `debug`, `cancel`.
+- **`/sf`, `/smartflight`**: stats and settings; `cheapest`, `fastest`, `split`, `debug`.
 
 ## WoW API used
 
@@ -135,8 +150,8 @@ Sensitive areas first; check these before changing related code.
 4. **Landing detection** assumes `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
    false, and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
    Flight times have 1-second precision (`time()`).
-5. **Trip start** is guessed: clicking the first stop of a route shown in the tooltip starts a
-   trip, even if the player only meant to fly there. `/sf cancel` clears it.
+5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
+   final landing is missed is counted only if the player opens the map there.
 6. **Templates not in the reference:** `UICheckButtonTemplate`, `BackdropTemplate`. Needs in-game check.
 7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).

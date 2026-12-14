@@ -8,7 +8,7 @@
 --   into SavedVariables, so they can't overwrite what players measured.
 --   standingDiscount[reaction] = price factor seen for that reputation standing.
 -- Per character (SmartFlightCharDB):
---   knownNodes[name] = true, discounts[node] = reputation price factor seen there, activeTrip,
+--   knownNodes[name] = true, discounts[node] = reputation price factor seen there, journey (Trips.lua),
 --   flight (the flight being timed).
 local _, ns = ...
 
@@ -196,6 +196,10 @@ function ns.InitDB()
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
 
+  if type(db.recentTrips) ~= "table" then
+    db.recentTrips = {}
+  end
+
   if type(db.stats) ~= "table" then
     db.stats = {}
   end
@@ -219,8 +223,9 @@ function ns.InitDB()
   if type(c.discounts) ~= "table" then
     c.discounts = {}
   end
-  if c.activeTrip and type(c.activeTrip.path) ~= "table" then
-    c.activeTrip = nil
+  c.activeTrip = nil -- replaced by `journey` (Trips.lua) after 0.7.0
+  if c.journey and (type(c.journey.path) ~= "table" or type(c.journey.flown) ~= "table") then
+    c.journey = nil
   end
   -- A flight measurement older than an hour is stale (e.g. the landing was missed).
   if c.flight and (type(c.flight.startTime) ~= "number" or not time or time() - c.flight.startTime > 3600) then

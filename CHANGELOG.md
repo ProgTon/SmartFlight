@@ -16,7 +16,8 @@ All notable changes to **SmartFlight** are documented in this file.
 
 - Flights only: boats, zeppelins, the Deeprun Tram and walks are removed, with their panel checkboxes and `/sf boat`, `/sf zeppelin`, `/sf tram`, `/sf walk`.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
-- Savings are counted when you arrive at the final destination of a split-ticket trip, not at the first takeoff.
+- Split-ticket trips are counted only when they happen: after you buy the onward ticket at the stop (within 5 minutes) and arrive. Savings use the prices you actually paid. `/sf cancel` is gone.
+- Your last 20 split-ticket trips are kept (route, saved, time difference).
 - Chat messages about routes are only shown with `/sf debug` on.
 - A `/reload` during a flight no longer loses its measured flight time.
 - SavedVariables are migrated: measured flight times are kept, old stored prices are re-collected.

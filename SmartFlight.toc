@@ -12,4 +12,5 @@ SmartFlight_Prices.lua
 Database.lua
 Pricing.lua
 Router.lua
+Trips.lua
 Core.lua
