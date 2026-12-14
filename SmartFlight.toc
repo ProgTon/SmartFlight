@@ -8,6 +8,7 @@
 ## IconTexture: Interface\AddOns\SmartFlight\logo
 
 SmartFlight_ForeverData.lua
+SmartFlight_Prices.lua
 Database.lua
 Router.lua
 Core.lua
