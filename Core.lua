@@ -16,7 +16,7 @@ local livePrices = {} -- [dest] = copper, from the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
 
-local taxiPanel, modeButton, splitCheck, statsLabel
+local taxiPanel, modeButton, splitCheck, statsLabel, hintLabel, dropButton
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -28,31 +28,7 @@ local function Debug(msg)
   end
 end
 
-local function FormatMoney(copper)
-  copper = math.floor(copper + 0.5)
-  local gold = math.floor(copper / 10000)
-  local silver = math.floor((copper % 10000) / 100)
-  local str = ""
-  if gold > 0 then
-    str = str .. gold .. "g "
-  end
-  if silver > 0 or gold > 0 then
-    str = str .. silver .. "s "
-  end
-  return str .. (copper % 100) .. "c"
-end
-
-local function FormatTime(sec)
-  if not sec or sec <= 0 then
-    return "unknown"
-  end
-  sec = math.floor(sec + 0.5)
-  local m, s = math.floor(sec / 60), sec % 60
-  if m > 0 then
-    return m .. "m " .. s .. "s"
-  end
-  return s .. "s"
-end
+local FormatMoney, FormatTime = ns.FormatMoney, ns.FormatTime
 
 local function CleanNodeName(rawName)
   if not rawName then
@@ -83,6 +59,24 @@ local function RefreshTaxiPanel()
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)
   statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
+
+  local journey = ns.PendingJourney(time())
+  if journey and journey.at == currentOrigin then
+    hintLabel:SetText("Next ticket: |cff00ff00" .. tostring(ns.NextStop(journey)) .. "|r\n|cffaaaaaatoward " ..
+                          journey.finalDestination .. "|r")
+    dropButton:Show()
+  else
+    hintLabel:SetText("")
+    dropButton:Hide()
+  end
+end
+
+-- Refreshes everything SmartFlight shows (flight map panel and window).
+function ns.RefreshUI()
+  RefreshTaxiPanel()
+  if ns.RefreshWindow then
+    ns.RefreshWindow()
+  end
 end
 
 local function EnsureTaxiPanel()
@@ -94,54 +88,48 @@ local function EnsureTaxiPanel()
     return
   end
 
-  -- BackdropTemplate isn't in the ForeverAPI reference; use it only if the client has it.
-  local template = BackdropTemplateMixin and "BackdropTemplate" or nil
-  taxiPanel = CreateFrame("Frame", "SmartFlightTaxiPanel", TaxiFrame, template)
+  taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(165)
-  taxiPanel:SetHeight(110)
+  taxiPanel:SetHeight(165)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
-  if taxiPanel.SetBackdrop then
-    taxiPanel:SetBackdrop({
-      bgFile = "Interface/Tooltips/UI-Tooltip-Background",
-      edgeFile = "Interface/Tooltips/UI-Tooltip-Border",
-      tile = true,
-      tileSize = 16,
-      edgeSize = 14,
-      insets = { left = 3, right = 3, top = 3, bottom = 3 },
-    })
-    taxiPanel:SetBackdropColor(0.05, 0.05, 0.08, 0.92)
-    taxiPanel:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
-  end
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   title:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -10)
   title:SetText("|cff00ff00SmartFlight|r")
 
-  modeButton = CreateFrame("Button", nil, taxiPanel, "UIPanelButtonTemplate")
-  modeButton:SetWidth(140)
-  modeButton:SetHeight(22)
-  modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
-  modeButton:SetScript("OnClick", function()
+  modeButton = ns.CreateButton(taxiPanel, 140, "", function()
     local cfg = SmartFlightDB.settings
     cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
-    RefreshTaxiPanel()
+    ns.RefreshUI()
   end)
+  modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
 
-  splitCheck = CreateFrame("CheckButton", nil, taxiPanel, "UICheckButtonTemplate")
-  splitCheck:SetWidth(20)
-  splitCheck:SetHeight(20)
-  splitCheck:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, -54)
-  local splitText = splitCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  splitText:SetPoint("LEFT", splitCheck, "RIGHT", 4, 0)
-  splitText:SetText("Split tickets")
-  splitCheck:SetScript("OnClick", function(self)
-    SmartFlightDB.settings.showSplitSuggestions = self:GetChecked() and true or false
-    RefreshTaxiPanel()
+  splitCheck = ns.CreateCheck(taxiPanel, "Split tickets", function(checked)
+    SmartFlightDB.settings.showSplitSuggestions = checked
+    ns.RefreshUI()
   end)
+  splitCheck:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, -52)
+
+  hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -78)
+  hintLabel:SetJustifyH("LEFT")
+
+  dropButton = ns.CreateButton(taxiPanel, 140, "Not continuing", function()
+    ns.DropJourney()
+    ns.RefreshUI()
+  end)
+  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -106)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 10)
+  statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
   statsLabel:SetTextColor(0.7, 1, 0.7)
+
+  local moreButton = ns.CreateButton(taxiPanel, 50, "More", function()
+    if ns.ToggleWindow then
+      ns.ToggleWindow()
+    end
+  end)
+  moreButton:SetPoint("BOTTOMRIGHT", taxiPanel, "BOTTOMRIGHT", -10, 8)
 
   local logoTex = taxiPanel:CreateTexture(nil, "ARTWORK")
   logoTex:SetWidth(24)
@@ -160,16 +148,11 @@ end
 local function ArrivedAt(node)
   local result, info = ns.OnArrived(node, time(), UnitName("player"))
   if result == "arrived" then
-    RefreshTaxiPanel()
-    local msg = "Split-ticket trip to |cffffffff" .. node .. "|r done."
-    if info.saved > 0 then
-      msg = msg .. " You saved " .. FormatMoney(info.saved) .. "."
-    end
-    Print(msg)
-  elseif result == "stop" and not info.hinted then
-    info.hinted = true
-    Print("Continuing to |cffffffff" .. info.finalDestination .. "|r? Buy your next ticket here.")
+    Debug("Split-ticket trip to " .. node .. " done, saved " .. FormatMoney(info.saved) .. ".")
+  elseif result == "stop" then
+    Debug("At a stop: continuing to " .. info.finalDestination .. "?")
   end
+  ns.RefreshUI()
 end
 
 -------------------------------------------------------------------------------
@@ -432,35 +415,29 @@ end
 SLASH_SMARTFLIGHT1 = "/sf"
 SLASH_SMARTFLIGHT2 = "/smartflight"
 SlashCmdList["SMARTFLIGHT"] = function(msg)
-  local cmd = string.lower(msg or "")
+  local cmd = string.lower(strtrim(msg or ""))
   local cfg = SmartFlightDB.settings
 
-  if cmd == "cheapest" or cmd == "fastest" then
+  if cmd == "" then
+    ns.ToggleWindow()
+  elseif cmd == "cheapest" or cmd == "fastest" then
     cfg.optimizeFor = cmd
-    RefreshTaxiPanel()
+    ns.RefreshUI()
     Print("Mode: |cffffffff" .. cmd .. "|r.")
   elseif cmd == "split" then
     cfg.showSplitSuggestions = cfg.showSplitSuggestions == false
-    RefreshTaxiPanel()
+    ns.RefreshUI()
     Print("Split-ticket suggestions: |cffffffff" .. OnOff(cfg.showSplitSuggestions) .. "|r.")
   elseif cmd == "debug" then
     cfg.debugMode = not cfg.debugMode
+    ns.RefreshUI()
     Print("Debug: |cffffffff" .. OnOff(cfg.debugMode) .. "|r.")
     local side = ns.PlayerSide()
     local times, prices = ns.CountSaved(side)
     Debug(string.format("%s: %d measured times, %d seen prices, Frequent Flier %s", tostring(side), times, prices,
         tostring(ns.RefreshFrequentFlier())))
   else
-    local s = SmartFlightDB.stats
-    DEFAULT_CHAT_FRAME:AddMessage("|cff00ff00=== SmartFlight ===|r")
-    DEFAULT_CHAT_FRAME:AddMessage("Saved: |cffffffff" .. FormatMoney(s.totalCopperSaved) .. "|r on |cffffffff" ..
-                                      s.tripsCount .. "|r split-ticket trips")
-    DEFAULT_CHAT_FRAME:AddMessage("Time saved: |cffffffff" .. FormatTime(s.totalTimeSaved) ..
-                                      "|r, extra time spent: |cffffffff" .. FormatTime(s.totalExtraTime) .. "|r")
-    DEFAULT_CHAT_FRAME:AddMessage("Mode: |cffffffff" .. cfg.optimizeFor .. "|r | Split: |cffffffff" ..
-                                      OnOff(cfg.showSplitSuggestions ~= false) .. "|r | Debug: |cffffffff" ..
-                                      OnOff(cfg.debugMode) .. "|r")
-    DEFAULT_CHAT_FRAME:AddMessage("Commands: |cffffff00/sf cheapest|r, |cffffff00/sf fastest|r, " ..
-                                      "|cffffff00/sf split|r, |cffffff00/sf debug|r")
+    Print("|cffffff00/sf|r opens the SmartFlight window. Shortcuts: |cffffff00/sf cheapest|r, " ..
+              "|cffffff00/sf fastest|r, |cffffff00/sf split|r, |cffffff00/sf debug|r")
   end
 end

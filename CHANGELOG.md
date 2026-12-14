@@ -6,6 +6,8 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Added
 
+- SmartFlight window (`/sf`, or **More** on the flight map panel): the trip under way, totals, your recent split-ticket trips and settings. Movable, closes with Escape.
+- The flight map panel shows your next ticket during a split-ticket trip, with a **Not continuing** button.
 - Built-in flight times for both factions on WoW Forever, from the InFlight addon (MIT; see `THIRD-PARTY-NOTICES.md`).
 - Built-in flight path prices from the game's own data, so split tickets can be suggested before you've visited every flight master.
 - Reputation discounts: SmartFlight works out your discount at each flight master from the prices on its map, and uses your standing with the flight master's faction where it knows it.
@@ -18,7 +20,8 @@ All notable changes to **SmartFlight** are documented in this file.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
 - Split-ticket trips are counted only when they happen: after you buy the onward ticket at the stop (within 5 minutes) and arrive. Savings use the prices you actually paid. `/sf cancel` is gone.
 - Your last 20 split-ticket trips are kept (route, saved, time difference).
-- Chat messages about routes are only shown with `/sf debug` on.
+- No chat messages except replies to `/sf` shortcuts; `/sf debug` logs what SmartFlight does.
+- `/sf` opens the window instead of printing stats.
 - A `/reload` during a flight no longer loses its measured flight time.
 - SavedVariables are migrated: measured flight times are kept, old stored prices are re-collected.
 
