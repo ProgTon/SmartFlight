@@ -30,6 +30,9 @@ Don't work around a missing kit by guessing its rules.
 
 ## Current focus
 
+Decisions, open questions and the next work are in `docs/roadmap.md`. Read it before
+starting any task, and update it when a decision is made.
+
 Finish the original feature: on hover, show the cheaper split-ticket route, money saved and
 time lost.
 
