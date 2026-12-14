@@ -8,7 +8,8 @@
 --   into SavedVariables, so they can't overwrite what players measured.
 --   standingDiscount[reaction] = price factor seen for that reputation standing.
 -- Per character (SmartFlightCharDB):
---   knownNodes[name] = true, discounts[node] = reputation price factor seen there, activeTrip.
+--   knownNodes[name] = true, discounts[node] = reputation price factor seen there, activeTrip,
+--   flight (the flight being timed).
 local _, ns = ...
 
 ns.SCHEMA_VERSION = 2
@@ -220,6 +221,10 @@ function ns.InitDB()
   end
   if c.activeTrip and type(c.activeTrip.path) ~= "table" then
     c.activeTrip = nil
+  end
+  -- A flight measurement older than an hour is stale (e.g. the landing was missed).
+  if c.flight and (type(c.flight.startTime) ~= "number" or not time or time() - c.flight.startTime > 3600) then
+    c.flight = nil
   end
 
   return migrated
