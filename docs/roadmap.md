@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-14 (Phase 7 code written, awaiting in-game test).
+question is answered. Last updated: 2026-12-14 (Phase 7 code and follow-ups written, awaiting in-game test).
 
 ## Goal
 
@@ -31,7 +31,15 @@ much time it costs.
    generate built-in segment prices. These are base prices; reputation discounts still apply in game.
 2. **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
    If so, split tickets win when the game picks a pricier route, and segment prices would let
-   SmartFlight compute every price. Verify against collected prices.
+   SmartFlight compute every price. Verify against collected prices:
+   `lua5.1 tools/check_prices.lua <SavedVariables/SmartFlight.lua>` compares every seen multi-stop
+   list price with the segment sums along the cheapest route and the route with fewest stops.
+   The 0.7.0 built-in costs can't answer this: most were estimates. Only the three Stormwind prices
+   that look seen in game (Ironforge 45, Darkshire 297, Menethil Harbor 342, all × 0.9) match, and
+   they match both routes. If the game always picks the cheapest route, split tickets only save
+   money where discounts differ between flight masters; if it picks fewest stops (or shortest
+   distance), they also save where a longer chain is cheaper (e.g. Booty Bay → Ironforge: 680 in
+   2 legs vs 600 in 4).
 3. **Does fastest mode ever find anything?** ✅ Answered 2026-12-14: yes. With the InFlight times
    and 15 s per stop, a stop beats the game's route for 36/479 Horde and 46/450 Alliance routes
    (e.g. Astranaar → Talrendis Point → Ratchet saves 10 min). Some wins may exist only because the
@@ -90,8 +98,16 @@ price/time models above; namespace `ns` instead of globals; built-in prices gene
 `PLAYER_CONTROL_GAINED`; panel with `BackdropTemplate`; flights only; tests; LF line endings
 (`.gitattributes`).
 
-Next: test in game with the checklist in the PR, then answer open questions 2 and 4 from the
-debug tooltip, and extend `tools/node_factions.csv` with more flight master factions.
+Next: test in game with the checklist in PR #6, then answer open questions 2 (with
+`tools/check_prices.lua`) and 4 (debug tooltip).
+
+Flight master factions (`tools/node_factions.csv`) **can't be generated from client data**: the
+Forever client's `Creature`/`CreatureDifficulty` tables (wago.tools) only hold a few hundred
+creatures and nothing links a flight master NPC to a taxi node. Add factions by hand when known
+(e.g. from in-game `/sf debug` observations); until then, discounts seen at each flight master cover it.
+
+Follow-ups done (stacked on PR #6): `logo.tga` saved as 32-bit uncompressed; the timed flight is
+kept across `/reload` (`SmartFlightCharDB.flight`).
 
 ## Owner to-do (outside the repos)
 
