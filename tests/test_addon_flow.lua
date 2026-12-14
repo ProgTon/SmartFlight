@@ -33,7 +33,7 @@ strtrim = function(s)
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- A frame/widget that accepts any method call; a few methods keep state.
+-- A frame/widget that accepts any method call (capitalized key); a few methods keep state.
 local methods = {
   SetScript = function(self, name, fn)
     self.scripts[name] = fn
@@ -65,27 +65,38 @@ local methods = {
   SetText = function(self, text)
     self.text = text
   end,
+  GetParent = function(self)
+    return self.parent
+  end,
+  GetWidth = function()
+    return 140
+  end,
+  GetHeight = function()
+    return 140
+  end,
 }
 local function noop() end
 local newObj
-newObj = function()
-  return setmetatable({ shown = true, scripts = {}, checked = false }, {
+newObj = function(parent)
+  return setmetatable({ shown = true, scripts = {}, checked = false, parent = parent }, {
     __index = function(_, k)
       if methods[k] then
         return methods[k]
       elseif k:match("^Create") then
-        return function()
-          return newObj()
+        return function(self)
+          return newObj(self)
         end
+      elseif k:match("^%u") then
+        return noop -- any other widget method (methods are capitalized; fields aren't)
       end
-      return noop
+      return nil
     end,
   })
 end
 
 local frames = {}
-function CreateFrame(_, name)
-  local f = newObj()
+function CreateFrame(_, name, parent)
+  local f = newObj(parent)
   frames[#frames + 1] = f
   if name then
     _G[name] = f
@@ -93,6 +104,7 @@ function CreateFrame(_, name)
   return f
 end
 UIParent, TaxiFrame, GameTooltip = newObj(), newObj(), newObj()
+_G.Minimap = newObj() -- used by LibDBIcon
 local tooltip = {}
 GameTooltip.AddLine = function(_, l)
   tooltip[#tooltip + 1] = l
@@ -143,13 +155,40 @@ end
 
 -- Load the addon -----------------------------------------------------------------------
 local ns = {}
--- Every .lua file listed in SmartFlight.toc, in its order.
-for line in io.lines("SmartFlight.toc") do
-  local file = line:match("^([^#%s].-%.lua)%s*$")
-  if file then
-    assert(loadfile((file:gsub("\\", "/"))))("SmartFlight", ns)
+-- Every file listed in SmartFlight.toc, in its order. An .xml file is followed to the scripts it
+-- includes. Libraries (libs\\) come from the packager: loaded if present (after a packager build),
+-- skipped if not; Broker.lua copes without them.
+local function exists(path)
+  local f = io.open(path)
+  if f then
+    f:close()
+  end
+  return f ~= nil
+end
+local function loadEntry(path)
+  if path:match("%.xml$") then
+    local dir = path:match("^(.*/)") or ""
+    for line in io.lines(path) do
+      local script = line:match('<Script file="([^"]+)"')
+      if script then
+        loadEntry(dir .. script:gsub("\\", "/"))
+      end
+    end
+  else
+    assert(loadfile(path))("SmartFlight", ns)
   end
 end
+ns.libsLoaded = exists("libs/LibStub/LibStub.lua")
+for line in io.lines("SmartFlight.toc") do
+  local file = line:match("^([^#%s].-%.%a+)%s*$")
+  if file then
+    file = file:gsub("\\", "/")
+    if not file:match("^libs/") or ns.libsLoaded then
+      loadEntry(file)
+    end
+  end
+end
+
 
 local function fire(event, ...)
   for _, f in ipairs(frames) do
@@ -234,6 +273,30 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   fly(120)
   eq(SmartFlightCharDB.journey, nil, "no journey")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips unchanged")
+end)
+
+test("minimap button and display-addon data", function()
+  if not ns.libsLoaded then
+    print("       (libs/ not present: skipped; run after a packager build)")
+    eq(ns.HasMinimapButton(), false, "no button without libraries")
+    return
+  end
+  local ldb = LibStub("LibDataBroker-1.1")
+  local obj = ldb:GetDataObjectByName("SmartFlight")
+  eq(obj.text, "Saved 72c", "text for Titan Panel")
+  eq(ns.HasMinimapButton(), true, "minimap button")
+  SmartFlightWindow:Hide()
+  obj.OnClick(nil, "LeftButton")
+  eq(SmartFlightWindow:IsShown(), true, "left-click opens the window")
+  obj.OnClick(nil, "RightButton")
+  eq(SmartFlightDB.settings.optimizeFor, "fastest", "right-click switches mode")
+  obj.OnClick(nil, "RightButton")
+  local lines = {}
+  obj.OnTooltipShow({ AddLine = function(_, l) lines[#lines + 1] = l end })
+  eq(#lines >= 3, true, "tooltip lines")
+  ns.SetMinimapButtonShown(false)
+  eq(SmartFlightDB.settings.minimap.hide, true, "hidden setting saved")
+  ns.SetMinimapButtonShown(true)
 end)
 
 test("no chat output outside debug mode", function()

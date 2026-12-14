@@ -193,6 +193,9 @@ function ns.InitDB()
   end
   Default(s, "showSplitSuggestions", true)
   Default(s, "debugMode", false)
+  if type(s.minimap) ~= "table" then
+    s.minimap = {} -- LibDBIcon-1.0 keeps the button's position and `hide` here
+  end
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
 

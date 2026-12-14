@@ -87,6 +87,9 @@ function ns.RefreshUI()
   if ns.RefreshWindow then
     ns.RefreshWindow()
   end
+  if ns.RefreshBroker then
+    ns.RefreshBroker()
+  end
 end
 
 local function EnsureTaxiPanel()
@@ -386,6 +389,9 @@ end
 frame:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == addonName then
     local migrated = ns.InitDB()
+    if ns.InitBroker then
+      ns.InitBroker()
+    end
     if TaxiNodeOnButtonEnter then
       hooksecurefunc("TaxiNodeOnButtonEnter", OnTaxiNodeEnter)
     end

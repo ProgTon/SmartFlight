@@ -18,6 +18,11 @@ secondary. SmartFlight supports **flights only** (no boats, zeppelins, tram or w
 From `SmartFlight.toc` (Interface `16001`, WoW Forever). All files share the addon namespace
 table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash commands is global.
 
+The TOC first loads four libraries from `libs/`: LibStub, CallbackHandler-1.0, LibDataBroker-1.1
+and LibDBIcon-1.0. They are **not in the repo**: the CurseForge packager fetches them
+(`.pkgmeta` `externals:`), and `../wow-addon-kit/scripts/deploy.sh` builds with the same packager
+for in-game tests. Without them only `Broker.lua` does nothing.
+
 | File | Role | In `ns` |
 |---|---|---|
 | `SmartFlight_ForeverData.lua` | Built-in flight times per faction (from InFlight, MIT) | `DefaultTimes` |
@@ -29,6 +34,7 @@ table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash c
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
 | `Window.lua` | The SmartFlight window: trip, totals, recent trips, settings | `ToggleWindow`, `GetWindow`, `RefreshWindow` |
+| `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
 flight master → faction table (`tools/node_factions.csv`) and the generator.
@@ -55,7 +61,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount` |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -131,6 +137,11 @@ that the real client behaves like the stubs.
   (`UISpecialFrames`). Shows the trip under way (with "Not continuing"), totals, the last 8 split
   trips, and settings (mode, split suggestions, debug). Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
+- **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
+  `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the
+  window, right-click switches mode; the tooltip shows savings, mode and the next ticket. The
+  window's "Minimap button" checkbox hides it. LibDBIcon can also list SmartFlight in the addon
+  menu next to the minimap (`AddonCompartmentFrame`); not enabled.
 - **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `split`, `debug`.
 - **Chat** only answers `/sf` shortcuts and, in debug mode, logs what SmartFlight does.
 - Templates (`BackdropTemplate`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`) are used only if
@@ -143,7 +154,7 @@ that the real client behaves like the stubs.
 `TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
-`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`;
+`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
 `ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`,
 `PLAYER_ENTERING_WORLD`.
@@ -171,5 +182,7 @@ Sensitive areas first; check these before changing related code.
    fallbacks look basic. Needs an in-game look.
 7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
-8. Built-in times are the game's route time for characters who knew the flight masters InFlight's
+8. **Titan Panel on Forever** is unverified (couldn't check from here). The data broker works with
+   any LibDataBroker display; the minimap button works without one.
+9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.
