@@ -86,9 +86,13 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
-4. **Click** (hook after `TakeTaxiNode`): stores the flight in `SmartFlightCharDB.flight` (`from`,
-   `to`, start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then `ns.OnTicketBought` (see "Split-ticket trips").
-5. **`PLAYER_CONTROL_LOST`** → if a flight was just bought, restarts its clock (takeoff).
+4. **Click** (hook after `TakeTaxiNode`): remembers the ticket and checks `UnitOnTaxi("player")`
+   every 0.5 s (`C_Timer.After`) for up to 5 s, as InFlight does. The hook runs even when buying
+   fails (not enough money), and take-off isn't immediate.
+5. **Take-off** (`UnitOnTaxi` true): stores the flight in `SmartFlightCharDB.flight` (`from`, `to`,
+   start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then
+   `ns.OnTicketBought` (see "Split-ticket trips"). No take-off within 5 s: nothing is recorded.
+   A newer click replaces a ticket still waiting.
 6. **`PLAYER_CONTROL_GAINED`** with `not UnitOnTaxi("player")` → landing: `ns.RecordTime`
    (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
@@ -151,12 +155,12 @@ that the real client behaves like the stubs.
 ## WoW API used
 
 `CreateFrame`, `hooksecurefunc`, `NumTaxiNodes`, `TaxiNodeGetType`, `TaxiNodeName`, `TaxiNodeCost`,
-`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`,
+`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`, `C_Timer.After`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
 `UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
-`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`,
+`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_GAINED`,
 `PLAYER_ENTERING_WORLD`.
 Templates and `UISpecialFrames` are **not** in the ForeverAPI reference (it lists no XML
 templates); `DoesTemplateExist` is. The rest are in the reference.
@@ -173,7 +177,8 @@ Sensitive areas first; check these before changing related code.
    `ObserveDiscount` assumes they multiply.
 3. **Few flight master factions are known** (`tools/node_factions.csv`: the six capitals), so
    most stops fall back to "seen" or "none".
-4. **Landing detection** assumes `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
+4. **Take-off and landing detection** assumes `UnitOnTaxi` turns true within 5 s of buying a
+   ticket (InFlight relies on the same), and `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
    false, and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
    Flight times have 1-second precision (`time()`).
 5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
@@ -182,7 +187,7 @@ Sensitive areas first; check these before changing related code.
    fallbacks look basic. Needs an in-game look.
 7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
-8. **Titan Panel on Forever** is unverified (couldn't check from here). The data broker works with
-   any LibDataBroker display; the minimap button works without one.
+8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
+   broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.

@@ -7,7 +7,6 @@ local PREFIX = "|cff00ff00[SmartFlight]|r "
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
-frame:RegisterEvent("PLAYER_CONTROL_LOST")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
@@ -15,6 +14,12 @@ local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
+local pendingTicket = nil -- ticket clicked, take-off not seen yet
+
+-- Buying a ticket can fail (not enough money, interrupted), and take-off isn't immediate. Like
+-- InFlight, wait until the player is on the taxi before recording anything.
+local TAKEOFF_CHECK = 0.5 -- seconds between checks
+local TAKEOFF_TIMEOUT = 5 -- give up after this long
 
 local taxiPanel, modeButton, splitCheck, statsLabel, hintLabel, dropButton
 
@@ -352,19 +357,42 @@ local function OnTaxiNodeEnter(button)
   GameTooltip:Show()
 end
 
+-- The player is in the air on a ticket bought on this map.
+local function OnTakeoff(ticket)
+  -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
+  -- GetTime) so the clock is still valid after a client restart.
+  SmartFlightCharDB.flight = { from = ticket.from, to = ticket.to, startTime = time(), speedFactor = ns.SpeedFactor() }
+
+  local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
+  if result then
+    Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
+  end
+end
+
+local function WatchTakeoff(ticket, waited)
+  if pendingTicket ~= ticket then
+    return -- a newer ticket replaced this one
+  end
+  if UnitOnTaxi("player") then
+    pendingTicket = nil
+    OnTakeoff(ticket)
+  elseif waited >= TAKEOFF_TIMEOUT then
+    pendingTicket = nil
+    Debug("No take-off after buying " .. ticket.from .. " -> " .. ticket.to .. ": nothing recorded.")
+  else
+    C_Timer.After(TAKEOFF_CHECK, function()
+      WatchTakeoff(ticket, waited + TAKEOFF_CHECK)
+    end)
+  end
+end
+
 local function OnTakeTaxiNode(index)
   local dest = nodeNames[index]
   if not currentOrigin or not dest then
     return
   end
-  -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
-  -- GetTime) so the clock is still valid after a client restart.
-  SmartFlightCharDB.flight = { from = currentOrigin, to = dest, startTime = time(), speedFactor = ns.SpeedFactor() }
-
-  local result = ns.OnTicketBought(currentOrigin, dest, livePrices[dest], time(), hoveredRoutes[dest])
-  if result then
-    Debug("Split-ticket trip: " .. result .. " (" .. currentOrigin .. " -> " .. dest .. ")")
-  end
+  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = hoveredRoutes[dest] }
+  WatchTakeoff(pendingTicket, 0)
 end
 
 -- Landing: record the measured time, then check for a split-ticket trip.
@@ -401,12 +429,6 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
   elseif event == "TAXIMAP_OPENED" then
     ScanTaxiMap()
-  elseif event == "PLAYER_CONTROL_LOST" then
-    -- The flight starts when the player loses control; more exact than the click.
-    local f = SmartFlightCharDB and SmartFlightCharDB.flight
-    if f and time() - f.startTime < 10 then
-      f.startTime = time()
-    end
   elseif event == "PLAYER_CONTROL_GAINED" then
     if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
       OnFlightEnded()
