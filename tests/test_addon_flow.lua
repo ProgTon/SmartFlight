@@ -345,6 +345,24 @@ test("a newer ticket replaces one still waiting for take-off", function()
   eq((ns.GetTime("Alliance", "Booty Bay", "Ironforge")), 200, "only the second ticket's flight is timed")
 end)
 
+test("a price of 0 when the map opens is read again on hover and purchase", function()
+  -- Seen in game: TaxiNodeCost returned 0 for Darkshire at TAXIMAP_OPENED, 639 on hover.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  local m = { { "Menethil Harbor", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 0 }, { "Ironforge", "REACHABLE", 0 } }
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Darkshire"), nil, "0 not stored")
+  hover(2)
+  eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "still 0: unknown, not 0c")
+  m[2][3], m[3][3] = 639, 512
+  hover(2)
+  eq(tooltipHas("Direct: |cffffffff6s 39c|r"), true, "price read again on hover")
+  eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Ironforge") ~= nil, true, "other prices stored too")
+  m[2][3] = 0 -- after the click the map may answer 0 again; the known price is kept
+  take(2)
+  runTimers() -- no take-off
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

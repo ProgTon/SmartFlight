@@ -11,7 +11,8 @@ frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 local currentOrigin = nil -- flight master the open map belongs to
-local livePrices = {} -- [dest] = copper, from the open map
+local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
+local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
 local pendingTicket = nil -- ticket clicked, take-off not seen yet
@@ -167,12 +168,28 @@ end
 -- Flight map
 -------------------------------------------------------------------------------
 
+-- Reads the open map's prices. TaxiNodeCost can return 0 right after the map opens, before the
+-- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), and no flight is free,
+-- so 0 means "not known yet". Returns true if a price was new or changed.
+local function ReadLivePrices()
+  local changed = false
+  for name, i in pairs(reachable) do
+    local cost = TaxiNodeCost(i)
+    if cost and cost > 0 and livePrices[name] ~= cost then
+      livePrices[name] = cost
+      changed = true
+    end
+  end
+  return changed
+end
+
 local function ScanTaxiMap()
   EnsureTaxiPanel()
   ns.RefreshFrequentFlier()
 
   currentOrigin = nil
   livePrices = {}
+  reachable = {}
   nodeNames = {}
   hoveredRoutes = {}
 
@@ -186,13 +203,11 @@ local function ScanTaxiMap()
       if nodeType == "CURRENT" then
         currentOrigin = name
       elseif nodeType == "REACHABLE" then
-        local cost = TaxiNodeCost(i)
-        if cost and cost >= 0 then
-          livePrices[name] = cost
-        end
+        reachable[name] = i
       end
     end
   end
+  ReadLivePrices()
 
   if not currentOrigin or not side then
     return
@@ -235,7 +250,7 @@ local function FindBestRoute(side, dest, mode)
     mode = mode,
     neighbors = function(node)
       if node == currentOrigin then
-        return livePrices
+        return reachable
       end
       return ns.Destinations(side, node)
     end,
@@ -304,7 +319,10 @@ local function OnTaxiNodeEnter(button)
 
   local cfg = SmartFlightDB.settings
   local mode = cfg.optimizeFor == "fastest" and "fastest" or "cheapest"
-  local directPrice = livePrices[dest] or TaxiNodeCost(index)
+  if ReadLivePrices() then
+    ns.ObserveDiscount(side, currentOrigin, livePrices)
+  end
+  local directPrice = livePrices[dest]
   local directTime = LegTime(side, currentOrigin, dest)
 
   local journey = ns.PendingJourney(time())
@@ -314,7 +332,9 @@ local function OnTaxiNodeEnter(button)
   end
 
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("|cffffd100[SmartFlight]|r Direct: |cffffffff" .. FormatMoney(directPrice or 0) .. "|r, " ..
+  GameTooltip:AddLine("|cffffd100[SmartFlight]|r Direct: " ..
+                          (directPrice and ("|cffffffff" .. FormatMoney(directPrice) .. "|r") or
+                              "|cffaaaaaaunknown price|r") .. ", " ..
                           (directTime and FormatTime(directTime) or "|cffaaaaaaunknown time|r"))
 
   local best, isBetter = nil, false
@@ -381,6 +401,7 @@ local function OnTakeTaxiNode(index)
   if not currentOrigin or not dest then
     return
   end
+  ReadLivePrices()
   pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = hoveredRoutes[dest] }
   WatchTakeoff(pendingTicket, 0)
 end
