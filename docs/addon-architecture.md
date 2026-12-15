@@ -98,7 +98,9 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then
    `ns.OnTicketBought` (see "Split-ticket trips"). No take-off within 5 s: nothing is recorded.
    A newer click replaces a ticket still waiting.
-6. **`PLAYER_CONTROL_GAINED`** with `not UnitOnTaxi("player")` → landing: `ns.RecordTime`
+6. **`PLAYER_CONTROL_GAINED`** with a flight stored → `WatchLanding` checks `UnitOnTaxi` every
+   0.5 s for up to 5 s (it is still true at the event, seen in game), and once it's false →
+   landing: `ns.RecordTime`
    (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
    happened during a loading screen or while logged out: the measurement is dropped.
@@ -184,8 +186,8 @@ Sensitive areas first; check these before changing related code.
 3. **Few flight master factions are known** (`tools/node_factions.csv`: the six capitals), so
    most stops fall back to "seen" or "none".
 4. **Take-off and landing detection** assumes `UnitOnTaxi` turns true within 5 s of buying a
-   ticket (InFlight relies on the same), and `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
-   false, and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
+   ticket (InFlight relies on the same), and turns false within 5 s of `PLAYER_CONTROL_GAINED` on
+   landing (in game it is still true at the event itself), and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
    Flight times have 1-second precision (`time()`).
 5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
    final landing is missed is counted only if the player opens the map there.
