@@ -29,6 +29,7 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Fixed
 
+- Flights weren't timed: the game still reports you on the taxi at the moment you land. SmartFlight now checks again for a few seconds until you're off.
 - Logging out in the air and back in while still flying no longer records a flight time that includes the time you were offline.
 - Some flights showed a cost of 0c: the game can report a price of 0 right after the flight map opens. SmartFlight now reads the price again when you hover a destination or buy a ticket, never stores a price of 0, and shows "unknown price" until the real one is known.
 - A flight ticket that couldn't be bought (e.g. not enough money) no longer records a wrong flight time or starts a split-ticket trip: SmartFlight waits until you're actually in the air.

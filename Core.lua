@@ -21,6 +21,10 @@ local pendingTicket = nil -- ticket clicked, take-off not seen yet
 -- InFlight, wait until the player is on the taxi before recording anything.
 local TAKEOFF_CHECK = 0.5 -- seconds between checks
 local TAKEOFF_TIMEOUT = 5 -- give up after this long
+-- At PLAYER_CONTROL_GAINED on landing, UnitOnTaxi is still true (seen in game, 1.60.1 build
+-- 71427), so the landing is confirmed with checks like the take-off.
+local LANDING_CHECK = 0.5
+local LANDING_TIMEOUT = 5
 
 local taxiPanel, modeButton, splitCheck, statsLabel, hintLabel, dropButton
 
@@ -435,6 +439,19 @@ local function OnFlightEnded()
   ArrivedAt(f.to)
 end
 
+local function WatchLanding(waited)
+  if not SmartFlightCharDB.flight then
+    return -- already handled (e.g. a second PLAYER_CONTROL_GAINED)
+  end
+  if not UnitOnTaxi("player") then
+    OnFlightEnded()
+  elseif waited < LANDING_TIMEOUT then
+    C_Timer.After(LANDING_CHECK, function()
+      WatchLanding(waited + LANDING_CHECK)
+    end)
+  end
+end
+
 -------------------------------------------------------------------------------
 -- Events and hooks
 -------------------------------------------------------------------------------
@@ -455,8 +472,8 @@ frame:SetScript("OnEvent", function(_, event, arg1)
   elseif event == "TAXIMAP_OPENED" then
     ScanTaxiMap()
   elseif event == "PLAYER_CONTROL_GAINED" then
-    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
-      OnFlightEnded()
+    if SmartFlightCharDB and SmartFlightCharDB.flight then
+      WatchLanding(0)
     end
   elseif event == "PLAYER_ENTERING_WORLD" then
     local isInitialLogin = arg1
