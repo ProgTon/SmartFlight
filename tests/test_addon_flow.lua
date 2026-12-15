@@ -129,6 +129,20 @@ local onTaxi = false
 function UnitOnTaxi()
   return onTaxi
 end
+-- C_Timer.After callbacks wait in `timers` until runTimers() (the clock doesn't move).
+local timers = {}
+C_Timer = {
+  After = function(_, fn)
+    timers[#timers + 1] = fn
+  end,
+}
+local function runTimers()
+  local n = 0
+  while #timers > 0 and n < 100 do
+    table.remove(timers, 1)()
+    n = n + 1
+  end
+end
 local hooks = {}
 function hooksecurefunc(name, fn)
   hooks[name] = fn
@@ -213,6 +227,7 @@ local function take(i)
 end
 local function fly(secs)
   onTaxi = true
+  runTimers() -- take-off seen
   fire("PLAYER_CONTROL_LOST")
   clock = clock + secs
   onTaxi = false
@@ -301,6 +316,33 @@ end)
 
 test("no chat output outside debug mode", function()
   eq(#chat, 3, "only the replies to /sf fastest, cheapest and help")
+end)
+
+test("a ticket that never takes off records nothing", function()
+  -- E.g. not enough money: the click happens, the flight doesn't.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  take(3)
+  runTimers() -- still on the ground when the checks give up
+  eq(SmartFlightCharDB.flight, nil, "no flight recorded")
+  eq(SmartFlightCharDB.journey, nil, "no journey started")
+  local before = ns.GetTime("Alliance", "Booty Bay", "Darkshire")
+  clock = clock + 60
+  fire("PLAYER_CONTROL_LOST") -- stunned a minute later
+  clock = clock + 3
+  fire("PLAYER_CONTROL_GAINED")
+  eq((ns.GetTime("Alliance", "Booty Bay", "Darkshire")), before, "no bogus time stored")
+end)
+
+test("a newer ticket replaces one still waiting for take-off", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(3)
+  take(2)
+  fly(200)
+  eq((ns.GetTime("Alliance", "Booty Bay", "Ironforge")), 200, "only the second ticket's flight is timed")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
