@@ -13,10 +13,18 @@
 --   startTime               time() of the first ticket
 -- SmartFlightDB.recentTrips: newest first, at most ns.MAX_RECENT_TRIPS entries of
 --   { time, character, path, saved, timeDiff }.
+--
+-- Every flight is logged too. SmartFlightDB.recentFlights: newest first, at most
+-- ns.MAX_RECENT_FLIGHTS entries of { time, character, from, to, price, duration, journey }.
+-- `journey` is the startTime of the split-ticket journey the flight was a leg of. When that
+-- journey becomes a trip, its legs leave the list (the trip stands for them), so the list holds
+-- the direct flights. stats.flightsCount/copperSpent/airTime count every flight; splitFlights/
+-- splitCopperSpent/splitAirTime the legs of completed trips (direct = all - split).
 local _, ns = ...
 
 ns.TRIP_WINDOW = 300 -- seconds after landing at a stop to buy the onward ticket
 ns.MAX_RECENT_TRIPS = 20
+ns.MAX_RECENT_FLIGHTS = 20
 
 local function IndexOf(list, value, after)
   for i = (after or 0) + 1, #list do
@@ -80,9 +88,70 @@ function ns.OnTicketBought(from, to, price, now, suggestion)
   return nil
 end
 
+-- A flight from -> to ended at `now`. price: what the ticket cost (nil if unknown); duration:
+-- seconds in the air (nil if the landing wasn't seen). Call before ns.OnArrived for the landing.
+function ns.RecordFlight(from, to, price, duration, now, character)
+  local j = SmartFlightCharDB and SmartFlightCharDB.journey
+  local entry = {
+    time = now,
+    character = character,
+    from = from,
+    to = to,
+    price = price,
+    duration = duration,
+    journey = (j and j.to == to and not j.at) and j.startTime or nil,
+  }
+  local stats = SmartFlightDB.stats
+  stats.flightsCount = stats.flightsCount + 1
+  stats.copperSpent = stats.copperSpent + (price or 0)
+  stats.airTime = stats.airTime + (duration or 0)
+
+  local list = SmartFlightDB.recentFlights
+  table.insert(list, 1, entry)
+  while #list > ns.MAX_RECENT_FLIGHTS do
+    table.remove(list)
+  end
+  return entry
+end
+
+-- The newest `max` entries for the window's list: direct flights, split-ticket trips or both
+-- (filter "direct", "split", "all"), newest first. Trip entries have `path`, flights `from`.
+function ns.ListEntries(flights, trips, filter, max)
+  local out = {}
+  local fi, ti = 1, 1
+  while #out < max do
+    local f = filter ~= "split" and flights[fi] or nil
+    local t = filter ~= "direct" and trips[ti] or nil
+    if not f and not t then
+      break
+    end
+    if f and (not t or f.time >= t.time) then
+      out[#out + 1], fi = f, fi + 1
+    else
+      out[#out + 1], ti = t, ti + 1
+    end
+  end
+  return out
+end
+
+-- The legs of a completed trip leave the flight list and count as split-ticket flights.
+local function AbsorbLegs(j, character)
+  local stats, list = SmartFlightDB.stats, SmartFlightDB.recentFlights
+  for i = #list, 1, -1 do
+    local f = list[i]
+    if f.journey == j.startTime and f.character == character then
+      stats.splitFlights = stats.splitFlights + 1
+      stats.splitCopperSpent = stats.splitCopperSpent + (f.price or 0)
+      stats.splitAirTime = stats.splitAirTime + (f.duration or 0)
+      table.remove(list, i)
+    end
+  end
+end
+
 local function RecordTrip(j, now, character)
   local saved = j.directPrice - j.paid
   local timeDiff = j.directTime and ((now - j.startTime) - j.directTime) or nil
+  AbsorbLegs(j, character)
 
   local stats = SmartFlightDB.stats
   stats.totalCopperSaved = stats.totalCopperSaved + saved

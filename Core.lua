@@ -351,7 +351,13 @@ end
 local function OnTakeoff(ticket)
   -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
   -- GetTime) so the clock is still valid after a client restart.
-  SmartFlightCharDB.flight = { from = ticket.from, to = ticket.to, startTime = time(), speedFactor = ns.SpeedFactor() }
+  SmartFlightCharDB.flight = {
+    from = ticket.from,
+    to = ticket.to,
+    price = ticket.price,
+    startTime = time(),
+    speedFactor = ns.SpeedFactor(),
+  }
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
   if result then
@@ -385,11 +391,12 @@ local function OnTakeTaxiNode(index)
   WatchTakeoff(pendingTicket, 0)
 end
 
--- Landing: record the measured time, then check for a split-ticket trip.
+-- Landing: record the measured time and the flight, then check for a split-ticket trip.
 local function OnFlightEnded()
   local f = SmartFlightCharDB.flight
   SmartFlightCharDB.flight = nil
   local elapsed = time() - f.startTime
+  ns.RecordFlight(f.from, f.to, f.price, elapsed, time(), UnitName("player"))
   local stored, reason = ns.RecordTime(ns.PlayerSide(), f.from, f.to, elapsed, f.speedFactor)
   if stored then
     Debug(string.format("Recorded %s -> %s: %ds (stored %ds without boosts)", f.from, f.to, math.floor(elapsed),
@@ -427,7 +434,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     -- Landed during a loading screen or while logged out: the time can't be trusted.
     if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
       Debug("Dropped the flight time measurement: landed while not watching.")
+      local f = SmartFlightCharDB.flight
       SmartFlightCharDB.flight = nil
+      ns.RecordFlight(f.from, f.to, f.price, nil, time(), UnitName("player"))
+      ns.RefreshUI()
     end
   end
 end)

@@ -277,6 +277,12 @@ test("a split trip from the tooltip suggestion to arrival", function()
   eq(SmartFlightDB.recentTrips[1].saved, 612 - (297 + 99 + 99 + 45), "saved")
   eq(SmartFlightDB.recentTrips[1].character, "Hero", "character")
   eq((ns.GetTime("Alliance", "Stormwind", "Ironforge")), 259, "measured time stored")
+  local s = SmartFlightDB.stats
+  eq(#SmartFlightDB.recentFlights, 0, "the trip stands for its four flights")
+  eq(s.flightsCount, 4, "flights")
+  eq(s.splitFlights, 4, "split flights")
+  eq(s.copperSpent, 297 + 99 + 99 + 45, "spent")
+  eq(s.airTime, 175 + 93 + 82 + 259, "air time")
 end)
 
 test("flying to a stop that wasn't suggested counts nothing", function()
@@ -288,6 +294,11 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   fly(120)
   eq(SmartFlightCharDB.journey, nil, "no journey")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips unchanged")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.from .. ">" .. f.to, "Booty Bay>Sentinel Hill", "listed as a direct flight")
+  eq(f.price, 477, "price paid")
+  eq(f.duration, 120, "time in the air")
+  eq(f.character, "Hero", "character")
 end)
 
 test("minimap button and display-addon data", function()
@@ -343,6 +354,52 @@ test("a newer ticket replaces one still waiting for take-off", function()
   take(2)
   fly(200)
   eq((ns.GetTime("Alliance", "Booty Bay", "Ironforge")), 200, "only the second ticket's flight is timed")
+end)
+
+test("a landing during a loading screen is listed without a time", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  clock = clock + 400
+  onTaxi = false
+  fire("PLAYER_ENTERING_WORLD")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.to, "Darkshire", "listed")
+  eq(f.price, 297, "price")
+  eq(f.duration, nil, "no time")
+  eq(SmartFlightCharDB.flight, nil, "measurement dropped")
+end)
+
+test("window list filter", function()
+  SmartFlightWindow:Show()
+  local buttons = {}
+  for _, f in ipairs(frames) do
+    if f.filterKey then
+      buttons[f.filterKey] = f
+    end
+  end
+  eq(SmartFlightDB.settings.listFilter, "all", "default")
+  eq(buttons.all.text, "|cffffffffAll|r", "selected button marked")
+  buttons.direct.scripts.OnClick(buttons.direct)
+  eq(SmartFlightDB.settings.listFilter, "direct", "direct selected")
+  eq(buttons.direct.text, "|cffffffffDirect flights|r", "direct marked")
+  eq(buttons.all.text, "All", "all unmarked")
+  buttons.split.scripts.OnClick(buttons.split)
+  eq(SmartFlightDB.settings.listFilter, "split", "split selected")
+  buttons.all.scripts.OnClick(buttons.all)
+
+  local s = SmartFlightDB.stats
+  eq(ns.TotalsText(s, "direct"):find("3|r direct flights", 1, true) ~= nil, true, "direct count")
+  eq(ns.TotalsText(s, "all"):find("7|r flights", 1, true) ~= nil, true, "all count")
+  eq(ns.TotalsText(s, "split"):find("split-ticket trips", 1, true) ~= nil, true, "split totals")
+  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, "all", 8)
+  eq(#entries, 4, "three flights and one trip")
+  eq(ns.EntryText(entries[1]):find("Booty Bay > Darkshire  2s 97c, ?", 1, true) ~= nil, true, "flight line")
+  local trip = ns.EntryText(SmartFlightDB.recentTrips[1])
+  eq(trip:find("Booty Bay > Darkshire > Sentinel Hill > Stormwind > Ironforge", 1, true) ~= nil, true, "trip path")
+  eq(trip:find("saved 72c", 1, true) ~= nil, true, "trip saved")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

@@ -1,4 +1,4 @@
--- The SmartFlight window (/sf): trip in progress, totals, recent trips and settings.
+-- The SmartFlight window (/sf): trip in progress, flights (filter, totals, recent list) and settings.
 local _, ns = ...
 
 local FormatMoney, FormatTime = ns.FormatMoney, ns.FormatTime
@@ -6,16 +6,59 @@ local RECENT_LINES = 8
 local WIDTH = 340
 
 local window
-local tripText, dropButton, totalsText, recentLines, noTripsText
+local tripText, dropButton, totalsText, recentLines, noTripsText, filterButtons
 local modeButton, splitCheck, debugCheck, minimapCheck
 
-local function Signed(value, formatter)
-  if value > 0 then
-    return "+" .. formatter(value)
-  elseif value < 0 then
-    return "-" .. formatter(-value)
+-- The list filter: buttons in this order; the setting is SmartFlightDB.settings.listFilter.
+local FILTERS = {
+  { key = "all", label = "All", width = 44 },
+  { key = "split", label = "Split tickets", width = 92 },
+  { key = "direct", label = "Direct flights", width = 100 },
+}
+
+local function Time(sec)
+  return sec > 0 and FormatTime(sec) or "0s"
+end
+
+-- The two lines above the list, for the selected filter.
+function ns.TotalsText(s, filter)
+  if filter == "split" then
+    local saved, extra = s.totalTimeSaved or 0, s.totalExtraTime or 0
+    local net = saved >= extra and (Time(saved - extra) .. " saved") or (Time(extra - saved) .. " lost")
+    return string.format("Saved |cffffffff%s|r on |cffffffff%d|r split-ticket trips\n" ..
+                             "Time: %s saved, %s extra (net %s)", FormatMoney(s.totalCopperSaved or 0),
+        s.tripsCount or 0, Time(saved), Time(extra), net)
   end
-  return "same"
+  local count, spent, air = s.flightsCount or 0, s.copperSpent or 0, s.airTime or 0
+  local what = "flights"
+  if filter == "direct" then
+    count = count - (s.splitFlights or 0)
+    spent = spent - (s.splitCopperSpent or 0)
+    air = air - (s.splitAirTime or 0)
+    what = "direct flights"
+  end
+  return string.format("|cffffffff%d|r %s, |cffffffff%s|r spent\n%s in the air", count, what, FormatMoney(spent),
+      Time(air))
+end
+
+-- One line of the list: a direct flight or a split-ticket trip.
+function ns.EntryText(e)
+  local head = string.format("|cffaaaaaa%s %s|r  ", date("%m-%d", e.time), tostring(e.character or ""))
+  if e.path then
+    local savedText = e.saved >= 0 and ("|cff33ff66saved " .. FormatMoney(e.saved) .. "|r") or
+                          ("|cffffaa00" .. FormatMoney(-e.saved) .. " more|r")
+    local timeText = "time ?"
+    if e.timeDiff and e.timeDiff < 0 then
+      timeText = FormatTime(-e.timeDiff) .. " faster"
+    elseif e.timeDiff and e.timeDiff > 0 then
+      timeText = FormatTime(e.timeDiff) .. " slower"
+    elseif e.timeDiff then
+      timeText = "same time"
+    end
+    return head .. table.concat(e.path, " > ") .. "  " .. savedText .. ", " .. timeText
+  end
+  return head .. e.from .. " > " .. e.to .. "  " .. (e.price and FormatMoney(e.price) or "?") .. ", " ..
+             (e.duration and FormatTime(e.duration) or "?")
 end
 
 local function TripStatus()
@@ -100,16 +143,27 @@ local function CreateWindow()
   end)
   dropButton:SetPoint("TOPLEFT", window, "TOPLEFT", 14, -92)
 
-  SectionTitle("Totals", -122)
-  totalsText = SmallText(-140)
+  SectionTitle("Flights", -122)
+  filterButtons = {}
+  local x = 70
+  for _, f in ipairs(FILTERS) do
+    local b = ns.CreateButton(window, f.width, f.label, function()
+      SmartFlightDB.settings.listFilter = f.key
+      ns.RefreshWindow()
+    end)
+    b:SetPoint("TOPLEFT", window, "TOPLEFT", x, -118)
+    b.filterKey, b.label = f.key, f.label
+    filterButtons[#filterButtons + 1] = b
+    x = x + f.width + 4
+  end
+  totalsText = SmallText(-146)
 
-  SectionTitle("Recent split-ticket trips", -184)
   recentLines = {}
   for i = 1, RECENT_LINES do
-    recentLines[i] = SmallText(-202 - (i - 1) * 16)
+    recentLines[i] = SmallText(-186 - (i - 1) * 16)
     recentLines[i]:SetWordWrap(false)
   end
-  noTripsText = SmallText(-202)
+  noTripsText = SmallText(-186)
 
   SectionTitle("Settings", -342)
   modeButton = ns.CreateButton(window, 130, "", function()
@@ -152,31 +206,29 @@ function ns.RefreshWindow()
     dropButton:Hide()
   end
 
-  local s = SmartFlightDB.stats
-  local saved, extra = s.totalTimeSaved or 0, s.totalExtraTime or 0
-  local function Time(sec)
-    return sec > 0 and FormatTime(sec) or "0s"
-  end
-  local net = saved >= extra and (Time(saved - extra) .. " saved") or (Time(extra - saved) .. " lost")
-  totalsText:SetText(string.format("Saved |cffffffff%s|r on |cffffffff%d|r split-ticket trips\n" ..
-                                       "Time: %s saved, %s extra (net %s)", FormatMoney(s.totalCopperSaved or 0),
-      s.tripsCount or 0, Time(saved), Time(extra), net))
-
-  local trips = SmartFlightDB.recentTrips
-  for i = 1, RECENT_LINES do
-    local t = trips[i]
-    if t then
-      local savedText = t.saved >= 0 and ("|cff33ff66" .. Signed(t.saved, FormatMoney) .. "|r") or
-                            ("|cffffaa00" .. Signed(t.saved, FormatMoney) .. "|r")
-      local timeDiff = t.timeDiff and Signed(t.timeDiff, FormatTime) or "?"
-      recentLines[i]:SetText(string.format("|cffaaaaaa%s %s|r  %s  %s, %s time", date("%m-%d", t.time),
-          tostring(t.character or ""), table.concat(t.path, " > "), savedText, timeDiff))
+  local filter = cfg.listFilter or "all"
+  for _, b in ipairs(filterButtons) do
+    if b.filterKey == filter then
+      b:SetText("|cffffffff" .. b.label .. "|r")
+      b:LockHighlight()
     else
-      recentLines[i]:SetText("")
+      b:SetText(b.label)
+      b:UnlockHighlight()
     end
   end
-  noTripsText:SetText(#trips == 0 and "|cffaaaaaaNone yet. Hover a destination on the flight map to see " ..
-                          "suggestions.|r" or "")
+
+  totalsText:SetText(ns.TotalsText(SmartFlightDB.stats, filter))
+  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, filter, RECENT_LINES)
+  for i = 1, RECENT_LINES do
+    local e = entries[i]
+    recentLines[i]:SetText(e and ns.EntryText(e) or "")
+  end
+  local empty = {
+    all = "No flights yet.",
+    split = "None yet. Hover a destination on the flight map to see suggestions.",
+    direct = "No direct flights yet.",
+  }
+  noTripsText:SetText(#entries == 0 and ("|cffaaaaaa" .. empty[filter] .. "|r") or "")
 
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)

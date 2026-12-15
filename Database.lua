@@ -199,14 +199,22 @@ function ns.InitDB()
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
 
+  if s.listFilter ~= "split" and s.listFilter ~= "direct" then
+    s.listFilter = "all"
+  end
+
   if type(db.recentTrips) ~= "table" then
     db.recentTrips = {}
+  end
+  if type(db.recentFlights) ~= "table" then
+    db.recentFlights = {}
   end
 
   if type(db.stats) ~= "table" then
     db.stats = {}
   end
-  for _, key in ipairs({ "totalCopperSaved", "totalTimeSaved", "totalExtraTime", "tripsCount" }) do
+  for _, key in ipairs({ "totalCopperSaved", "totalTimeSaved", "totalExtraTime", "tripsCount", "flightsCount",
+    "copperSpent", "airTime", "splitFlights", "splitCopperSpent", "splitAirTime" }) do
     Default(db.stats, key, 0)
   end
 
