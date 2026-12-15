@@ -127,7 +127,7 @@ function ns.ObserveDiscount(side, node, livePrices)
   end
 
   for dest, live in pairs(livePrices) do
-    if live and live >= 0 then
+    if live and live > 0 then
       ns.RecordListPrice(side, node, dest, math.floor(live / (factor * perk) + 0.5))
     end
   end

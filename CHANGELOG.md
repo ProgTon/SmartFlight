@@ -28,6 +28,7 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Fixed
 
+- Some flights showed a cost of 0c: the game can report a price of 0 right after the flight map opens. SmartFlight now reads the price again when you hover a destination or buy a ticket, never stores a price of 0, and shows "unknown price" until the real one is known.
 - A flight ticket that couldn't be bought (e.g. not enough money) no longer records a wrong flight time or starts a split-ticket trip: SmartFlight waits until you're actually in the air.
 - SmartFlight no longer replaces Blizzard's flight map functions; it hooks them, which avoids taint.
 - The side panel background uses `BackdropTemplate` when the client has it.
