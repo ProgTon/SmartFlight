@@ -65,7 +65,7 @@ overwrite measured data.
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
-| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`; dropped at load if over an hour old |
+| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
 | `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
 | `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |
@@ -115,8 +115,11 @@ player didn't mean:
    direct flight time. Added to `stats` (also when negative) and `recentTrips`.
 
 **Flight log.** Every landing (`OnFlightEnded`), and every flight whose landing was missed
-(`PLAYER_ENTERING_WORLD`, logged without a time), is added to `recentFlights` and the flight
-totals before the trip check. A flight on a journey's current leg is tagged with the journey.
+(`PLAYER_ENTERING_WORLD`), is added to `recentFlights` and the flight totals before the trip
+check. A flight is logged without a time (shown as "tracking interrupted") when its landing was
+missed, or when the player logged in mid-air (`PLAYER_ENTERING_WORLD` with `isInitialLogin`
+while `UnitOnTaxi`; a `/reload` keeps the measurement). Either also marks the journey
+`interrupted`, so a split trip gets no time difference. A flight on a journey's current leg is tagged with the journey.
 When the journey becomes a trip, its tagged legs leave `recentFlights` and are counted as split
 legs: the trip's line stands for them. Legs of a journey that is dropped stay direct flights.
 The window's list merges `recentFlights` and `recentTrips` by time for "All".

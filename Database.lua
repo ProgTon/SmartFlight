@@ -238,8 +238,10 @@ function ns.InitDB()
   if c.journey and (type(c.journey.path) ~= "table" or type(c.journey.flown) ~= "table") then
     c.journey = nil
   end
-  -- A flight measurement older than an hour is stale (e.g. the landing was missed).
-  if c.flight and (type(c.flight.startTime) ~= "number" or not time or time() - c.flight.startTime > 3600) then
+  -- A flight from an earlier session is kept, however old: Core.lua lists it at
+  -- PLAYER_ENTERING_WORLD (landing missed) or marks its time as unusable (logged in mid-air).
+  if c.flight and (type(c.flight.startTime) ~= "number" or type(c.flight.from) ~= "string" or
+      type(c.flight.to) ~= "string") then
     c.flight = nil
   end
 

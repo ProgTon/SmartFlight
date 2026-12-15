@@ -183,6 +183,18 @@ test("a leg of a trip that wasn't continued stays a direct flight", function()
   eq(SmartFlightDB.stats.tripsCount, 0, "no trip")
 end)
 
+test("an interrupted leg leaves the trip without a time difference", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  ns.OnTicketBought("B", "D", 250, 1130, nil)
+  ns.InterruptJourney() -- logged out on the way to D
+  local _, trip = ns.OnArrived("D", 9000, "Hero")
+  eq(trip.saved, 50, "money still counted")
+  eq(trip.timeDiff, nil, "no time difference")
+  eq(SmartFlightDB.stats.totalExtraTime, 0, "no extra time counted")
+end)
+
 test("the flight list keeps the newest", function()
   fresh()
   for i = 1, ns.MAX_RECENT_FLIGHTS + 5 do

@@ -11,6 +11,7 @@
 --   to                      where the current ticket goes
 --   at, landedAt            the stop the player landed at, and when (nil while in the air)
 --   startTime               time() of the first ticket
+--   interrupted             a leg wasn't timed: no time difference for the trip
 -- SmartFlightDB.recentTrips: newest first, at most ns.MAX_RECENT_TRIPS entries of
 --   { time, character, path, saved, timeDiff }.
 --
@@ -52,6 +53,15 @@ end
 
 function ns.DropJourney()
   SmartFlightCharDB.journey = nil
+end
+
+-- A leg of the journey wasn't timed (landing missed, or logged out in the air): the trip's time
+-- difference can't be trusted.
+function ns.InterruptJourney()
+  local j = SmartFlightCharDB and SmartFlightCharDB.journey
+  if j then
+    j.interrupted = true
+  end
 end
 
 -- A ticket from -> to was bought for `price`. `suggestion` is the split route shown in the
@@ -150,7 +160,7 @@ end
 
 local function RecordTrip(j, now, character)
   local saved = j.directPrice - j.paid
-  local timeDiff = j.directTime and ((now - j.startTime) - j.directTime) or nil
+  local timeDiff = (j.directTime and not j.interrupted) and ((now - j.startTime) - j.directTime) or nil
   AbsorbLegs(j, character)
 
   local stats = SmartFlightDB.stats

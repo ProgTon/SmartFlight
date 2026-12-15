@@ -396,6 +396,13 @@ local function OnFlightEnded()
   local f = SmartFlightCharDB.flight
   SmartFlightCharDB.flight = nil
   local elapsed = time() - f.startTime
+  if f.interrupted then
+    -- Logged out in the air: elapsed includes the time offline.
+    ns.RecordFlight(f.from, f.to, f.price, nil, time(), UnitName("player"))
+    Debug(string.format("Landed at %s after logging in mid-flight: time not recorded.", f.to))
+    ArrivedAt(f.to)
+    return
+  end
   ns.RecordFlight(f.from, f.to, f.price, elapsed, time(), UnitName("player"))
   local stored, reason = ns.RecordTime(ns.PlayerSide(), f.from, f.to, elapsed, f.speedFactor)
   if stored then
@@ -431,11 +438,18 @@ frame:SetScript("OnEvent", function(_, event, arg1)
       OnFlightEnded()
     end
   elseif event == "PLAYER_ENTERING_WORLD" then
+    local isInitialLogin = arg1
+    if isInitialLogin and SmartFlightCharDB and SmartFlightCharDB.flight and UnitOnTaxi("player") then
+      -- Logged in mid-air (a /reload keeps the measurement; a logout doesn't).
+      SmartFlightCharDB.flight.interrupted = true
+      ns.InterruptJourney()
+    end
     -- Landed during a loading screen or while logged out: the time can't be trusted.
     if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
       Debug("Dropped the flight time measurement: landed while not watching.")
       local f = SmartFlightCharDB.flight
       SmartFlightCharDB.flight = nil
+      ns.InterruptJourney()
       ns.RecordFlight(f.from, f.to, f.price, nil, time(), UnitName("player"))
       ns.RefreshUI()
     end

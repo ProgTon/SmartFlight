@@ -62,7 +62,7 @@ function ns.EntryText(e)
     return head .. table.concat(e.path, " > ") .. "  " .. savedText .. ", " .. timeText
   end
   return head .. e.from .. " > " .. e.to .. "  " .. (e.price and FormatMoney(e.price) or "?") .. ", " ..
-             (e.duration and FormatTime(e.duration) or "?")
+             (e.duration and FormatTime(e.duration) or "|cffaaaaaatracking interrupted|r")
 end
 
 local function TripStatus()

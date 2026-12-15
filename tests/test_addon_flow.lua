@@ -372,6 +372,39 @@ test("a landing during a loading screen is listed without a time", function()
   eq(SmartFlightCharDB.flight, nil, "measurement dropped")
 end)
 
+test("logged out in the air: listed, but the time isn't measured", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  local before = ns.GetTime("Alliance", "Booty Bay", "Darkshire")
+  clock = clock + 7200 -- two hours offline, then logging in while still on the taxi
+  fire("PLAYER_ENTERING_WORLD", true, false)
+  eq(SmartFlightCharDB.flight.interrupted, true, "marked")
+  clock = clock + 60
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.to .. tostring(f.duration), "Darkshirenil", "listed without a time")
+  eq(ns.GetTime("Alliance", "Booty Bay", "Darkshire"), before, "no bogus time stored")
+end)
+
+test("a /reload in the air still measures the flight", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  clock = clock + 100
+  fire("PLAYER_ENTERING_WORLD", false, true)
+  eq(SmartFlightCharDB.flight.interrupted, nil, "not marked")
+  clock = clock + 80
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  eq(SmartFlightDB.recentFlights[1].duration, 180, "measured")
+end)
+
 test("window list filter", function()
   SmartFlightWindow:Show()
   local buttons = {}
@@ -391,13 +424,15 @@ test("window list filter", function()
   buttons.all.scripts.OnClick(buttons.all)
 
   local s = SmartFlightDB.stats
-  eq(ns.TotalsText(s, "direct"):find("3|r direct flights", 1, true) ~= nil, true, "direct count")
-  eq(ns.TotalsText(s, "all"):find("7|r flights", 1, true) ~= nil, true, "all count")
+  eq(ns.TotalsText(s, "direct"):find("5|r direct flights", 1, true) ~= nil, true, "direct count")
+  eq(ns.TotalsText(s, "all"):find("9|r flights", 1, true) ~= nil, true, "all count")
   eq(ns.TotalsText(s, "split"):find("1|r split-ticket trip\n", 1, true) ~= nil, true, "split totals, singular")
   eq(ns.TotalsText({ flightsCount = 1 }, "all"):find("1|r flight,", 1, true) ~= nil, true, "one flight")
   local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, "all", 8)
-  eq(#entries, 4, "three flights and one trip")
-  eq(ns.EntryText(entries[1]):find("Booty Bay > Darkshire  2s 97c, ?", 1, true) ~= nil, true, "flight line")
+  eq(#entries, 6, "five flights and one trip")
+  eq(ns.EntryText(entries[1]):find("Booty Bay > Darkshire  2s 97c, 3m 0s", 1, true) ~= nil, true, "flight line")
+  eq(ns.EntryText(entries[2]):find("2s 97c, |cffaaaaaatracking interrupted|r", 1, true) ~= nil, true,
+      "flight without a time")
   local trip = ns.EntryText(SmartFlightDB.recentTrips[1])
   eq(trip:find("Booty Bay > Darkshire > Sentinel Hill > Stormwind > Ironforge", 1, true) ~= nil, true, "trip path")
   eq(trip:find("saved 72c", 1, true) ~= nil, true, "trip saved")

@@ -7,7 +7,7 @@ All notable changes to **SmartFlight** are documented in this file.
 ### Added
 
 - SmartFlight window (`/sf`, or **More** on the flight map panel): the trip under way, your recent flights and settings. Movable, closes with Escape.
-- Every flight is logged, not only split-ticket trips: the window lists your recent flights with a filter (**All**, **Split tickets**, **Direct flights**) and shows totals for the selected filter: flights taken, gold spent and time in the air, or what split tickets saved. A split-ticket trip is one line.
+- Every flight is logged, not only split-ticket trips: the window lists your recent flights with a filter (**All**, **Split tickets**, **Direct flights**) and shows totals for the selected filter: flights taken, gold spent and time in the air, or what split tickets saved. A split-ticket trip is one line. A flight SmartFlight couldn't time (you logged out in the air, or landed during a loading screen) is listed as "tracking interrupted".
 - Minimap button (left-click: window, right-click: switch mode) and Titan Panel / LibDataBroker support showing what you've saved. Hide the minimap button in the window.
 - The flight map panel shows your next ticket during a split-ticket trip, with a **Not continuing** button.
 - Built-in flight times for both factions on WoW Forever, from the InFlight addon (MIT; see `THIRD-PARTY-NOTICES.md`).
@@ -29,6 +29,7 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Fixed
 
+- Logging out in the air and back in while still flying no longer records a flight time that includes the time you were offline.
 - A flight ticket that couldn't be bought (e.g. not enough money) no longer records a wrong flight time or starts a split-ticket trip: SmartFlight waits until you're actually in the air.
 - SmartFlight no longer replaces Blizzard's flight map functions; it hooks them, which avoids taint.
 - The side panel background uses `BackdropTemplate` when the client has it.
