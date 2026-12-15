@@ -381,8 +381,13 @@ local function OnTakeoff(ticket)
     price = ticket.price,
     startTime = time(),
     speedFactor = ns.SpeedFactor(),
-    expected = LegTime(ns.PlayerSide(), ticket.from, ticket.to), -- for "lands around" in the window
   }
+  -- For the window: a time the player measured gives a countdown, a built-in one "lands around".
+  local t, source = ns.GetTime(ns.PlayerSide(), ticket.from, ticket.to)
+  if t then
+    SmartFlightCharDB.flight.expected = t * ns.SpeedFactor()
+    SmartFlightCharDB.flight.expectedExact = source == "measured"
+  end
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
   if result then

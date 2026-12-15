@@ -68,8 +68,8 @@ function ns.EntryText(e)
              ", " .. (e.duration and FormatTime(e.duration) or "|cffaaaaaatracking interrupted|r")
 end
 
--- The Trip section: the flight or split-ticket trip under way. Returns text, and whether the
--- "Not continuing" button applies.
+-- The Trip section: the flight or split-ticket trip under way. Returns text, whether the
+-- "Not continuing" button applies, and whether the text is a countdown (changes every second).
 function ns.TripStatus()
   local now = time()
   local pending = ns.PendingJourney(now)
@@ -88,7 +88,15 @@ function ns.TripStatus()
     end
     -- No landing time after logging in mid-air: the flight's clock includes the time offline.
     if f.expected and not f.interrupted then
-      text = text .. "\nLands around |cffffffff" .. date("%H:%M", f.startTime + f.expected) .. "|r."
+      local landing = f.startTime + f.expected
+      if f.expectedExact then
+        local left = landing - time()
+        if left > 0 then
+          return text .. "\nLands in |cffffffff" .. FormatTime(left) .. "|r.", false, true
+        end
+        return text .. "\nLanding any moment.", false, true
+      end
+      text = text .. "\nLands around |cffffffff" .. date("%H:%M", landing) .. "|r."
     end
     return text, false
   end
@@ -96,6 +104,22 @@ function ns.TripStatus()
     return string.format("On the way to |cffffffff%s|r, then |cffffffff%s|r.", j.to, j.finalDestination), false
   end
   return "|cffaaaaaaNot flying.|r", false
+end
+
+-- While the window is open on a flight with a measured time, the Trip text counts down once a
+-- second. Stops by itself when the window closes or the countdown ends.
+local countdownRunning = false
+local function Countdown()
+  countdownRunning = false
+  if not window or not window:IsShown() then
+    return
+  end
+  local status, _, ticking = ns.TripStatus()
+  if ticking then
+    tripText:SetText(status)
+    countdownRunning = true
+    C_Timer.After(1, Countdown)
+  end
 end
 
 local function SectionTitle(text, y)
@@ -225,8 +249,12 @@ function ns.RefreshWindow()
   end
   local cfg = SmartFlightDB.settings
 
-  local status, pending = ns.TripStatus()
+  local status, pending, ticking = ns.TripStatus()
   tripText:SetText(status)
+  if ticking and not countdownRunning then
+    countdownRunning = true
+    C_Timer.After(1, Countdown)
+  end
   if pending then
     dropButton:Show()
   else

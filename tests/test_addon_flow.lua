@@ -503,12 +503,34 @@ test("the Trip section shows any flight under way", function()
   local text = ns.TripStatus()
   eq(text:find("Flying from |cffffffffMenethil Harbor|r to |cffffffffIronforge|r.", 1, true) ~= nil, true, "direct")
   local f = SmartFlightCharDB.flight
-  eq(f.expected ~= nil, true, "expected time known")
-  eq(text:find("Lands around |cffffffff" .. date("%H:%M", f.startTime + f.expected), 1, true) ~= nil, true,
-      "landing time")
+  eq(f.expectedExact, true, "measured earlier in these tests: exact")
+  eq(text:find("Lands in |cffffffff2m 30s|r.", 1, true) ~= nil, true, "countdown")
+  clock = clock + 100
+  eq(ns.TripStatus():find("Lands in |cffffffff50s|r.", 1, true) ~= nil, true, "counting down")
+  clock = clock + 60
+  eq(ns.TripStatus():find("Landing any moment.", 1, true) ~= nil, true, "past the expected time")
+  clock = clock - 160
+  f.expectedExact = false
+  eq(ns.TripStatus():find("Lands around |cffffffff" .. date("%H:%M", f.startTime + f.expected), 1, true) ~= nil,
+      true, "built-in time: landing time, no countdown")
   f.interrupted = true
-  eq(ns.TripStatus():find("Lands around", 1, true), nil, "no landing time after logging in mid-air")
-  f.interrupted = nil
+  eq(ns.TripStatus():find("Lands", 1, true), nil, "no landing time after logging in mid-air")
+  f.interrupted, f.expectedExact = nil, true
+
+  -- The window (open since an earlier test) started counting down at take-off: one check a second
+  -- while it's open, stopping when it closes.
+  eq(SmartFlightWindow:IsShown(), true, "window open")
+  eq(#timers, 1, "countdown running")
+  table.remove(timers, 1)()
+  eq(#timers, 1, "next second scheduled")
+  SmartFlightWindow:Show() -- refreshing again doesn't start a second countdown
+  eq(#timers, 1, "one countdown")
+  SmartFlightWindow:Hide()
+  table.remove(timers, 1)()
+  eq(#timers, 0, "stopped with the window closed")
+  SmartFlightWindow:Show()
+  eq(#timers, 1, "restarted when the window opens again")
+  timers[1] = nil
   -- A split trip: first leg in the air.
   SmartFlightCharDB.journey = { to = "Ironforge", finalDestination = "Stormwind", path = { "Menethil Harbor",
     "Ironforge", "Stormwind" }, flown = { "Menethil Harbor", "Ironforge" }, paid = 297, tickets = 1, startTime = clock }
