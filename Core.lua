@@ -381,12 +381,14 @@ local function OnTakeoff(ticket)
     price = ticket.price,
     startTime = time(),
     speedFactor = ns.SpeedFactor(),
+    expected = LegTime(ns.PlayerSide(), ticket.from, ticket.to), -- for "lands around" in the window
   }
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
   end
+  ns.RefreshUI()
 end
 
 local function WatchTakeoff(ticket, waited)

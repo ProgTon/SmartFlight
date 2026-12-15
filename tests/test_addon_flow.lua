@@ -491,6 +491,37 @@ test("still on the taxi after the checks: the flight stays open", function()
   SmartFlightCharDB.flight = nil
 end)
 
+test("the Trip section shows any flight under way", function()
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  onTaxi = false
+  eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "on the ground")
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers() -- take-off seen
+  local text = ns.TripStatus()
+  eq(text:find("Flying from |cffffffffMenethil Harbor|r to |cffffffffIronforge|r.", 1, true) ~= nil, true, "direct")
+  local f = SmartFlightCharDB.flight
+  eq(f.expected ~= nil, true, "expected time known")
+  eq(text:find("Lands around |cffffffff" .. date("%H:%M", f.startTime + f.expected), 1, true) ~= nil, true,
+      "landing time")
+  f.interrupted = true
+  eq(ns.TripStatus():find("Lands around", 1, true), nil, "no landing time after logging in mid-air")
+  f.interrupted = nil
+  -- A split trip: first leg in the air.
+  SmartFlightCharDB.journey = { to = "Ironforge", finalDestination = "Stormwind", path = { "Menethil Harbor",
+    "Ironforge", "Stormwind" }, flown = { "Menethil Harbor", "Ironforge" }, paid = 297, tickets = 1, startTime = clock }
+  eq(ns.TripStatus():find("Flying to |cffffffffIronforge|r, then on to |cffffffffStormwind|r.", 1, true) ~= nil,
+      true, "split trip leg")
+  clock = clock + 150
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  eq(ns.TripStatus():find("Continuing to", 1, true) ~= nil, true, "at the stop")
+  SmartFlightCharDB.journey = nil
+  eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "landed")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

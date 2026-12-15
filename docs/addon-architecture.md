@@ -33,7 +33,7 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
-| `Window.lua` | The SmartFlight window: trip, flights (filter All / Split tickets / Direct flights, totals, recent list), settings | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TotalsText`, `EntryText` |
+| `Window.lua` | The SmartFlight window: the flight or split trip under way (any flight, with its expected landing time), flights (filter All / Split tickets / Direct flights, totals, recent list), settings | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `EntryText` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
@@ -65,7 +65,7 @@ overwrite measured data.
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
-| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
+| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off, for "lands around" in the window), `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
 | `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
 | `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |

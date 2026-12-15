@@ -1,4 +1,5 @@
--- The SmartFlight window (/sf): trip in progress, flights (filter, totals, recent list) and settings.
+-- The SmartFlight window (/sf): the flight or trip under way, flights (filter, totals, recent list) and
+-- settings.
 local _, ns = ...
 
 local FormatMoney, FormatTime = ns.FormatMoney, ns.FormatTime
@@ -67,7 +68,9 @@ function ns.EntryText(e)
              ", " .. (e.duration and FormatTime(e.duration) or "|cffaaaaaatracking interrupted|r")
 end
 
-local function TripStatus()
+-- The Trip section: the flight or split-ticket trip under way. Returns text, and whether the
+-- "Not continuing" button applies.
+function ns.TripStatus()
   local now = time()
   local pending = ns.PendingJourney(now)
   if pending then
@@ -75,10 +78,24 @@ local function TripStatus()
         pending.finalDestination, pending.at, tostring(ns.NextStop(pending)), FormatTime(ns.TRIP_WINDOW)), true
   end
   local j = SmartFlightCharDB and SmartFlightCharDB.journey
+  local f = SmartFlightCharDB and SmartFlightCharDB.flight
+  if f then
+    local text
+    if j and not j.at and j.to == f.to and j.finalDestination ~= f.to then
+      text = string.format("Flying to |cffffffff%s|r, then on to |cffffffff%s|r.", f.to, j.finalDestination)
+    else
+      text = string.format("Flying from |cffffffff%s|r to |cffffffff%s|r.", f.from, f.to)
+    end
+    -- No landing time after logging in mid-air: the flight's clock includes the time offline.
+    if f.expected and not f.interrupted then
+      text = text .. "\nLands around |cffffffff" .. date("%H:%M", f.startTime + f.expected) .. "|r."
+    end
+    return text, false
+  end
   if j and not j.at then
     return string.format("On the way to |cffffffff%s|r, then |cffffffff%s|r.", j.to, j.finalDestination), false
   end
-  return "|cffaaaaaaNo split-ticket trip under way.|r", false
+  return "|cffaaaaaaNot flying.|r", false
 end
 
 local function SectionTitle(text, y)
@@ -208,7 +225,7 @@ function ns.RefreshWindow()
   end
   local cfg = SmartFlightDB.settings
 
-  local status, pending = TripStatus()
+  local status, pending = ns.TripStatus()
   tripText:SetText(status)
   if pending then
     dropButton:Show()
