@@ -363,6 +363,36 @@ test("a price of 0 when the map opens is read again on hover and purchase", func
   runTimers() -- no take-off
 end)
 
+test("a landing is seen when the taxi ends just after control comes back", function()
+  -- Seen in game: at PLAYER_CONTROL_GAINED on landing, UnitOnTaxi is still true.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers() -- take-off seen
+  clock = clock + 150
+  fire("PLAYER_CONTROL_GAINED") -- still on the taxi
+  eq(SmartFlightCharDB.flight ~= nil, true, "not ended yet")
+  table.remove(timers, 1)() -- half a second later, still on the taxi
+  onTaxi = false
+  table.remove(timers, 1)() -- off the taxi
+  eq(SmartFlightCharDB.flight, nil, "landing seen")
+  eq((ns.GetTime("Alliance", "Menethil Harbor", "Ironforge")), 150, "time measured")
+  eq(#timers, 0, "no checks left running")
+end)
+
+test("still on the taxi after the checks: the flight stays open", function()
+  SmartFlightCharDB.flight = { from = "A", to = "B", startTime = clock, speedFactor = 1 }
+  onTaxi = true
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  eq(SmartFlightCharDB.flight ~= nil, true, "kept")
+  eq(#timers, 0, "checks stopped")
+  onTaxi = false
+  SmartFlightCharDB.flight = nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)
