@@ -104,8 +104,9 @@ A trip is counted only once it has happened, so clicking a stop never starts any
 player didn't mean:
 1. Hovering a destination that shows a split suggestion remembers it, keyed by its first stop.
 2. Buying a ticket to that first stop starts a `journey` (price paid = live price).
-3. Landing at the stop: `"stop"` → one chat hint ("Continuing to D?") and a tooltip line on the
-   next ticket.
+3. Landing at the stop: `"stop"` → no chat message. The flight map panel shows "Next ticket: …"
+   with a **Not continuing** button, the next ticket's tooltip gets a line, and the window shows
+   "Continuing to D?".
 4. Buying a ticket at the stop to a later node on the route within 5 minutes (`TRIP_WINDOW`)
    continues it. Any other ticket, landing elsewhere, or waiting longer drops it.
 5. Landing at the final destination with at least two tickets bought → `"arrived"`: saved =
