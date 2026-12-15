@@ -3,6 +3,7 @@
 Thumbs.db
 .vscode/*
 !.vscode/extensions.json
+!.vscode/tasks.json
 .idea/
 
 # Libraries fetched by the packager (.pkgmeta externals) and its local build output
