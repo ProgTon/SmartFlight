@@ -127,7 +127,8 @@ while `UnitOnTaxi`; a `/reload` keeps the measurement). Either also marks the jo
 `interrupted`, so a split trip gets no time difference. A flight on a journey's current leg is tagged with the journey.
 When the journey becomes a trip, its tagged legs leave `recentFlights` and are counted as split
 legs: the trip's line stands for them. Legs of a journey that is dropped stay direct flights.
-The window's list merges `recentFlights` and `recentTrips` by time for "All".
+The window's list merges `recentFlights` and `recentTrips` by time for "All" and shows the newest
+5, two lines each: the route, then date, character, cost and time.
 
 ## Route search
 

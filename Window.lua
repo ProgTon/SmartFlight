@@ -2,7 +2,8 @@
 local _, ns = ...
 
 local FormatMoney, FormatTime = ns.FormatMoney, ns.FormatTime
-local RECENT_LINES = 8
+local RECENT_ENTRIES = 5 -- each entry takes two lines
+local ENTRY_HEIGHT = 28
 local WIDTH = 340
 
 local window
@@ -45,13 +46,14 @@ function ns.TotalsText(s, filter)
       Time(air))
 end
 
--- One line of the list: a direct flight or a split-ticket trip.
+-- One entry of the list, as two lines: the route, then (indented) date, character, cost and time.
+-- A direct flight or a split-ticket trip.
 function ns.EntryText(e)
-  local head = string.format("|cffaaaaaa%s %s|r  ", date("%m-%d", e.time), tostring(e.character or ""))
+  local who = string.format("|cffaaaaaa%s %s|r", date("%m-%d", e.time), tostring(e.character or ""))
   if e.path then
     local savedText = e.saved >= 0 and ("|cff33ff66saved " .. FormatMoney(e.saved) .. "|r") or
                           ("|cffffaa00" .. FormatMoney(-e.saved) .. " more|r")
-    local timeText = "time ?"
+    local timeText = "|cffaaaaaatime unknown|r"
     if e.timeDiff and e.timeDiff < 0 then
       timeText = FormatTime(-e.timeDiff) .. " faster"
     elseif e.timeDiff and e.timeDiff > 0 then
@@ -59,10 +61,10 @@ function ns.EntryText(e)
     elseif e.timeDiff then
       timeText = "same time"
     end
-    return head .. table.concat(e.path, " > ") .. "  " .. savedText .. ", " .. timeText
+    return table.concat(e.path, " > "), who .. "  " .. savedText .. ", " .. timeText
   end
-  return head .. e.from .. " > " .. e.to .. "  " .. (e.price and FormatMoney(e.price) or "?") .. ", " ..
-             (e.duration and FormatTime(e.duration) or "|cffaaaaaatracking interrupted|r")
+  return e.from .. " > " .. e.to, who .. "  " .. (e.price and FormatMoney(e.price) or "|cffaaaaaaprice unknown|r") ..
+             ", " .. (e.duration and FormatTime(e.duration) or "|cffaaaaaatracking interrupted|r")
 end
 
 local function TripStatus()
@@ -163,9 +165,13 @@ local function CreateWindow()
   totalsText = SmallText(-146)
 
   recentLines = {}
-  for i = 1, RECENT_LINES do
-    recentLines[i] = SmallText(-186 - (i - 1) * 16)
-    recentLines[i]:SetWordWrap(false)
+  for i = 1, RECENT_ENTRIES do
+    local y = -186 - (i - 1) * ENTRY_HEIGHT
+    local route, details = SmallText(y), SmallText(y - 12, 28)
+    route:SetWordWrap(false)
+    details:SetWordWrap(false)
+    details:SetWidth(WIDTH - 44)
+    recentLines[i] = { route = route, details = details }
   end
   noTripsText = SmallText(-186)
 
@@ -222,10 +228,14 @@ function ns.RefreshWindow()
   end
 
   totalsText:SetText(ns.TotalsText(SmartFlightDB.stats, filter))
-  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, filter, RECENT_LINES)
-  for i = 1, RECENT_LINES do
-    local e = entries[i]
-    recentLines[i]:SetText(e and ns.EntryText(e) or "")
+  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, filter, RECENT_ENTRIES)
+  for i = 1, RECENT_ENTRIES do
+    local route, details = "", ""
+    if entries[i] then
+      route, details = ns.EntryText(entries[i])
+    end
+    recentLines[i].route:SetText(route)
+    recentLines[i].details:SetText(details)
   end
   local empty = {
     all = "No flights yet.",
