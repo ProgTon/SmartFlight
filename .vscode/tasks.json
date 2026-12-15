@@ -1,0 +1,94 @@
+{
+  // Run the kit's scripts from VS Code. Needs wow-addon-kit cloned next to this repo.
+  //   Ctrl+Shift+B                      Check and deploy (deploys only if the check passes)
+  //   Ctrl+Shift+P, "Run Test Task"     Check
+  //   Ctrl+Shift+P, "Run Task"          any of them, Deploy included
+  // luacheck warnings and syntax errors appear in the Problems panel, linked to the line.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Check",
+      "type": "shell",
+      "command": "../wow-addon-kit/scripts/check.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": [
+        {
+          // luacheck: "    Core.lua:12:5: (W211) unused variable 'x'" (the code only with codes = true)
+          "owner": "luacheck",
+          "source": "luacheck",
+          "severity": "warning",
+          "fileLocation": ["relative", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^\\s+(\\S.*?\\.lua):(\\d+):(\\d+): (?:\\((\\w\\d+)\\) )?(.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "code": 4,
+            "message": 5
+          }
+        },
+        {
+          // Lua syntax errors: "luac5.1: ./Core.lua:12: '=' expected near 'x'"
+          "owner": "luac",
+          "source": "luac",
+          "severity": "error",
+          "fileLocation": ["relative", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^luac5\\.1: (.*?\\.lua):(\\d+): (.*)$",
+            "file": 1,
+            "line": 2,
+            "message": 3
+          }
+        }
+      ]
+    },
+    {
+      "label": "Deploy",
+      "type": "shell",
+      "command": "../wow-addon-kit/scripts/deploy.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check and deploy",
+      "type": "shell",
+      "command": "../wow-addon-kit/scripts/check.sh && ../wow-addon-kit/scripts/deploy.sh",
+      "options": { "cwd": "${workspaceFolder}" },
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "panel": "dedicated", "clear": true },
+      "problemMatcher": [
+        {
+          // luacheck: "    Core.lua:12:5: (W211) unused variable 'x'" (the code only with codes = true)
+          "owner": "luacheck",
+          "source": "luacheck",
+          "severity": "warning",
+          "fileLocation": ["relative", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^\\s+(\\S.*?\\.lua):(\\d+):(\\d+): (?:\\((\\w\\d+)\\) )?(.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "code": 4,
+            "message": 5
+          }
+        },
+        {
+          // Lua syntax errors: "luac5.1: ./Core.lua:12: '=' expected near 'x'"
+          "owner": "luac",
+          "source": "luac",
+          "severity": "error",
+          "fileLocation": ["relative", "${workspaceFolder}"],
+          "pattern": {
+            "regexp": "^luac5\\.1: (.*?\\.lua):(\\d+): (.*)$",
+            "file": 1,
+            "line": 2,
+            "message": 3
+          }
+        }
+      ]
+    }
+  ]
+}
