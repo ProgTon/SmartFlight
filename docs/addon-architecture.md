@@ -80,10 +80,15 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 1. **`ADDON_LOADED`** → `ns.InitDB()`, then `hooksecurefunc` on `TaxiNodeOnButtonEnter` and
    `TakeTaxiNode`. Chat message only if times were migrated.
 2. **`TAXIMAP_OPENED`** → `ScanTaxiMap()`: creates the side panel once, re-reads Frequent Flier,
-   records every node as known and its map index → name, finds the current node and the live
-   price of every `REACHABLE` node, then `ns.ObserveDiscount` (reputation factor here from the
-   one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing was missed).
-3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): adds the direct price and time,
+   records every node as known and its map index → name, finds the current node and every
+   `REACHABLE` node, reads their live prices, then `ns.ObserveDiscount` (reputation factor here
+   from the one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing
+   was missed). `TaxiNodeCost` can return 0 right after the map opens (seen in game: Darkshire 0
+   at `TAXIMAP_OPENED`, 639 on hover), so a price of 0 means "not loaded yet": it isn't used or
+   stored, and prices are read again on hover and when a ticket is bought.
+3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
+   re-observes the discount if one changed), adds the direct price ("unknown price" if there is
+   none yet) and time,
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.

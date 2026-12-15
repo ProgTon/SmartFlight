@@ -136,6 +136,16 @@ test("observed discount: median over single-path destinations", function()
   eq(src, "seen", "source")
 end)
 
+test("a price of 0 is never stored or used", function()
+  fresh()
+  ns.RecordListPrice("Alliance", "Stormwind", "Darkshire", 0)
+  eq(ns.GetListPrice("Alliance", "Stormwind", "Darkshire"), nil, "0 not stored")
+  -- A 0 stored by an earlier build is ignored.
+  SmartFlightDB.routes.Alliance = { Stormwind = { Darkshire = { listPrice = 0 } } }
+  eq(ns.GetListPrice("Alliance", "Stormwind", "Darkshire"), nil, "stored 0 ignored")
+  eq((ns.LegPrice("Alliance", "Stormwind", "Darkshire", "Stormwind", {})) ~= 0, true, "falls back to built-in")
+end)
+
 test("seen list price is used with the seen discount (not estimated)", function()
   fresh()
   ns.ObserveDiscount("Alliance", "Stormwind", { Ironforge = 45, Darkshire = 297, ["Menethil Harbor"] = 342 })

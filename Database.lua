@@ -96,11 +96,12 @@ end
 -- List price (copper, without discounts) seen earlier for from -> to.
 function ns.GetListPrice(side, from, to)
   local saved = SavedRoute(side, from, to, false)
-  return saved and saved.listPrice or nil
+  -- A 0 may have been stored before prices of 0 were known to mean "not loaded yet".
+  return saved and saved.listPrice and saved.listPrice > 0 and saved.listPrice or nil
 end
 
 function ns.RecordListPrice(side, from, to, listPrice)
-  if side and from and to and listPrice and listPrice >= 0 then
+  if side and from and to and listPrice and listPrice > 0 then
     SavedRoute(side, from, to, true).listPrice = listPrice
   end
 end
