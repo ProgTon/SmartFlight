@@ -20,24 +20,28 @@ local function Time(sec)
   return sec > 0 and FormatTime(sec) or "0s"
 end
 
+local function Count(n, singular, plural)
+  return "|cffffffff" .. n .. "|r " .. (n == 1 and singular or plural)
+end
+
 -- The two lines above the list, for the selected filter.
 function ns.TotalsText(s, filter)
   if filter == "split" then
     local saved, extra = s.totalTimeSaved or 0, s.totalExtraTime or 0
     local net = saved >= extra and (Time(saved - extra) .. " saved") or (Time(extra - saved) .. " lost")
-    return string.format("Saved |cffffffff%s|r on |cffffffff%d|r split-ticket trips\n" ..
-                             "Time: %s saved, %s extra (net %s)", FormatMoney(s.totalCopperSaved or 0),
-        s.tripsCount or 0, Time(saved), Time(extra), net)
+    return string.format("Saved |cffffffff%s|r on %s\nTime: %s saved, %s extra (net %s)",
+        FormatMoney(s.totalCopperSaved or 0), Count(s.tripsCount or 0, "split-ticket trip", "split-ticket trips"),
+        Time(saved), Time(extra), net)
   end
   local count, spent, air = s.flightsCount or 0, s.copperSpent or 0, s.airTime or 0
-  local what = "flights"
+  local singular, plural = "flight", "flights"
   if filter == "direct" then
     count = count - (s.splitFlights or 0)
     spent = spent - (s.splitCopperSpent or 0)
     air = air - (s.splitAirTime or 0)
-    what = "direct flights"
+    singular, plural = "direct flight", "direct flights"
   end
-  return string.format("|cffffffff%d|r %s, |cffffffff%s|r spent\n%s in the air", count, what, FormatMoney(spent),
+  return string.format("%s, |cffffffff%s|r spent\n%s in the air", Count(count, singular, plural), FormatMoney(spent),
       Time(air))
 end
 
