@@ -142,7 +142,8 @@ priceEstimated, timeUnknown }`.
 
 In `Core.lua`, neighbors of the start are the live destinations; of other nodes, everything in
 `ns.Destinations`. Leg prices come from `ns.LegPrice` (live → seen list price → segment base
-price, × reputation factor × Frequent Flier). Leg times from `ns.GetTime` (measured → built-in)
+price, × reputation factor × Frequent Flier; at a flight master whose discount wasn't seen, the factor
+comes from its faction standing, else the median of discounts seen elsewhere, else 1). Leg times from `ns.GetTime` (measured → built-in)
 × `ns.SpeedFactor()`.
 
 Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
@@ -190,7 +191,8 @@ templates); `DoesTemplateExist` is. The rest are in the reference.
 Sensitive areas first; check these before changing related code.
 
 1. **Onward-leg prices are estimates** unless a list price was seen there and the discount at that
-   flight master was measured. The game only shows live prices where the player stands.
+   flight master was measured. Where it wasn't, the discount seen at other flight masters is
+   assumed, which can overstate a saving if that flight master's faction gives less. The game only shows live prices where the player stands.
 2. **Unverified price rules:** that a multi-stop ticket costs the sum of its segments (roadmap
    open question 2), the reputation percentages, whether the discount comes from the flight
    master's faction, and whether reputation and Frequent Flier discounts multiply (question 4).

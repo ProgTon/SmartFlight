@@ -301,6 +301,30 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   eq(f.character, "Hero Brightwing", "character: first name and surname")
 end)
 
+test("real prices: splits through flight masters never visited (seen in game 2026-12-16)", function()
+  -- Built-in segment prices from SmartFlight_Prices.lua; live prices as the game showed them
+  -- (10% discount). Thelsamar and Ironforge maps were never opened in this test.
+  local routes, discounts = SmartFlightDB.routes, SmartFlightCharDB.discounts -- restored at the end
+  SmartFlightDB.routes = {}
+  SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 639 }, { "Thelsamar", "REACHABLE", 99 },
+    { "Ironforge", "REACHABLE", 297 }, { "Stormwind", "REACHABLE", 342 }, { "Southshore", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  eq(tooltipHas("Thelsamar > Ironforge > Stormwind"), true, "Menethil Harbor > Darkshire stops")
+  eq(tooltipHas("(save 99c)"), true, "full saving with the estimated discount at Thelsamar")
+  eq(tooltipHas("(est.)"), true, "marked est.")
+
+  SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
+  setMap({ { "Thelsamar", "CURRENT", 0 }, { "Southshore", "REACHABLE", 594 }, { "Ironforge", "REACHABLE", 99 },
+    { "Menethil Harbor", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  eq(tooltipHas("Stop at: |cffffffffIronforge|r"), true, "Thelsamar > Southshore via Ironforge")
+  eq(tooltipHas("(save 1s 98c)"), true, "the saving seen in game")
+  SmartFlightDB.routes, SmartFlightCharDB.discounts = routes, discounts
+end)
+
 test("minimap button and display-addon data", function()
   if not ns.libsLoaded then
     print("       (libs/ not present: skipped; run after a packager build)")

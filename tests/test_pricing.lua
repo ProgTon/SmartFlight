@@ -198,6 +198,32 @@ test("unknown faction: no discount assumed", function()
   eq(src, "none", "source")
 end)
 
+test("unvisited flight master: discount estimated from those seen elsewhere", function()
+  fresh()
+  SmartFlightCharDB.discounts = { Stormwind = 0.9, Darkshire = 0.9, ["Booty Bay"] = 0.95 }
+  local rep, src = ns.ReputationFactor("Alliance", "Ironforge")
+  eq(rep, 0.9, "median of the seen discounts")
+  eq(src, "elsewhere", "source")
+  local price, info = ns.LegPrice("Alliance", "Ironforge", "Menethil Harbor", "Stormwind", {})
+  eq(price, 297, "segment price with the estimated discount")
+  eq(info.discount, "elsewhere", "discount source")
+  eq(info.estimated, true, "marked est.")
+  -- A discount seen at the flight master itself still wins.
+  SmartFlightCharDB.discounts.Ironforge = 1
+  rep, src = ns.ReputationFactor("Alliance", "Ironforge")
+  eq(rep, 1, "seen here")
+  eq(src, "seen", "source")
+end)
+
+test("a known faction standing wins over discounts seen elsewhere", function()
+  fresh()
+  SmartFlightCharDB.discounts = { Ironforge = 0.95 }
+  reactions[72] = 6
+  local rep, src = ns.ReputationFactor("Alliance", "Stormwind")
+  eq(rep, 0.9, "builtin standing")
+  eq(src, "builtin", "source")
+end)
+
 test("destinations combine built-in times, segments and saved routes", function()
   fresh()
   ns.RecordListPrice("Alliance", "Stormwind", "Booty Bay", 600)

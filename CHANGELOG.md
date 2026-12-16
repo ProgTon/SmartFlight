@@ -15,6 +15,8 @@ All notable changes to **SmartFlight** are documented in this file.
 - Reputation discounts: SmartFlight works out your discount at each flight master from the prices on its map, and uses your standing with the flight master's faction where it knows it.
 - Frequent Flier (Legacy perk) support: prices and flight times are adjusted for characters that have it.
 - Tooltips mark split-ticket prices as `(est.)` when the discount at a stop is guessed.
+- At a flight master you haven't visited, SmartFlight assumes the reputation discount you get elsewhere instead of full price, so split-ticket savings through new stops are no longer hidden or understated.
+- During a split-ticket trip, the last ticket no longer says "Next ticket: Southshore toward Southshore".
 
 ### Changed
 

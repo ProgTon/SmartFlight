@@ -82,8 +82,12 @@ local function RefreshTaxiPanel()
 
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin then
-    hintLabel:SetText("Next ticket: |cff00ff00" .. tostring(ns.NextStop(journey)) .. "|r\n|cffaaaaaatoward " ..
-                          journey.finalDestination .. "|r")
+    local nextStop = ns.NextStop(journey)
+    local text = "Next ticket: |cff00ff00" .. tostring(nextStop) .. "|r"
+    if nextStop ~= journey.finalDestination then
+      text = text .. "\n|cffaaaaaatoward " .. journey.finalDestination .. "|r"
+    end
+    hintLabel:SetText(text)
     dropButton:Show()
   else
     hintLabel:SetText("")
@@ -342,7 +346,9 @@ local function OnTaxiNodeEnter(button)
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r")
+    GameTooltip:AddLine(dest == journey.finalDestination and
+                            "|cff00ff00[SmartFlight] Last ticket of your split trip|r" or
+                            ("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r"))
   end
 
   GameTooltip:AddLine(" ")

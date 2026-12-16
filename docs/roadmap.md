@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-14 (Phase 7 code and follow-ups written, awaiting in-game test).
+question is answered. Last updated: 2026-12-16 (price model confirmed in game; discounts estimated at unvisited flight masters).
 
 ## Goal
 
@@ -21,7 +21,9 @@ much time it costs.
 | 2026-12-14 | **Prices are collected by players** (from each flight master map they open) unless a built-in source is found. Live prices always win over stored ones (reputation discounts change prices per character). |
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
 | 2026-12-14 | **Frequent Flier = 50% cheaper and 20% faster** (spell 1225490 in the Forever client data: "You receive a 50% discount on all flight paths, and your flight path mount flies 20% faster"). Prices and times are stored without it and applied per character. |
-| 2026-12-14 | **Reputation discounts are applied per flight master** using the four-step order in "Price model" below, and corrected by what's seen in game. |
+| 2026-12-14 | **Reputation discounts are applied per flight master** using the step order in "Price model" below, and corrected by what's seen in game. |
+| 2026-12-16 | **The game charges the sum of the segment prices along the route it flies** (confirmed in game: Thelsamar → Southshore 5s 94c = (330 + 330) × 0.9 via Menethil Harbor; via Ironforge as split tickets 99c + 2s 97c). Splitting along the game's own route saves nothing; savings come from a cheaper chain of flight masters. Older versions' "split on every trip" were guessed or zero prices. |
+| 2026-12-16 | **At a flight master never visited, estimate the discount from those seen elsewhere** (marked est.) instead of assuming full price. |
 | 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. Last 20 of each kind, account-wide. |
 
 ## Open questions
@@ -30,7 +32,8 @@ much time it costs.
    builds (newest seen: `1.60.1.71346`) with `FromTaxiNode`, `ToTaxiNode` and `Cost` (copper) per
    direct flight path. Next: get `TaxiPath` and `TaxiNodes` (IDs → names) for that build, and
    generate built-in segment prices. These are base prices; reputation discounts still apply in game.
-2. **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
+2. ✅ Answered 2026-12-16: yes, along the route it flies, which isn't always the cheapest
+   (Thelsamar → Southshore via Menethil Harbor). **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
    If so, split tickets win when the game picks a pricier route, and segment prices would let
    SmartFlight compute every price. Verify against collected prices:
    `lua5.1 tools/check_prices.lua <SavedVariables/SmartFlight.lua>` compares every seen multi-stop
@@ -75,7 +78,10 @@ Reputation discount at flight master X (per character), first match wins:
    (`C_Reputation.GetFactionDataByID`) → percentage per standing (calibrated from step 1
    observations, else the built-in table).
 3. Same with the built-in percentage table.
-4. No discount (full price). Cautious: can only understate savings.
+4. Median of the discounts this character has seen at other flight masters (est.). Added
+   2026-12-16: full price at never-visited stops hid about 1 in 9 real savings and understated the
+   rest (Menethil Harbor → Darkshire via Thelsamar showed 39c instead of 99c).
+5. No discount (full price), when no discount has been seen anywhere yet.
 
 A route is marked "est." in the tooltip when a leg's price uses a discount from steps 2–4 (the
 seen list price and the `TaxiPath` base price are exact list prices; the discount is the guess).
