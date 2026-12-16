@@ -29,11 +29,11 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `SmartFlight_Prices.lua` | **Generated** by `tools/generate_prices.py`: base price per direct flight path, flight master factions | `SegmentPrices`, `NodeFactions` |
 | `Database.lua` | SavedVariables setup and migration, time and list-price storage | `InitDB`, `GetTime`, `RecordTime`, `GetListPrice`, `RecordListPrice`, `GetSegmentPrice`, `Destinations`, `PlayerSide`, `CountSaved` |
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
-| `Trips.lua` | Split-ticket trip detection and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `PendingJourney`, `NextStop`, `DropJourney` |
+| `Trips.lua` | Split-ticket trip detection, the flight log and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `RecordFlight`, `ListEntries`, `PendingJourney`, `NextStop`, `DropJourney` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
-| `Window.lua` | The SmartFlight window: trip, totals, recent trips, settings | `ToggleWindow`, `GetWindow`, `RefreshWindow` |
+| `Window.lua` | The SmartFlight window: the flight or split trip under way (any flight, with its expected landing time), flights (filter All / Split tickets / Direct flights, totals, recent list), settings | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `EntryText` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
@@ -61,13 +61,14 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
-| `SmartFlightDB.stats` | account | `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount` |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
-| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `startTime` (`time()`), `speedFactor`; dropped at load if over an hour old |
+| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
 | `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
+| `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |
 
 **Migration** (`InitDB`, when `version < 2`): v0.7.0's flat `edges[from][to]` keeps only
 measured flight times (`isEstimated == false`, mode flight) where the side is unambiguous from
@@ -119,6 +120,17 @@ player didn't mean:
 5. Landing at the final destination with at least two tickets bought → `"arrived"`: saved =
    direct price seen at the start − prices paid; time difference = actual door-to-door time −
    direct flight time. Added to `stats` (also when negative) and `recentTrips`.
+
+**Flight log.** Every landing (`OnFlightEnded`), and every flight whose landing was missed
+(`PLAYER_ENTERING_WORLD`), is added to `recentFlights` and the flight totals before the trip
+check. A flight is logged without a time (shown as "tracking interrupted") when its landing was
+missed, or when the player logged in mid-air (`PLAYER_ENTERING_WORLD` with `isInitialLogin`
+while `UnitOnTaxi`; a `/reload` keeps the measurement). Either also marks the journey
+`interrupted`, so a split trip gets no time difference. A flight on a journey's current leg is tagged with the journey.
+When the journey becomes a trip, its tagged legs leave `recentFlights` and are counted as split
+legs: the trip's line stands for them. Legs of a journey that is dropped stay direct flights.
+The window's list merges `recentFlights` and `recentTrips` by time for "All" and shows the newest
+5, two lines each: the route, then date, character, cost and time.
 
 ## Route search
 

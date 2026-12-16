@@ -22,6 +22,7 @@ much time it costs.
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
 | 2026-12-14 | **Frequent Flier = 50% cheaper and 20% faster** (spell 1225490 in the Forever client data: "You receive a 50% discount on all flight paths, and your flight path mount flies 20% faster"). Prices and times are stored without it and applied per character. |
 | 2026-12-14 | **Reputation discounts are applied per flight master** using the four-step order in "Price model" below, and corrected by what's seen in game. |
+| 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. Last 20 of each kind, account-wide. |
 
 ## Open questions
 

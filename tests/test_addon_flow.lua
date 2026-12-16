@@ -277,6 +277,12 @@ test("a split trip from the tooltip suggestion to arrival", function()
   eq(SmartFlightDB.recentTrips[1].saved, 612 - (297 + 99 + 99 + 45), "saved")
   eq(SmartFlightDB.recentTrips[1].character, "Hero Brightwing", "character: first name and surname")
   eq((ns.GetTime("Alliance", "Stormwind", "Ironforge")), 259, "measured time stored")
+  local s = SmartFlightDB.stats
+  eq(#SmartFlightDB.recentFlights, 0, "the trip stands for its four flights")
+  eq(s.flightsCount, 4, "flights")
+  eq(s.splitFlights, 4, "split flights")
+  eq(s.copperSpent, 297 + 99 + 99 + 45, "spent")
+  eq(s.airTime, 175 + 93 + 82 + 259, "air time")
 end)
 
 test("flying to a stop that wasn't suggested counts nothing", function()
@@ -288,6 +294,11 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   fly(120)
   eq(SmartFlightCharDB.journey, nil, "no journey")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips unchanged")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.from .. ">" .. f.to, "Booty Bay>Sentinel Hill", "listed as a direct flight")
+  eq(f.price, 477, "price paid")
+  eq(f.duration, 120, "time in the air")
+  eq(f.character, "Hero Brightwing", "character: first name and surname")
 end)
 
 test("minimap button and display-addon data", function()
@@ -345,6 +356,92 @@ test("a newer ticket replaces one still waiting for take-off", function()
   eq((ns.GetTime("Alliance", "Booty Bay", "Ironforge")), 200, "only the second ticket's flight is timed")
 end)
 
+test("a landing during a loading screen is listed without a time", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  clock = clock + 400
+  onTaxi = false
+  fire("PLAYER_ENTERING_WORLD")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.to, "Darkshire", "listed")
+  eq(f.price, 297, "price")
+  eq(f.duration, nil, "no time")
+  eq(SmartFlightCharDB.flight, nil, "measurement dropped")
+end)
+
+test("logged out in the air: listed, but the time isn't measured", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  local before = ns.GetTime("Alliance", "Booty Bay", "Darkshire")
+  clock = clock + 7200 -- two hours offline, then logging in while still on the taxi
+  fire("PLAYER_ENTERING_WORLD", true, false)
+  eq(SmartFlightCharDB.flight.interrupted, true, "marked")
+  clock = clock + 60
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  local f = SmartFlightDB.recentFlights[1]
+  eq(f.to .. tostring(f.duration), "Darkshirenil", "listed without a time")
+  eq(ns.GetTime("Alliance", "Booty Bay", "Darkshire"), before, "no bogus time stored")
+end)
+
+test("a /reload in the air still measures the flight", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers()
+  clock = clock + 100
+  fire("PLAYER_ENTERING_WORLD", false, true)
+  eq(SmartFlightCharDB.flight.interrupted, nil, "not marked")
+  clock = clock + 80
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  eq(SmartFlightDB.recentFlights[1].duration, 180, "measured")
+end)
+
+test("window list filter", function()
+  SmartFlightWindow:Show()
+  local buttons = {}
+  for _, f in ipairs(frames) do
+    if f.filterKey then
+      buttons[f.filterKey] = f
+    end
+  end
+  eq(SmartFlightDB.settings.listFilter, "all", "default")
+  eq(buttons.all.text, "|cffffffffAll|r", "selected button marked")
+  buttons.direct.scripts.OnClick(buttons.direct)
+  eq(SmartFlightDB.settings.listFilter, "direct", "direct selected")
+  eq(buttons.direct.text, "|cffffffffDirect flights|r", "direct marked")
+  eq(buttons.all.text, "All", "all unmarked")
+  buttons.split.scripts.OnClick(buttons.split)
+  eq(SmartFlightDB.settings.listFilter, "split", "split selected")
+  buttons.all.scripts.OnClick(buttons.all)
+
+  local s = SmartFlightDB.stats
+  eq(ns.TotalsText(s, "direct"):find("5|r direct flights", 1, true) ~= nil, true, "direct count")
+  eq(ns.TotalsText(s, "all"):find("9|r flights", 1, true) ~= nil, true, "all count")
+  eq(ns.TotalsText(s, "split"):find("1|r split-ticket trip\n", 1, true) ~= nil, true, "split totals, singular")
+  eq(ns.TotalsText({ flightsCount = 1 }, "all"):find("1|r flight,", 1, true) ~= nil, true, "one flight")
+  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, "all", 8)
+  eq(#entries, 6, "five flights and one trip")
+  local route, details = ns.EntryText(entries[1])
+  eq(route, "Booty Bay > Darkshire", "flight route line")
+  eq(details:find("Hero Brightwing|r  2s 97c, 3m 0s", 1, true) ~= nil, true, "flight details line")
+  details = select(2, ns.EntryText(entries[2]))
+  eq(details:find("2s 97c, |cffaaaaaatracking interrupted|r", 1, true) ~= nil, true, "flight without a time")
+  route, details = ns.EntryText(SmartFlightDB.recentTrips[1])
+  eq(route, "Booty Bay > Darkshire > Sentinel Hill > Stormwind > Ironforge", "trip route line")
+  eq(details:find("saved 72c", 1, true) ~= nil, true, "trip saved")
+  details = select(2, ns.EntryText({ time = 0, from = "A", to = "B" }))
+  eq(details:find("price unknown", 1, true) ~= nil, true, "unknown price spelled out")
+end)
+
 test("a price of 0 when the map opens is read again on hover and purchase", function()
   -- Seen in game: TaxiNodeCost returned 0 for Darkshire at TAXIMAP_OPENED, 639 on hover.
   SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
@@ -360,7 +457,8 @@ test("a price of 0 when the map opens is read again on hover and purchase", func
   eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Ironforge") ~= nil, true, "other prices stored too")
   m[2][3] = 0 -- after the click the map may answer 0 again; the known price is kept
   take(2)
-  runTimers() -- no take-off
+  fly(300)
+  eq(SmartFlightDB.recentFlights[1].price, 639, "the ticket's real price is logged")
 end)
 
 test("a landing is seen when the taxi ends just after control comes back", function()
@@ -391,6 +489,59 @@ test("still on the taxi after the checks: the flight stays open", function()
   eq(#timers, 0, "checks stopped")
   onTaxi = false
   SmartFlightCharDB.flight = nil
+end)
+
+test("the Trip section shows any flight under way", function()
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  onTaxi = false
+  eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "on the ground")
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers() -- take-off seen
+  local text = ns.TripStatus()
+  eq(text:find("Flying from |cffffffffMenethil Harbor|r to |cffffffffIronforge|r.", 1, true) ~= nil, true, "direct")
+  local f = SmartFlightCharDB.flight
+  eq(f.expectedExact, true, "measured earlier in these tests: exact")
+  eq(text:find("Lands in |cffffffff2m 30s|r.", 1, true) ~= nil, true, "countdown")
+  clock = clock + 100
+  eq(ns.TripStatus():find("Lands in |cffffffff50s|r.", 1, true) ~= nil, true, "counting down")
+  clock = clock + 60
+  eq(ns.TripStatus():find("Landing any moment.", 1, true) ~= nil, true, "past the expected time")
+  clock = clock - 160
+  f.expectedExact = false
+  eq(ns.TripStatus():find("Lands around |cffffffff" .. date("%H:%M", f.startTime + f.expected), 1, true) ~= nil,
+      true, "built-in time: landing time, no countdown")
+  f.interrupted = true
+  eq(ns.TripStatus():find("Lands", 1, true), nil, "no landing time after logging in mid-air")
+  f.interrupted, f.expectedExact = nil, true
+
+  -- The window (open since an earlier test) started counting down at take-off: one check a second
+  -- while it's open, stopping when it closes.
+  eq(SmartFlightWindow:IsShown(), true, "window open")
+  eq(#timers, 1, "countdown running")
+  table.remove(timers, 1)()
+  eq(#timers, 1, "next second scheduled")
+  SmartFlightWindow:Show() -- refreshing again doesn't start a second countdown
+  eq(#timers, 1, "one countdown")
+  SmartFlightWindow:Hide()
+  table.remove(timers, 1)()
+  eq(#timers, 0, "stopped with the window closed")
+  SmartFlightWindow:Show()
+  eq(#timers, 1, "restarted when the window opens again")
+  timers[1] = nil
+  -- A split trip: first leg in the air.
+  SmartFlightCharDB.journey = { to = "Ironforge", finalDestination = "Stormwind", path = { "Menethil Harbor",
+    "Ironforge", "Stormwind" }, flown = { "Menethil Harbor", "Ironforge" }, paid = 297, tickets = 1, startTime = clock }
+  eq(ns.TripStatus():find("Flying to |cffffffffIronforge|r, then on to |cffffffffStormwind|r.", 1, true) ~= nil,
+      true, "split trip leg")
+  clock = clock + 150
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  eq(ns.TripStatus():find("Continuing to", 1, true) ~= nil, true, "at the stop")
+  SmartFlightCharDB.journey = nil
+  eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "landed")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

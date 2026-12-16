@@ -135,6 +135,93 @@ test("recent trips keep the newest", function()
   eq(SmartFlightDB.recentTrips[1].time, (ns.MAX_RECENT_TRIPS + 3) * 1000 + 300, "newest first")
 end)
 
+test("every flight is logged and counted", function()
+  fresh()
+  local f = ns.RecordFlight("A", "C", 300, 120, 2000, "Hero")
+  eq(SmartFlightDB.recentFlights[1], f, "listed")
+  eq(f.journey, nil, "not a trip leg")
+  eq(SmartFlightDB.stats.flightsCount, 1, "flights")
+  eq(SmartFlightDB.stats.copperSpent, 300, "spent")
+  eq(SmartFlightDB.stats.airTime, 120, "air time")
+  ns.RecordFlight("C", "A", nil, nil, 3000, "Hero") -- price and landing unknown
+  eq(SmartFlightDB.stats.flightsCount, 2, "flights")
+  eq(SmartFlightDB.stats.copperSpent, 300, "unknown price adds nothing")
+  eq(SmartFlightDB.stats.airTime, 120, "unknown time adds nothing")
+end)
+
+test("a completed trip takes its legs out of the flight list", function()
+  fresh()
+  ns.RecordFlight("X", "A", 100, 60, 900, "Hero") -- an earlier direct flight
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.RecordFlight("A", "B", 200, 90, 1100, "Hero")
+  eq(SmartFlightDB.recentFlights[1].journey, 1000, "first leg tagged")
+  ns.OnArrived("B", 1100, "Hero")
+  ns.OnTicketBought("B", "D", 250, 1130, nil)
+  ns.RecordFlight("B", "D", 250, 110, 1250, "Hero")
+  local r = ns.OnArrived("D", 1250, "Hero")
+  eq(r, "arrived", "trip")
+  eq(#SmartFlightDB.recentFlights, 1, "only the direct flight is left")
+  eq(SmartFlightDB.recentFlights[1].to, "A", "the direct flight")
+  local s = SmartFlightDB.stats
+  eq(s.flightsCount, 3, "all flights")
+  eq(s.splitFlights, 2, "split legs")
+  eq(s.splitCopperSpent, 450, "split spent")
+  eq(s.splitAirTime, 200, "split air time")
+  eq(s.copperSpent - s.splitCopperSpent, 100, "direct spent")
+end)
+
+test("a leg of a trip that wasn't continued stays a direct flight", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.RecordFlight("A", "B", 200, 90, 1100, "Hero")
+  ns.OnArrived("B", 1100, "Hero")
+  ns.OnTicketBought("B", "X", 80, 1200, nil) -- somewhere else
+  ns.RecordFlight("B", "X", 80, 40, 1250, "Hero")
+  ns.OnArrived("X", 1250, "Hero")
+  eq(#SmartFlightDB.recentFlights, 2, "both listed")
+  eq(SmartFlightDB.stats.splitFlights, 0, "no split legs")
+  eq(SmartFlightDB.stats.tripsCount, 0, "no trip")
+end)
+
+test("an interrupted leg leaves the trip without a time difference", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  ns.OnTicketBought("B", "D", 250, 1130, nil)
+  ns.InterruptJourney() -- logged out on the way to D
+  local _, trip = ns.OnArrived("D", 9000, "Hero")
+  eq(trip.saved, 50, "money still counted")
+  eq(trip.timeDiff, nil, "no time difference")
+  eq(SmartFlightDB.stats.totalExtraTime, 0, "no extra time counted")
+end)
+
+test("the flight list keeps the newest", function()
+  fresh()
+  for i = 1, ns.MAX_RECENT_FLIGHTS + 5 do
+    ns.RecordFlight("A", "B", 10, 30, i * 100, "Hero")
+  end
+  eq(#SmartFlightDB.recentFlights, ns.MAX_RECENT_FLIGHTS, "length")
+  eq(SmartFlightDB.recentFlights[1].time, (ns.MAX_RECENT_FLIGHTS + 5) * 100, "newest first")
+  eq(SmartFlightDB.stats.flightsCount, ns.MAX_RECENT_FLIGHTS + 5, "all counted")
+end)
+
+test("list entries per filter, newest first", function()
+  local flights = { { time = 50, from = "A" }, { time = 30, from = "B" }, { time = 10, from = "C" } }
+  local trips = { { time = 40, path = {} }, { time = 20, path = {} } }
+  local function times(list)
+    local t = {}
+    for i, e in ipairs(list) do
+      t[i] = e.time
+    end
+    return table.concat(t, ",")
+  end
+  eq(times(ns.ListEntries(flights, trips, "all", 8)), "50,40,30,20,10", "all")
+  eq(times(ns.ListEntries(flights, trips, "all", 3)), "50,40,30", "at most max")
+  eq(times(ns.ListEntries(flights, trips, "split", 8)), "40,20", "split")
+  eq(times(ns.ListEntries(flights, trips, "direct", 8)), "50,30,10", "direct")
+  eq(#ns.ListEntries({}, {}, "all", 8), 0, "empty")
+end)
+
 test("old active trips are removed at load", function()
   fresh()
   SmartFlightCharDB.activeTrip = { path = { "A", "B" } }

@@ -200,14 +200,22 @@ function ns.InitDB()
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
 
+  if s.listFilter ~= "split" and s.listFilter ~= "direct" then
+    s.listFilter = "all"
+  end
+
   if type(db.recentTrips) ~= "table" then
     db.recentTrips = {}
+  end
+  if type(db.recentFlights) ~= "table" then
+    db.recentFlights = {}
   end
 
   if type(db.stats) ~= "table" then
     db.stats = {}
   end
-  for _, key in ipairs({ "totalCopperSaved", "totalTimeSaved", "totalExtraTime", "tripsCount" }) do
+  for _, key in ipairs({ "totalCopperSaved", "totalTimeSaved", "totalExtraTime", "tripsCount", "flightsCount",
+    "copperSpent", "airTime", "splitFlights", "splitCopperSpent", "splitAirTime" }) do
     Default(db.stats, key, 0)
   end
 
@@ -231,8 +239,10 @@ function ns.InitDB()
   if c.journey and (type(c.journey.path) ~= "table" or type(c.journey.flown) ~= "table") then
     c.journey = nil
   end
-  -- A flight measurement older than an hour is stale (e.g. the landing was missed).
-  if c.flight and (type(c.flight.startTime) ~= "number" or not time or time() - c.flight.startTime > 3600) then
+  -- A flight from an earlier session is kept, however old: Core.lua lists it at
+  -- PLAYER_ENTERING_WORLD (landing missed) or marks its time as unusable (logged in mid-air).
+  if c.flight and (type(c.flight.startTime) ~= "number" or type(c.flight.from) ~= "string" or
+      type(c.flight.to) ~= "string") then
     c.flight = nil
   end
 

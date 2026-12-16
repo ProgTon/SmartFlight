@@ -6,7 +6,8 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Added
 
-- SmartFlight window (`/sf`, or **More** on the flight map panel): the trip under way, totals, your recent split-ticket trips and settings. Movable, closes with Escape.
+- SmartFlight window (`/sf`, or **More** on the flight map panel): the flight under way (any flight, or your split-ticket trip), with a countdown to landing when you've flown that route before, or roughly when it lands otherwise, your recent flights and settings. Movable, closes with Escape.
+- Every flight is logged, not only split-ticket trips: the window lists your recent flights with a filter (**All**, **Split tickets**, **Direct flights**) and shows totals for the selected filter: flights taken, gold spent and time in the air, or what split tickets saved. A split-ticket trip is one line. A flight SmartFlight couldn't time (you logged out in the air, or landed during a loading screen) is listed as "tracking interrupted".
 - Minimap button (left-click: window, right-click: switch mode) and Titan Panel / LibDataBroker support showing what you've saved. Hide the minimap button in the window.
 - The flight map panel shows your next ticket during a split-ticket trip, with a **Not continuing** button.
 - Built-in flight times for both factions on WoW Forever, from the InFlight addon (MIT; see `THIRD-PARTY-NOTICES.md`).
@@ -20,7 +21,7 @@ All notable changes to **SmartFlight** are documented in this file.
 - Flights only: boats, zeppelins, the Deeprun Tram and walks are removed, with their panel checkboxes and `/sf boat`, `/sf zeppelin`, `/sf tram`, `/sf walk`.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
 - Split-ticket trips are counted only when they happen: after you buy the onward ticket at the stop (within 5 minutes) and arrive. Savings use the prices you actually paid. `/sf cancel` is gone.
-- Your last 20 split-ticket trips are kept (route, saved, time difference).
+- Your last 20 split-ticket trips (route, saved, time difference) and last 20 direct flights (route, price, flight time) are kept, for all your characters.
 - No chat messages except replies to `/sf` shortcuts; `/sf debug` logs what SmartFlight does.
 - `/sf` opens the window instead of printing stats.
 - A `/reload` during a flight no longer loses its measured flight time.
@@ -29,6 +30,7 @@ All notable changes to **SmartFlight** are documented in this file.
 ### Fixed
 
 - Flights weren't timed: the game still reports you on the taxi at the moment you land. SmartFlight now checks again for a few seconds until you're off.
+- Logging out in the air and back in while still flying no longer records a flight time that includes the time you were offline.
 - Some flights showed a cost of 0c: the game can report a price of 0 right after the flight map opens. SmartFlight now reads the price again when you hover a destination or buy a ticket, never stores a price of 0, and shows "unknown price" until the real one is known.
 - A flight ticket that couldn't be bought (e.g. not enough money) no longer records a wrong flight time or starts a split-ticket trip: SmartFlight waits until you're actually in the air.
 - SmartFlight no longer replaces Blizzard's flight map functions; it hooks them, which avoids taint.
