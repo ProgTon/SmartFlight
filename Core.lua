@@ -440,12 +440,12 @@ local function OnFlightEnded()
   local elapsed = time() - f.startTime
   if f.interrupted then
     -- Logged out in the air: elapsed includes the time offline.
-    ns.RecordFlight(f.from, f.to, f.price, nil, time(), UnitName("player"))
+    ns.RecordFlight(f.from, f.to, f.price, nil, time(), ns.CharacterName())
     Debug(string.format("Landed at %s after logging in mid-flight: time not recorded.", f.to))
     ArrivedAt(f.to)
     return
   end
-  ns.RecordFlight(f.from, f.to, f.price, elapsed, time(), UnitName("player"))
+  ns.RecordFlight(f.from, f.to, f.price, elapsed, time(), ns.CharacterName())
   local stored, reason = ns.RecordTime(ns.PlayerSide(), f.from, f.to, elapsed, f.speedFactor)
   if stored then
     Debug(string.format("Recorded %s -> %s: %ds (stored %ds without boosts)", f.from, f.to, math.floor(elapsed),
@@ -505,7 +505,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
       local f = SmartFlightCharDB.flight
       SmartFlightCharDB.flight = nil
       ns.InterruptJourney()
-      ns.RecordFlight(f.from, f.to, f.price, nil, time(), UnitName("player"))
+      ns.RecordFlight(f.from, f.to, f.price, nil, time(), ns.CharacterName())
       ns.RefreshUI()
     end
   end
