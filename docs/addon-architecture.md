@@ -26,7 +26,9 @@ table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash c
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
 | `Trips.lua` | Split-ticket trip detection and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `PendingJourney`, `NextStop`, `DropJourney` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
-| `Core.lua` | Everything that touches the game UI: events, hooks, map scan, tooltip, side panel, trips, flight timing, `/sf` | — |
+| `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
+| `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
+| `Window.lua` | The SmartFlight window: trip, totals, recent trips, settings | `ToggleWindow`, `GetWindow`, `RefreshWindow` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
 flight master → faction table (`tools/node_factions.csv`) and the generator.
@@ -53,7 +55,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode` |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position) |
 | `SmartFlightDB.stats` | account | `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount` |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -113,27 +115,40 @@ In `Core.lua`, neighbors of the start are the live destinations; of other nodes,
 price, × reputation factor × Frequent Flier). Leg times from `ns.GetTime` (measured → built-in)
 × `ns.SpeedFactor()`.
 
-Covered by `tests/test_router.lua` and `tests/test_pricing.lua`.
+Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
+`tests/test_addon_flow.lua` loads every file in the TOC against a stubbed WoW API and runs a
+whole split trip (map, tooltip, tickets, landings, window, `/sf`); it proves the pieces fit, not
+that the real client behaves like the stubs.
 
 ## UI
 
 - **Tooltip lines** on `GameTooltip` (flow step 3). `(est.)` marks prices that rely on a guessed
   discount.
-- **Side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, "Split tickets"
-  checkbox, total saved, logo. Created with `BackdropTemplate` when `BackdropTemplateMixin` exists.
-- **`/sf`, `/smartflight`**: stats and settings; `cheapest`, `fastest`, `split`, `debug`.
+- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, "Split
+  tickets" checkbox, the next ticket of a trip under way with a "Not continuing" button, total
+  saved, "More" (opens the window), logo.
+- **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
+  (`UISpecialFrames`). Shows the trip under way (with "Not continuing"), totals, the last 8 split
+  trips, and settings (mode, split suggestions, debug). Refreshed by `ns.RefreshUI()` whenever
+  trips, settings or the map change.
+- **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `split`, `debug`.
+- **Chat** only answers `/sf` shortcuts and, in debug mode, logs what SmartFlight does.
+- Templates (`BackdropTemplate`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`) are used only if
+  `DoesTemplateExist` reports them; otherwise plain frames (no background, text buttons, `[x]`
+  checkboxes) are used.
 
 ## WoW API used
 
 `CreateFrame`, `hooksecurefunc`, `NumTaxiNodes`, `TaxiNodeGetType`, `TaxiNodeName`, `TaxiNodeCost`,
 `TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
-`Constants.LegacyConsts`, `GameTooltip`, `TaxiFrame`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`;
+`Constants.LegacyConsts`, `DoesTemplateExist`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
+`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
 `ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`,
 `PLAYER_ENTERING_WORLD`.
-`UICheckButtonTemplate` and `BackdropTemplate` are **not** in the ForeverAPI reference (see
-known issues); the rest are.
+Templates and `UISpecialFrames` are **not** in the ForeverAPI reference (it lists no XML
+templates); `DoesTemplateExist` is. The rest are in the reference.
 
 ## Known issues and limits
 
@@ -152,7 +167,8 @@ Sensitive areas first; check these before changing related code.
    Flight times have 1-second precision (`time()`).
 5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
    final landing is missed is counted only if the player opens the map there.
-6. **Templates not in the reference:** `UICheckButtonTemplate`, `BackdropTemplate`. Needs in-game check.
+6. **Templates not in the reference:** checked at runtime with `DoesTemplateExist`; the plain
+   fallbacks look basic. Needs an in-game look.
 7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
 8. Built-in times are the game's route time for characters who knew the flight masters InFlight's
