@@ -15,9 +15,12 @@ All notable changes to **SmartFlight** are documented in this file.
 - Reputation discounts: SmartFlight works out your discount at each flight master from the prices on its map, and uses your standing with the flight master's faction where it knows it.
 - Frequent Flier (Legacy perk) support: prices and flight times are adjusted for characters that have it.
 - Tooltips mark split-ticket prices as `(est.)` when the discount at a stop is guessed.
+- At a flight master you haven't visited, SmartFlight assumes the reputation discount you get elsewhere instead of full price, so split-ticket savings through new stops are no longer hidden or understated.
+- During a split-ticket trip, the last ticket no longer says "Next ticket: Southshore toward Southshore".
 
 ### Changed
 
+- Split-ticket suggestions are always on: the "Split tickets" checkbox and `/sf split` are removed. They were meant to switch off stops along the game's own route, which never save money and are never suggested.
 - Flights only: boats, zeppelins, the Deeprun Tram and walks are removed, with their panel checkboxes and `/sf boat`, `/sf zeppelin`, `/sf tram`, `/sf walk`.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
 - Split-ticket trips are counted only when they happen: after you buy the onward ticket at the stop (within 5 minutes) and arrive. Savings use the prices you actually paid. `/sf cancel` is gone.

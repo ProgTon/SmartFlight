@@ -63,9 +63,33 @@ function ns.GetReaction(factionID)
   return ok and data and data.reaction or nil
 end
 
+local function Median(values)
+  table.sort(values)
+  local n = #values
+  if n == 0 then
+    return nil
+  end
+  if n % 2 == 1 then
+    return values[(n + 1) / 2]
+  end
+  return (values[n / 2] + values[n / 2 + 1]) / 2
+end
+
+-- Median of the discounts this character has seen at other flight masters, or nil.
+local function SeenElsewhere(node)
+  local values = {}
+  for other, factor in pairs(SmartFlightCharDB and SmartFlightCharDB.discounts or {}) do
+    if other ~= node and type(factor) == "number" and factor > 0 then
+      values[#values + 1] = factor
+    end
+  end
+  return Median(values)
+end
+
 -- Reputation price factor at flight master `node`, and where it came from:
 -- "seen" (measured at this flight master), "calibrated" / "builtin" (from the flight master's
--- faction and the character's standing), or "none" (no discount assumed).
+-- faction and the character's standing), "elsewhere" (median of the discounts this character
+-- has seen at other flight masters), or "none" (no discount assumed).
 function ns.ReputationFactor(side, node)
   local seen = SmartFlightCharDB and SmartFlightCharDB.discounts and SmartFlightCharDB.discounts[node]
   if seen then
@@ -80,19 +104,11 @@ function ns.ReputationFactor(side, node)
     end
     return ns.BUILTIN_STANDING_FACTOR[reaction] or 1, "builtin"
   end
+  local elsewhere = SeenElsewhere(node)
+  if elsewhere then
+    return elsewhere, "elsewhere"
+  end
   return 1, "none"
-end
-
-local function Median(values)
-  table.sort(values)
-  local n = #values
-  if n == 0 then
-    return nil
-  end
-  if n % 2 == 1 then
-    return values[(n + 1) / 2]
-  end
-  return (values[n / 2] + values[n / 2 + 1]) / 2
 end
 
 local function Round3(x)

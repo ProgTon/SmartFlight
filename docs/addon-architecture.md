@@ -1,6 +1,6 @@
 # SmartFlight architecture
 
-Describes the code on the `feat/split-tickets-v2` branch (after 0.7.0). Update it in the same
+Describes the code after 0.7.0 (the split-tickets-v2 stack, PRs #6–#19). Update it in the same
 change as the code it describes. Price and time rules are explained in `docs/roadmap.md`
 ("Price model", "Time model").
 
@@ -61,7 +61,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -142,7 +142,8 @@ priceEstimated, timeUnknown }`.
 
 In `Core.lua`, neighbors of the start are the live destinations; of other nodes, everything in
 `ns.Destinations`. Leg prices come from `ns.LegPrice` (live → seen list price → segment base
-price, × reputation factor × Frequent Flier). Leg times from `ns.GetTime` (measured → built-in)
+price, × reputation factor × Frequent Flier; at a flight master whose discount wasn't seen, the factor
+comes from its faction standing, else the median of discounts seen elsewhere, else 1). Leg times from `ns.GetTime` (measured → built-in)
 × `ns.SpeedFactor()`.
 
 Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
@@ -154,19 +155,18 @@ that the real client behaves like the stubs.
 
 - **Tooltip lines** on `GameTooltip` (flow step 3). `(est.)` marks prices that rely on a guessed
   discount.
-- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, "Split
-  tickets" checkbox, the next ticket of a trip under way with a "Not continuing" button, total
+- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, the next ticket of a trip under way with a "Not continuing" button, total
   saved, "More" (opens the window), logo.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
-  (`UISpecialFrames`). Shows the trip under way (with "Not continuing"), totals, the last 8 split
-  trips, and settings (mode, split suggestions, debug). Refreshed by `ns.RefreshUI()` whenever
+  (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
+  with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
 - **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
   `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the
   window, right-click switches mode; the tooltip shows savings, mode and the next ticket. The
   window's "Minimap button" checkbox hides it. LibDBIcon can also list SmartFlight in the addon
   menu next to the minimap (`AddonCompartmentFrame`); not enabled.
-- **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `split`, `debug`.
+- **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `debug`.
 - **Chat** only answers `/sf` shortcuts and, in debug mode, logs what SmartFlight does.
 - Templates (`BackdropTemplate`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`) are used only if
   `DoesTemplateExist` reports them; otherwise plain frames (no background, text buttons, `[x]`
@@ -190,7 +190,8 @@ templates); `DoesTemplateExist` is. The rest are in the reference.
 Sensitive areas first; check these before changing related code.
 
 1. **Onward-leg prices are estimates** unless a list price was seen there and the discount at that
-   flight master was measured. The game only shows live prices where the player stands.
+   flight master was measured. Where it wasn't, the discount seen at other flight masters is
+   assumed, which can overstate a saving if that flight master's faction gives less. The game only shows live prices where the player stands.
 2. **Unverified price rules:** that a multi-stop ticket costs the sum of its segments (roadmap
    open question 2), the reputation percentages, whether the discount comes from the flight
    master's faction, and whether reputation and Frequent Flier discounts multiply (question 4).

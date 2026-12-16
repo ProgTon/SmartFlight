@@ -26,7 +26,7 @@ local TAKEOFF_TIMEOUT = 5 -- give up after this long
 local LANDING_CHECK = 0.5
 local LANDING_TIMEOUT = 5
 
-local taxiPanel, modeButton, splitCheck, statsLabel, hintLabel, dropButton
+local taxiPanel, modeButton, statsLabel, hintLabel, dropButton
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -77,13 +77,16 @@ local function RefreshTaxiPanel()
   end
   local cfg = SmartFlightDB.settings
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
-  splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)
   statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
 
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin then
-    hintLabel:SetText("Next ticket: |cff00ff00" .. tostring(ns.NextStop(journey)) .. "|r\n|cffaaaaaatoward " ..
-                          journey.finalDestination .. "|r")
+    local nextStop = ns.NextStop(journey)
+    local text = "Next ticket: |cff00ff00" .. tostring(nextStop) .. "|r"
+    if nextStop ~= journey.finalDestination then
+      text = text .. "\n|cffaaaaaatoward " .. journey.finalDestination .. "|r"
+    end
+    hintLabel:SetText(text)
     dropButton:Show()
   else
     hintLabel:SetText("")
@@ -113,7 +116,7 @@ local function EnsureTaxiPanel()
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(165)
-  taxiPanel:SetHeight(165)
+  taxiPanel:SetHeight(141)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -127,21 +130,15 @@ local function EnsureTaxiPanel()
   end)
   modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
 
-  splitCheck = ns.CreateCheck(taxiPanel, "Split tickets", function(checked)
-    SmartFlightDB.settings.showSplitSuggestions = checked
-    ns.RefreshUI()
-  end)
-  splitCheck:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, -52)
-
   hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -78)
+  hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -54)
   hintLabel:SetJustifyH("LEFT")
 
   dropButton = ns.CreateButton(taxiPanel, 140, "Not continuing", function()
     ns.DropJourney()
     ns.RefreshUI()
   end)
-  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -106)
+  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -82)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
@@ -342,7 +339,9 @@ local function OnTaxiNodeEnter(button)
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
     GameTooltip:AddLine(" ")
-    GameTooltip:AddLine("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r")
+    GameTooltip:AddLine(dest == journey.finalDestination and
+                            "|cff00ff00[SmartFlight] Last ticket of your split trip|r" or
+                            ("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r"))
   end
 
   GameTooltip:AddLine(" ")
@@ -351,15 +350,12 @@ local function OnTaxiNodeEnter(button)
                               "|cffaaaaaaunknown price|r") .. ", " ..
                           (directTime and FormatTime(directTime) or "|cffaaaaaaunknown time|r"))
 
-  local best, isBetter = nil, false
-  if cfg.showSplitSuggestions ~= false then
-    best = FindBestRoute(side, dest, mode)
-    if best and #best.path > 2 then
-      if mode == "cheapest" then
-        isBetter = directPrice ~= nil and not best.priceUnknown and best.totalPrice < directPrice
-      else
-        isBetter = directTime ~= nil and not best.timeUnknown and best.totalTime < directTime
-      end
+  local best, isBetter = FindBestRoute(side, dest, mode), false
+  if best and #best.path > 2 then
+    if mode == "cheapest" then
+      isBetter = directPrice ~= nil and not best.priceUnknown and best.totalPrice < directPrice
+    else
+      isBetter = directTime ~= nil and not best.timeUnknown and best.totalTime < directTime
     end
   end
 
@@ -531,10 +527,6 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
     cfg.optimizeFor = cmd
     ns.RefreshUI()
     Print("Mode: |cffffffff" .. cmd .. "|r.")
-  elseif cmd == "split" then
-    cfg.showSplitSuggestions = cfg.showSplitSuggestions == false
-    ns.RefreshUI()
-    Print("Split-ticket suggestions: |cffffffff" .. OnOff(cfg.showSplitSuggestions) .. "|r.")
   elseif cmd == "debug" then
     cfg.debugMode = not cfg.debugMode
     ns.RefreshUI()
@@ -545,6 +537,6 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
         tostring(ns.RefreshFrequentFlier())))
   else
     Print("|cffffff00/sf|r opens the SmartFlight window. Shortcuts: |cffffff00/sf cheapest|r, " ..
-              "|cffffff00/sf fastest|r, |cffffff00/sf split|r, |cffffff00/sf debug|r")
+              "|cffffff00/sf fastest|r, |cffffff00/sf debug|r")
   end
 end
