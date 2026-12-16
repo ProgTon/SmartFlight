@@ -1,0 +1,10 @@
+# Flight master -> reputation faction that sets its price discount. UNVERIFIED: SmartFlight
+# corrects these from discounts seen in game. Only flight masters whose faction is fairly
+# certain are listed; the rest are left unknown on purpose.
+# side,node,factionID,factionName
+Alliance,Stormwind,72,Stormwind
+Alliance,Ironforge,47,Ironforge
+Alliance,Rut'theran Village,69,Darnassus
+Horde,Orgrimmar,76,Orgrimmar
+Horde,Thunder Bluff,81,Thunder Bluff
+Horde,Undercity,68,Undercity

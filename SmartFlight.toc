@@ -1,12 +1,15 @@
 ## Interface: 16001
 ## Title: SmartFlight
-## Notes: Finds the cheapest and fastest flight paths, boat, zeppelin, and tram routes — and tracks your saved gold and travel time.
+## Notes: Shows when buying split flight tickets is cheaper (or faster) than the direct flight, and tracks what you saved.
 ## Author: Anton Karlsson (Prixzy)
 ## Version: 0.7.0
 ## SavedVariables: SmartFlightDB
 ## SavedVariablesPerCharacter: SmartFlightCharDB
 ## IconTexture: Interface\AddOns\SmartFlight\logo
 
+SmartFlight_ForeverData.lua
+SmartFlight_Prices.lua
 Database.lua
+Pricing.lua
 Router.lua
 Core.lua

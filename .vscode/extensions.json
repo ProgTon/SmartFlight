@@ -1,4 +1,10 @@
 {
-  "recommendations": ["sumneko.lua", "JohnnyMorganz.stylua"],
-  "unwantedRecommendations": ["ketho.wow-api"]
+  "recommendations": [
+    "sumneko.lua",
+    "JohnnyMorganz.stylua"
+  ],
+  "unwantedRecommendations": [
+    "ketho.wow-api",
+    "yinfei.luahelper"
+  ]
 }
