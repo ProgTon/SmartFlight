@@ -56,6 +56,7 @@ overwrite measured data.
 | `SmartFlightDB.stats` | account | `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount` |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
+| `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `startTime` (`time()`), `speedFactor`; dropped at load if over an hour old |
 | `SmartFlightCharDB.activeTrip` | character | split-ticket trip in progress: `finalDestination`, `path`, `nextHop`, `savedCopper`, `timeDiff` |
 
 **Migration** (`InitDB`, when `version < 2`): v0.7.0's flat `edges[from][to]` keeps only
@@ -75,12 +76,14 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
-4. **Click** (hook after `TakeTaxiNode`): remembers the flight (`from`, `to`, start time, speed
-   factor). If the destination is the first stop of a route just shown, starts `activeTrip`.
+4. **Click** (hook after `TakeTaxiNode`): stores the flight in `SmartFlightCharDB.flight` (`from`,
+   `to`, start time from `time()`, speed factor), so a `/reload` in the air keeps it. If the destination is the first stop of a route just shown, starts `activeTrip`.
 5. **`PLAYER_CONTROL_LOST`** → if a flight was just bought, restarts its clock (takeoff).
 6. **`PLAYER_CONTROL_GAINED`** with `not UnitOnTaxi("player")` → landing: `ns.RecordTime`
    (ignored if under 10 s or over 2× the built-in time), then `AdvanceTrip`. Arriving at the
    trip's final destination counts its savings in `stats` once and clears the trip.
+7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
+   happened during a loading screen or while logged out: the measurement is dropped.
 
 ## Route search
 
@@ -108,11 +111,12 @@ Covered by `tests/test_router.lua` and `tests/test_pricing.lua`.
 ## WoW API used
 
 `CreateFrame`, `hooksecurefunc`, `NumTaxiNodes`, `TaxiNodeGetType`, `TaxiNodeName`, `TaxiNodeCost`,
-`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `GetTime`,
+`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `GameTooltip`, `TaxiFrame`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
-`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`.
+`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`,
+`PLAYER_ENTERING_WORLD`.
 `UICheckButtonTemplate` and `BackdropTemplate` are **not** in the ForeverAPI reference (see
 known issues); the rest are.
 
@@ -129,7 +133,8 @@ Sensitive areas first; check these before changing related code.
 3. **Few flight master factions are known** (`tools/node_factions.csv`: the six capitals), so
    most stops fall back to "seen" or "none".
 4. **Landing detection** assumes `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
-   false. A `/reload` in the air loses the measurement (not the trip).
+   false, and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
+   Flight times have 1-second precision (`time()`).
 5. **Trip start** is guessed: clicking the first stop of a route shown in the tooltip starts a
    trip, even if the player only meant to fly there. `/sf cancel` clears it.
 6. **Templates not in the reference:** `UICheckButtonTemplate`, `BackdropTemplate`. Needs in-game check.

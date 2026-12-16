@@ -18,6 +18,7 @@ All notable changes to **SmartFlight** are documented in this file.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
 - Savings are counted when you arrive at the final destination of a split-ticket trip, not at the first takeoff.
 - Chat messages about routes are only shown with `/sf debug` on.
+- A `/reload` during a flight no longer loses its measured flight time.
 - SavedVariables are migrated: measured flight times are kept, old stored prices are re-collected.
 
 ### Fixed
