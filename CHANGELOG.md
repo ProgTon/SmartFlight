@@ -4,6 +4,8 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
 ### Added
 
 - SmartFlight window (`/sf`, or **More** on the flight map panel): the flight under way (any flight, or your split-ticket trip), with a countdown to landing when you've flown that route before, or roughly when it lands otherwise, your recent flights and settings. Movable, closes with Escape.
@@ -16,7 +18,6 @@ All notable changes to **SmartFlight** are documented in this file.
 - Frequent Flier (Legacy perk) support: prices and flight times are adjusted for characters that have it.
 - Tooltips mark split-ticket prices as `(est.)` when the discount at a stop is guessed.
 - At a flight master you haven't visited, SmartFlight assumes the reputation discount you get elsewhere instead of full price, so split-ticket savings through new stops are no longer hidden or understated.
-- During a split-ticket trip, the last ticket no longer says "Next ticket: Southshore toward Southshore".
 
 ### Changed
 

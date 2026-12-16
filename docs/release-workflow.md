@@ -17,7 +17,7 @@ a pushed tag needs the owner's explicit approval (see `../wow-addon-kit/AGENTS.m
 
 ## Versioning
 
-- Tags: `vMAJOR.MINOR.PATCH`, e.g. `v0.7.0` (the only existing tag).
+- Tags: `vMAJOR.MINOR.PATCH`, e.g. `v0.8.0`.
 - `## Version:` in `SmartFlight.toc` is updated by hand to match (without the `v`).
 - Before 1.0: minor for new features or behavior changes, patch for fixes only.
 
