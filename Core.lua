@@ -30,6 +30,16 @@ end
 
 local FormatMoney, FormatTime = ns.FormatMoney, ns.FormatTime
 
+-- The player's name for trip records: "First Last". On Forever, UnitName's second value is the
+-- surname (see the kit's findings.md, 2026-12-16), so first names alone can repeat.
+function ns.CharacterName()
+  local first, surname = UnitName("player")
+  if type(surname) == "string" and surname ~= "" then
+    return first .. " " .. surname
+  end
+  return first
+end
+
 local function CleanNodeName(rawName)
   if not rawName then
     return nil
@@ -146,7 +156,7 @@ end
 
 -- The player is at flight master `node`: landed there, or opened its map.
 local function ArrivedAt(node)
-  local result, info = ns.OnArrived(node, time(), UnitName("player"))
+  local result, info = ns.OnArrived(node, time(), ns.CharacterName())
   if result == "arrived" then
     Debug("Split-ticket trip to " .. node .. " done, saved " .. FormatMoney(info.saved) .. ".")
   elseif result == "stop" then
