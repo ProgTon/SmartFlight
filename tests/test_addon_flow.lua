@@ -123,7 +123,7 @@ function UnitFactionGroup()
   return "Alliance"
 end
 function UnitName()
-  return "Hero"
+  return "Hero", "Brightwing" -- first name, surname (Forever)
 end
 local onTaxi = false
 function UnitOnTaxi()
@@ -275,7 +275,7 @@ test("a split trip from the tooltip suggestion to arrival", function()
   eq(SmartFlightCharDB.journey, nil, "journey done")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips")
   eq(SmartFlightDB.recentTrips[1].saved, 612 - (297 + 99 + 99 + 45), "saved")
-  eq(SmartFlightDB.recentTrips[1].character, "Hero", "character")
+  eq(SmartFlightDB.recentTrips[1].character, "Hero Brightwing", "character: first name and surname")
   eq((ns.GetTime("Alliance", "Stormwind", "Ironforge")), 259, "measured time stored")
 end)
 
