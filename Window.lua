@@ -7,7 +7,7 @@ local WIDTH = 340
 
 local window
 local tripText, dropButton, totalsText, recentLines, noTripsText
-local modeButton, splitCheck, debugCheck
+local modeButton, splitCheck, debugCheck, minimapCheck
 
 local function Signed(value, formatter)
   if value > 0 then
@@ -55,7 +55,7 @@ end
 local function CreateWindow()
   window = ns.CreateBackdropFrame("SmartFlightWindow", UIParent)
   window:SetWidth(WIDTH)
-  window:SetHeight(420)
+  window:SetHeight(440)
   window:SetFrameStrata("DIALOG")
   window:SetClampedToScreen(true)
   window:SetMovable(true)
@@ -128,7 +128,10 @@ local function CreateWindow()
     ns.RefreshUI()
   end)
   debugCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -385)
-  ns.windowSettingsY = -385 -- next free row, for settings added by other files
+  minimapCheck = ns.CreateCheck(window, "Minimap button", function(checked)
+    ns.SetMinimapButtonShown(checked)
+  end)
+  minimapCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -409)
 
   window:SetScript("OnShow", function()
     ns.RefreshWindow()
@@ -178,8 +181,12 @@ function ns.RefreshWindow()
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)
   debugCheck:SetChecked(cfg.debugMode and true or false)
-  if ns.RefreshWindowExtras then
-    ns.RefreshWindowExtras()
+  -- Only when LibDBIcon is loaded (it comes with the packaged release).
+  if ns.HasMinimapButton and ns.HasMinimapButton() then
+    minimapCheck:SetChecked(not cfg.minimap.hide)
+    minimapCheck:Show()
+  else
+    minimapCheck:Hide()
   end
 end
 

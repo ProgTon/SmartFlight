@@ -7,6 +7,11 @@
 ## SavedVariablesPerCharacter: SmartFlightCharDB
 ## IconTexture: Interface\AddOns\SmartFlight\logo
 
+libs\LibStub\LibStub.lua
+libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
+libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+libs\LibDBIcon-1.0\lib.xml
+
 SmartFlight_ForeverData.lua
 SmartFlight_Prices.lua
 Database.lua
@@ -16,3 +21,4 @@ Trips.lua
 UI.lua
 Core.lua
 Window.lua
+Broker.lua

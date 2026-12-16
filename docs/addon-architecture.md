@@ -18,6 +18,11 @@ secondary. SmartFlight supports **flights only** (no boats, zeppelins, tram or w
 From `SmartFlight.toc` (Interface `16001`, WoW Forever). All files share the addon namespace
 table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash commands is global.
 
+The TOC first loads four libraries from `libs/`: LibStub, CallbackHandler-1.0, LibDataBroker-1.1
+and LibDBIcon-1.0. They are **not in the repo**: the CurseForge packager fetches them
+(`.pkgmeta` `externals:`), and `../wow-addon-kit/scripts/deploy.sh` builds with the same packager
+for in-game tests. Without them only `Broker.lua` does nothing.
+
 | File | Role | In `ns` |
 |---|---|---|
 | `SmartFlight_ForeverData.lua` | Built-in flight times per faction (from InFlight, MIT) | `DefaultTimes` |
@@ -29,6 +34,7 @@ table `ns` (`local addonName, ns = ...`); nothing but SavedVariables and slash c
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
 | `Window.lua` | The SmartFlight window: trip, totals, recent trips, settings | `ToggleWindow`, `GetWindow`, `RefreshWindow` |
+| `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
 flight master → faction table (`tools/node_factions.csv`) and the generator.
@@ -55,7 +61,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount` |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -73,17 +79,28 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 1. **`ADDON_LOADED`** → `ns.InitDB()`, then `hooksecurefunc` on `TaxiNodeOnButtonEnter` and
    `TakeTaxiNode`. Chat message only if times were migrated.
 2. **`TAXIMAP_OPENED`** → `ScanTaxiMap()`: creates the side panel once, re-reads Frequent Flier,
-   records every node as known and its map index → name, finds the current node and the live
-   price of every `REACHABLE` node, then `ns.ObserveDiscount` (reputation factor here from the
-   one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing was missed).
-3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): adds the direct price and time,
+   records every node as known and its map index → name, finds the current node and every
+   `REACHABLE` node, reads their live prices, then `ns.ObserveDiscount` (reputation factor here
+   from the one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing
+   was missed). `TaxiNodeCost` can return 0 right after the map opens (seen in game: Darkshire 0
+   at `TAXIMAP_OPENED`, 639 on hover), so a price of 0 means "not loaded yet": it isn't used or
+   stored, and prices are read again on hover and when a ticket is bought.
+3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
+   re-observes the discount if one changed), adds the direct price ("unknown price" if there is
+   none yet) and time,
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
-4. **Click** (hook after `TakeTaxiNode`): stores the flight in `SmartFlightCharDB.flight` (`from`,
-   `to`, start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then `ns.OnTicketBought` (see "Split-ticket trips").
-5. **`PLAYER_CONTROL_LOST`** → if a flight was just bought, restarts its clock (takeoff).
-6. **`PLAYER_CONTROL_GAINED`** with `not UnitOnTaxi("player")` → landing: `ns.RecordTime`
+4. **Click** (hook after `TakeTaxiNode`): remembers the ticket and checks `UnitOnTaxi("player")`
+   every 0.5 s (`C_Timer.After`) for up to 5 s, as InFlight does. The hook runs even when buying
+   fails (not enough money), and take-off isn't immediate.
+5. **Take-off** (`UnitOnTaxi` true): stores the flight in `SmartFlightCharDB.flight` (`from`, `to`,
+   start time from `time()`, speed factor), so a `/reload` in the air keeps it. Then
+   `ns.OnTicketBought` (see "Split-ticket trips"). No take-off within 5 s: nothing is recorded.
+   A newer click replaces a ticket still waiting.
+6. **`PLAYER_CONTROL_GAINED`** with a flight stored → `WatchLanding` checks `UnitOnTaxi` every
+   0.5 s for up to 5 s (it is still true at the event, seen in game), and once it's false →
+   landing: `ns.RecordTime`
    (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
    happened during a loading screen or while logged out: the measurement is dropped.
@@ -94,8 +111,9 @@ A trip is counted only once it has happened, so clicking a stop never starts any
 player didn't mean:
 1. Hovering a destination that shows a split suggestion remembers it, keyed by its first stop.
 2. Buying a ticket to that first stop starts a `journey` (price paid = live price).
-3. Landing at the stop: `"stop"` → one chat hint ("Continuing to D?") and a tooltip line on the
-   next ticket.
+3. Landing at the stop: `"stop"` → no chat message. The flight map panel shows "Next ticket: …"
+   with a **Not continuing** button, the next ticket's tooltip gets a line, and the window shows
+   "Continuing to D?".
 4. Buying a ticket at the stop to a later node on the route within 5 minutes (`TRIP_WINDOW`)
    continues it. Any other ticket, landing elsewhere, or waiting longer drops it.
 5. Landing at the final destination with at least two tickets bought → `"arrived"`: saved =
@@ -131,6 +149,11 @@ that the real client behaves like the stubs.
   (`UISpecialFrames`). Shows the trip under way (with "Not continuing"), totals, the last 8 split
   trips, and settings (mode, split suggestions, debug). Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
+- **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
+  `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the
+  window, right-click switches mode; the tooltip shows savings, mode and the next ticket. The
+  window's "Minimap button" checkbox hides it. LibDBIcon can also list SmartFlight in the addon
+  menu next to the minimap (`AddonCompartmentFrame`); not enabled.
 - **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `split`, `debug`.
 - **Chat** only answers `/sf` shortcuts and, in debug mode, logs what SmartFlight does.
 - Templates (`BackdropTemplate`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`) are used only if
@@ -140,12 +163,12 @@ that the real client behaves like the stubs.
 ## WoW API used
 
 `CreateFrame`, `hooksecurefunc`, `NumTaxiNodes`, `TaxiNodeGetType`, `TaxiNodeName`, `TaxiNodeCost`,
-`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`,
+`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`, `C_Timer.After`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
-`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`;
+`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
-`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_LOST`, `PLAYER_CONTROL_GAINED`,
+`ADDON_LOADED`, `TAXIMAP_OPENED`, `PLAYER_CONTROL_GAINED`,
 `PLAYER_ENTERING_WORLD`.
 Templates and `UISpecialFrames` are **not** in the ForeverAPI reference (it lists no XML
 templates); `DoesTemplateExist` is. The rest are in the reference.
@@ -162,8 +185,9 @@ Sensitive areas first; check these before changing related code.
    `ObserveDiscount` assumes they multiply.
 3. **Few flight master factions are known** (`tools/node_factions.csv`: the six capitals), so
    most stops fall back to "seen" or "none".
-4. **Landing detection** assumes `PLAYER_CONTROL_GAINED` fires on landing with `UnitOnTaxi` already
-   false, and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
+4. **Take-off and landing detection** assumes `UnitOnTaxi` turns true within 5 s of buying a
+   ticket (InFlight relies on the same), and turns false within 5 s of `PLAYER_CONTROL_GAINED` on
+   landing (in game it is still true at the event itself), and that `UnitOnTaxi` is true at `PLAYER_ENTERING_WORLD` after a `/reload` in the air.
    Flight times have 1-second precision (`time()`).
 5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
    final landing is missed is counted only if the player opens the map there.
@@ -171,5 +195,7 @@ Sensitive areas first; check these before changing related code.
    fallbacks look basic. Needs an in-game look.
 7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
    open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
-8. Built-in times are the game's route time for characters who knew the flight masters InFlight's
+8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
+   broker works with any LibDataBroker display; the minimap button works without one.
+9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.

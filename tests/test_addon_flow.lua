@@ -33,7 +33,7 @@ strtrim = function(s)
   return (s:gsub("^%s+", ""):gsub("%s+$", ""))
 end
 
--- A frame/widget that accepts any method call; a few methods keep state.
+-- A frame/widget that accepts any method call (capitalized key); a few methods keep state.
 local methods = {
   SetScript = function(self, name, fn)
     self.scripts[name] = fn
@@ -65,27 +65,38 @@ local methods = {
   SetText = function(self, text)
     self.text = text
   end,
+  GetParent = function(self)
+    return self.parent
+  end,
+  GetWidth = function()
+    return 140
+  end,
+  GetHeight = function()
+    return 140
+  end,
 }
 local function noop() end
 local newObj
-newObj = function()
-  return setmetatable({ shown = true, scripts = {}, checked = false }, {
+newObj = function(parent)
+  return setmetatable({ shown = true, scripts = {}, checked = false, parent = parent }, {
     __index = function(_, k)
       if methods[k] then
         return methods[k]
       elseif k:match("^Create") then
-        return function()
-          return newObj()
+        return function(self)
+          return newObj(self)
         end
+      elseif k:match("^%u") then
+        return noop -- any other widget method (methods are capitalized; fields aren't)
       end
-      return noop
+      return nil
     end,
   })
 end
 
 local frames = {}
-function CreateFrame(_, name)
-  local f = newObj()
+function CreateFrame(_, name, parent)
+  local f = newObj(parent)
   frames[#frames + 1] = f
   if name then
     _G[name] = f
@@ -93,6 +104,7 @@ function CreateFrame(_, name)
   return f
 end
 UIParent, TaxiFrame, GameTooltip = newObj(), newObj(), newObj()
+_G.Minimap = newObj() -- used by LibDBIcon
 local tooltip = {}
 GameTooltip.AddLine = function(_, l)
   tooltip[#tooltip + 1] = l
@@ -116,6 +128,20 @@ end
 local onTaxi = false
 function UnitOnTaxi()
   return onTaxi
+end
+-- C_Timer.After callbacks wait in `timers` until runTimers() (the clock doesn't move).
+local timers = {}
+C_Timer = {
+  After = function(_, fn)
+    timers[#timers + 1] = fn
+  end,
+}
+local function runTimers()
+  local n = 0
+  while #timers > 0 and n < 100 do
+    table.remove(timers, 1)()
+    n = n + 1
+  end
 end
 local hooks = {}
 function hooksecurefunc(name, fn)
@@ -143,13 +169,40 @@ end
 
 -- Load the addon -----------------------------------------------------------------------
 local ns = {}
--- Every .lua file listed in SmartFlight.toc, in its order.
-for line in io.lines("SmartFlight.toc") do
-  local file = line:match("^([^#%s].-%.lua)%s*$")
-  if file then
-    assert(loadfile((file:gsub("\\", "/"))))("SmartFlight", ns)
+-- Every file listed in SmartFlight.toc, in its order. An .xml file is followed to the scripts it
+-- includes. Libraries (libs\\) come from the packager: loaded if present (after a packager build),
+-- skipped if not; Broker.lua copes without them.
+local function exists(path)
+  local f = io.open(path)
+  if f then
+    f:close()
+  end
+  return f ~= nil
+end
+local function loadEntry(path)
+  if path:match("%.xml$") then
+    local dir = path:match("^(.*/)") or ""
+    for line in io.lines(path) do
+      local script = line:match('<Script file="([^"]+)"')
+      if script then
+        loadEntry(dir .. script:gsub("\\", "/"))
+      end
+    end
+  else
+    assert(loadfile(path))("SmartFlight", ns)
   end
 end
+ns.libsLoaded = exists("libs/LibStub/LibStub.lua")
+for line in io.lines("SmartFlight.toc") do
+  local file = line:match("^([^#%s].-%.%a+)%s*$")
+  if file then
+    file = file:gsub("\\", "/")
+    if not file:match("^libs/") or ns.libsLoaded then
+      loadEntry(file)
+    end
+  end
+end
+
 
 local function fire(event, ...)
   for _, f in ipairs(frames) do
@@ -174,6 +227,7 @@ local function take(i)
 end
 local function fly(secs)
   onTaxi = true
+  runTimers() -- take-off seen
   fire("PLAYER_CONTROL_LOST")
   clock = clock + secs
   onTaxi = false
@@ -236,8 +290,107 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   eq(SmartFlightDB.stats.tripsCount, 1, "trips unchanged")
 end)
 
+test("minimap button and display-addon data", function()
+  if not ns.libsLoaded then
+    print("       (libs/ not present: skipped; run after a packager build)")
+    eq(ns.HasMinimapButton(), false, "no button without libraries")
+    return
+  end
+  local ldb = LibStub("LibDataBroker-1.1")
+  local obj = ldb:GetDataObjectByName("SmartFlight")
+  eq(obj.text, "Saved 72c", "text for Titan Panel")
+  eq(ns.HasMinimapButton(), true, "minimap button")
+  SmartFlightWindow:Hide()
+  obj.OnClick(nil, "LeftButton")
+  eq(SmartFlightWindow:IsShown(), true, "left-click opens the window")
+  obj.OnClick(nil, "RightButton")
+  eq(SmartFlightDB.settings.optimizeFor, "fastest", "right-click switches mode")
+  obj.OnClick(nil, "RightButton")
+  local lines = {}
+  obj.OnTooltipShow({ AddLine = function(_, l) lines[#lines + 1] = l end })
+  eq(#lines >= 3, true, "tooltip lines")
+  ns.SetMinimapButtonShown(false)
+  eq(SmartFlightDB.settings.minimap.hide, true, "hidden setting saved")
+  ns.SetMinimapButtonShown(true)
+end)
+
 test("no chat output outside debug mode", function()
   eq(#chat, 3, "only the replies to /sf fastest, cheapest and help")
+end)
+
+test("a ticket that never takes off records nothing", function()
+  -- E.g. not enough money: the click happens, the flight doesn't.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  take(3)
+  runTimers() -- still on the ground when the checks give up
+  eq(SmartFlightCharDB.flight, nil, "no flight recorded")
+  eq(SmartFlightCharDB.journey, nil, "no journey started")
+  local before = ns.GetTime("Alliance", "Booty Bay", "Darkshire")
+  clock = clock + 60
+  fire("PLAYER_CONTROL_LOST") -- stunned a minute later
+  clock = clock + 3
+  fire("PLAYER_CONTROL_GAINED")
+  eq((ns.GetTime("Alliance", "Booty Bay", "Darkshire")), before, "no bogus time stored")
+end)
+
+test("a newer ticket replaces one still waiting for take-off", function()
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(3)
+  take(2)
+  fly(200)
+  eq((ns.GetTime("Alliance", "Booty Bay", "Ironforge")), 200, "only the second ticket's flight is timed")
+end)
+
+test("a price of 0 when the map opens is read again on hover and purchase", function()
+  -- Seen in game: TaxiNodeCost returned 0 for Darkshire at TAXIMAP_OPENED, 639 on hover.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  local m = { { "Menethil Harbor", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 0 }, { "Ironforge", "REACHABLE", 0 } }
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Darkshire"), nil, "0 not stored")
+  hover(2)
+  eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "still 0: unknown, not 0c")
+  m[2][3], m[3][3] = 639, 512
+  hover(2)
+  eq(tooltipHas("Direct: |cffffffff6s 39c|r"), true, "price read again on hover")
+  eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Ironforge") ~= nil, true, "other prices stored too")
+  m[2][3] = 0 -- after the click the map may answer 0 again; the known price is kept
+  take(2)
+  runTimers() -- no take-off
+end)
+
+test("a landing is seen when the taxi ends just after control comes back", function()
+  -- Seen in game: at PLAYER_CONTROL_GAINED on landing, UnitOnTaxi is still true.
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  take(2)
+  onTaxi = true
+  runTimers() -- take-off seen
+  clock = clock + 150
+  fire("PLAYER_CONTROL_GAINED") -- still on the taxi
+  eq(SmartFlightCharDB.flight ~= nil, true, "not ended yet")
+  table.remove(timers, 1)() -- half a second later, still on the taxi
+  onTaxi = false
+  table.remove(timers, 1)() -- off the taxi
+  eq(SmartFlightCharDB.flight, nil, "landing seen")
+  eq((ns.GetTime("Alliance", "Menethil Harbor", "Ironforge")), 150, "time measured")
+  eq(#timers, 0, "no checks left running")
+end)
+
+test("still on the taxi after the checks: the flight stays open", function()
+  SmartFlightCharDB.flight = { from = "A", to = "B", startTime = clock, speedFactor = 1 }
+  onTaxi = true
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  eq(SmartFlightCharDB.flight ~= nil, true, "kept")
+  eq(#timers, 0, "checks stopped")
+  onTaxi = false
+  SmartFlightCharDB.flight = nil
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

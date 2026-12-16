@@ -12,6 +12,7 @@
   "diagnostics.globals": [
     "SLASH_*",
     "SmartFlightDB",
-    "SmartFlightCharDB"
+    "SmartFlightCharDB",
+    "LibStub"
   ]
 }

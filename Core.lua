@@ -7,14 +7,24 @@ local PREFIX = "|cff00ff00[SmartFlight]|r "
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
-frame:RegisterEvent("PLAYER_CONTROL_LOST")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
 local currentOrigin = nil -- flight master the open map belongs to
-local livePrices = {} -- [dest] = copper, from the open map
+local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
+local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
+local pendingTicket = nil -- ticket clicked, take-off not seen yet
+
+-- Buying a ticket can fail (not enough money, interrupted), and take-off isn't immediate. Like
+-- InFlight, wait until the player is on the taxi before recording anything.
+local TAKEOFF_CHECK = 0.5 -- seconds between checks
+local TAKEOFF_TIMEOUT = 5 -- give up after this long
+-- At PLAYER_CONTROL_GAINED on landing, UnitOnTaxi is still true (seen in game, 1.60.1 build
+-- 71427), so the landing is confirmed with checks like the take-off.
+local LANDING_CHECK = 0.5
+local LANDING_TIMEOUT = 5
 
 local taxiPanel, modeButton, splitCheck, statsLabel, hintLabel, dropButton
 
@@ -86,6 +96,9 @@ function ns.RefreshUI()
   RefreshTaxiPanel()
   if ns.RefreshWindow then
     ns.RefreshWindow()
+  end
+  if ns.RefreshBroker then
+    ns.RefreshBroker()
   end
 end
 
@@ -169,12 +182,28 @@ end
 -- Flight map
 -------------------------------------------------------------------------------
 
+-- Reads the open map's prices. TaxiNodeCost can return 0 right after the map opens, before the
+-- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), and no flight is free,
+-- so 0 means "not known yet". Returns true if a price was new or changed.
+local function ReadLivePrices()
+  local changed = false
+  for name, i in pairs(reachable) do
+    local cost = TaxiNodeCost(i)
+    if cost and cost > 0 and livePrices[name] ~= cost then
+      livePrices[name] = cost
+      changed = true
+    end
+  end
+  return changed
+end
+
 local function ScanTaxiMap()
   EnsureTaxiPanel()
   ns.RefreshFrequentFlier()
 
   currentOrigin = nil
   livePrices = {}
+  reachable = {}
   nodeNames = {}
   hoveredRoutes = {}
 
@@ -188,13 +217,11 @@ local function ScanTaxiMap()
       if nodeType == "CURRENT" then
         currentOrigin = name
       elseif nodeType == "REACHABLE" then
-        local cost = TaxiNodeCost(i)
-        if cost and cost >= 0 then
-          livePrices[name] = cost
-        end
+        reachable[name] = i
       end
     end
   end
+  ReadLivePrices()
 
   if not currentOrigin or not side then
     return
@@ -237,7 +264,7 @@ local function FindBestRoute(side, dest, mode)
     mode = mode,
     neighbors = function(node)
       if node == currentOrigin then
-        return livePrices
+        return reachable
       end
       return ns.Destinations(side, node)
     end,
@@ -306,7 +333,10 @@ local function OnTaxiNodeEnter(button)
 
   local cfg = SmartFlightDB.settings
   local mode = cfg.optimizeFor == "fastest" and "fastest" or "cheapest"
-  local directPrice = livePrices[dest] or TaxiNodeCost(index)
+  if ReadLivePrices() then
+    ns.ObserveDiscount(side, currentOrigin, livePrices)
+  end
+  local directPrice = livePrices[dest]
   local directTime = LegTime(side, currentOrigin, dest)
 
   local journey = ns.PendingJourney(time())
@@ -316,7 +346,9 @@ local function OnTaxiNodeEnter(button)
   end
 
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("|cffffd100[SmartFlight]|r Direct: |cffffffff" .. FormatMoney(directPrice or 0) .. "|r, " ..
+  GameTooltip:AddLine("|cffffd100[SmartFlight]|r Direct: " ..
+                          (directPrice and ("|cffffffff" .. FormatMoney(directPrice) .. "|r") or
+                              "|cffaaaaaaunknown price|r") .. ", " ..
                           (directTime and FormatTime(directTime) or "|cffaaaaaaunknown time|r"))
 
   local best, isBetter = nil, false
@@ -349,19 +381,43 @@ local function OnTaxiNodeEnter(button)
   GameTooltip:Show()
 end
 
+-- The player is in the air on a ticket bought on this map.
+local function OnTakeoff(ticket)
+  -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
+  -- GetTime) so the clock is still valid after a client restart.
+  SmartFlightCharDB.flight = { from = ticket.from, to = ticket.to, startTime = time(), speedFactor = ns.SpeedFactor() }
+
+  local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
+  if result then
+    Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
+  end
+end
+
+local function WatchTakeoff(ticket, waited)
+  if pendingTicket ~= ticket then
+    return -- a newer ticket replaced this one
+  end
+  if UnitOnTaxi("player") then
+    pendingTicket = nil
+    OnTakeoff(ticket)
+  elseif waited >= TAKEOFF_TIMEOUT then
+    pendingTicket = nil
+    Debug("No take-off after buying " .. ticket.from .. " -> " .. ticket.to .. ": nothing recorded.")
+  else
+    C_Timer.After(TAKEOFF_CHECK, function()
+      WatchTakeoff(ticket, waited + TAKEOFF_CHECK)
+    end)
+  end
+end
+
 local function OnTakeTaxiNode(index)
   local dest = nodeNames[index]
   if not currentOrigin or not dest then
     return
   end
-  -- Kept in SavedVariables so a /reload in the air doesn't lose the measurement; time() (not
-  -- GetTime) so the clock is still valid after a client restart.
-  SmartFlightCharDB.flight = { from = currentOrigin, to = dest, startTime = time(), speedFactor = ns.SpeedFactor() }
-
-  local result = ns.OnTicketBought(currentOrigin, dest, livePrices[dest], time(), hoveredRoutes[dest])
-  if result then
-    Debug("Split-ticket trip: " .. result .. " (" .. currentOrigin .. " -> " .. dest .. ")")
-  end
+  ReadLivePrices()
+  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = hoveredRoutes[dest] }
+  WatchTakeoff(pendingTicket, 0)
 end
 
 -- Landing: record the measured time, then check for a split-ticket trip.
@@ -379,6 +435,19 @@ local function OnFlightEnded()
   ArrivedAt(f.to)
 end
 
+local function WatchLanding(waited)
+  if not SmartFlightCharDB.flight then
+    return -- already handled (e.g. a second PLAYER_CONTROL_GAINED)
+  end
+  if not UnitOnTaxi("player") then
+    OnFlightEnded()
+  elseif waited < LANDING_TIMEOUT then
+    C_Timer.After(LANDING_CHECK, function()
+      WatchLanding(waited + LANDING_CHECK)
+    end)
+  end
+end
+
 -------------------------------------------------------------------------------
 -- Events and hooks
 -------------------------------------------------------------------------------
@@ -386,6 +455,9 @@ end
 frame:SetScript("OnEvent", function(_, event, arg1)
   if event == "ADDON_LOADED" and arg1 == addonName then
     local migrated = ns.InitDB()
+    if ns.InitBroker then
+      ns.InitBroker()
+    end
     if TaxiNodeOnButtonEnter then
       hooksecurefunc("TaxiNodeOnButtonEnter", OnTaxiNodeEnter)
     end
@@ -395,15 +467,9 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
   elseif event == "TAXIMAP_OPENED" then
     ScanTaxiMap()
-  elseif event == "PLAYER_CONTROL_LOST" then
-    -- The flight starts when the player loses control; more exact than the click.
-    local f = SmartFlightCharDB and SmartFlightCharDB.flight
-    if f and time() - f.startTime < 10 then
-      f.startTime = time()
-    end
   elseif event == "PLAYER_CONTROL_GAINED" then
-    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
-      OnFlightEnded()
+    if SmartFlightCharDB and SmartFlightCharDB.flight then
+      WatchLanding(0)
     end
   elseif event == "PLAYER_ENTERING_WORLD" then
     -- Landed during a loading screen or while logged out: the time can't be trusted.
