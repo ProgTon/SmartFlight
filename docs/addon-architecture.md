@@ -61,7 +61,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `showSplitSuggestions`, `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -155,19 +155,18 @@ that the real client behaves like the stubs.
 
 - **Tooltip lines** on `GameTooltip` (flow step 3). `(est.)` marks prices that rely on a guessed
   discount.
-- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, "Split
-  tickets" checkbox, the next ticket of a trip under way with a "Not continuing" button, total
+- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, the next ticket of a trip under way with a "Not continuing" button, total
   saved, "More" (opens the window), logo.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
-  with its filter and totals (newest 5), and settings (mode, split suggestions, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
+  with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
 - **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
   `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the
   window, right-click switches mode; the tooltip shows savings, mode and the next ticket. The
   window's "Minimap button" checkbox hides it. LibDBIcon can also list SmartFlight in the addon
   menu next to the minimap (`AddonCompartmentFrame`); not enabled.
-- **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `split`, `debug`.
+- **`/sf`, `/smartflight`**: opens the window; shortcuts `cheapest`, `fastest`, `debug`.
 - **Chat** only answers `/sf` shortcuts and, in debug mode, logs what SmartFlight does.
 - Templates (`BackdropTemplate`, `UIPanelButtonTemplate`, `UICheckButtonTemplate`) are used only if
   `DoesTemplateExist` reports them; otherwise plain frames (no background, text buttons, `[x]`

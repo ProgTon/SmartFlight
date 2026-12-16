@@ -9,7 +9,7 @@ local WIDTH = 340
 
 local window
 local tripText, dropButton, totalsText, recentLines, noTripsText, filterButtons
-local modeButton, splitCheck, debugCheck, minimapCheck
+local modeButton, debugCheck, minimapCheck
 
 -- The list filter: buttons in this order; the setting is SmartFlightDB.settings.listFilter.
 local FILTERS = {
@@ -145,7 +145,7 @@ end
 local function CreateWindow()
   window = ns.CreateBackdropFrame("SmartFlightWindow", UIParent)
   window:SetWidth(WIDTH)
-  window:SetHeight(440)
+  window:SetHeight(416)
   window:SetFrameStrata("DIALOG")
   window:SetClampedToScreen(true)
   window:SetMovable(true)
@@ -223,20 +223,15 @@ local function CreateWindow()
     ns.RefreshUI()
   end)
   modeButton:SetPoint("TOPLEFT", window, "TOPLEFT", 14, -360)
-  splitCheck = ns.CreateCheck(window, "Split-ticket suggestions", function(checked)
-    SmartFlightDB.settings.showSplitSuggestions = checked
-    ns.RefreshUI()
-  end)
-  splitCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -361)
   debugCheck = ns.CreateCheck(window, "Debug info", function(checked)
     SmartFlightDB.settings.debugMode = checked
     ns.RefreshUI()
   end)
-  debugCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -385)
+  debugCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -361)
   minimapCheck = ns.CreateCheck(window, "Minimap button", function(checked)
     ns.SetMinimapButtonShown(checked)
   end)
-  minimapCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -409)
+  minimapCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -385)
 
   window:SetScript("OnShow", function()
     ns.RefreshWindow()
@@ -290,7 +285,6 @@ function ns.RefreshWindow()
   noTripsText:SetText(#entries == 0 and ("|cffaaaaaa" .. empty[filter] .. "|r") or "")
 
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
-  splitCheck:SetChecked(cfg.showSplitSuggestions ~= false)
   debugCheck:SetChecked(cfg.debugMode and true or false)
   -- Only when LibDBIcon is loaded (it comes with the packaged release).
   if ns.HasMinimapButton and ns.HasMinimapButton() then

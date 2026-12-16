@@ -23,6 +23,7 @@ much time it costs.
 | 2026-12-14 | **Frequent Flier = 50% cheaper and 20% faster** (spell 1225490 in the Forever client data: "You receive a 50% discount on all flight paths, and your flight path mount flies 20% faster"). Prices and times are stored without it and applied per character. |
 | 2026-12-14 | **Reputation discounts are applied per flight master** using the step order in "Price model" below, and corrected by what's seen in game. |
 | 2026-12-16 | **The game charges the sum of the segment prices along the route it flies** (confirmed in game: Thelsamar → Southshore 5s 94c = (330 + 330) × 0.9 via Menethil Harbor; via Ironforge as split tickets 99c + 2s 97c). Splitting along the game's own route saves nothing; savings come from a cheaper chain of flight masters. Older versions' "split on every trip" were guessed or zero prices. |
+| 2026-12-16 | **Remove the "Split tickets" checkbox and `/sf split`.** Meant to switch off stops along the game's own route, which never save money; it had become an off switch for the main feature. |
 | 2026-12-16 | **At a flight master never visited, estimate the discount from those seen elsewhere** (marked est.) instead of assuming full price. |
 | 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. Last 20 of each kind, account-wide. |
 

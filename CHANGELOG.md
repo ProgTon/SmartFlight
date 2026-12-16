@@ -20,6 +20,7 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Changed
 
+- Split-ticket suggestions are always on: the "Split tickets" checkbox and `/sf split` are removed. They were meant to switch off stops along the game's own route, which never save money and are never suggested.
 - Flights only: boats, zeppelins, the Deeprun Tram and walks are removed, with their panel checkboxes and `/sf boat`, `/sf zeppelin`, `/sf tram`, `/sf walk`.
 - Flight times you measure always win over built-in times and are kept per faction. Implausible measurements are ignored.
 - Split-ticket trips are counted only when they happen: after you buy the onward ticket at the stop (within 5 minutes) and arrive. Savings use the prices you actually paid. `/sf cancel` is gone.
