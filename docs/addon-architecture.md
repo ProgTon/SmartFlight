@@ -62,7 +62,7 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts; route search uses it only for single flight paths) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
@@ -175,6 +175,10 @@ that the real client behaves like the stubs.
   line from node to node, numbered rings on the stops and a gold ring on the destination.
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
   Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
+- **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
+  (within the trip window) and Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next
+  ticket with `TakeTaxiNode`, as the Go button does. It waits (0.25 s steps, up to 2 s) for that
+  ticket's price to load, so the trip's saving uses the real price, and gives up otherwise.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
   with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
@@ -235,4 +239,6 @@ Sensitive areas first; check these before changing related code.
 10. **Map overlay and Go button need in-game checks:** that the node buttons are named
     `TaxiButton<index>` (nodes not hovered yet), that `Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`
     exists, and that an addon button may call `TakeTaxiNode` (not protected; players use it in
-    macros). A long offer (4+ lines) can overlap the Go button.
+    macros), also right at `TAXIMAP_OPENED` for "Fly on at stops", and that Shift is still
+    down then when held while talking to the flight master. A long offer (4+ lines) can
+    overlap the Go button.

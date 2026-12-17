@@ -9,6 +9,7 @@ All notable changes to **SmartFlight** are documented in this file.
 - The flight map panel shows the split ticket on the table: the last split you hovered, with its stops, saving and extra time. Hovering its first stop to click it keeps it.
 - The split is drawn on the flight map: a green line along the route, numbered rings on the stops and a gold ring on the destination. During a split trip, the rest of the trip is drawn.
 - **Go to …** button in the panel: buys the first ticket of the split, or the next ticket of the trip under way.
+- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of your split trip, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay.
 
 ### Fixed
 
