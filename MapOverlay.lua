@@ -36,8 +36,6 @@ local function Ring(i)
     local r = overlay:CreateTexture(nil, "OVERLAY")
     r:SetTexture(RING_TEXTURE)
     r:SetBlendMode("ADD")
-    r:SetWidth(36)
-    r:SetHeight(36)
     rings[i] = r
     local t = overlay:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     labels[i] = t
@@ -58,8 +56,9 @@ function ns.ClearRouteOnMap()
 end
 
 -- path: node names, start first. buttonOf(name) -> the map's button for that node, or nil
--- (nodes without a button are skipped). Returns the number of nodes highlighted.
-function ns.ShowRouteOnMap(path, buttonOf)
+-- (nodes without a button are skipped). nextLabel: shown on the first stop instead of "1" and with
+-- a bigger ring (the next ticket of a trip under way). Returns the number of nodes highlighted.
+function ns.ShowRouteOnMap(path, buttonOf, nextLabel)
   ns.ClearRouteOnMap()
   if not path or #path < 2 or not EnsureOverlay() then
     return 0
@@ -77,10 +76,19 @@ function ns.ShowRouteOnMap(path, buttonOf)
       local ring, label = Ring(i - 1)
       local color = (i == #path) and GOAL_COLOR or STOP_COLOR
       ring:SetVertexColor(color[1], color[2], color[3], 1)
+      local size = (nextLabel and i == 2) and 52 or 36
+      ring:SetWidth(size)
+      ring:SetHeight(size)
       ring:ClearAllPoints()
       ring:SetPoint("CENTER", b, "CENTER")
       ring:Show()
-      if i < #path then
+      if nextLabel and i == 2 then
+        label:SetText(nextLabel)
+        label:SetTextColor(color[1], color[2], color[3])
+        label:ClearAllPoints()
+        label:SetPoint("BOTTOM", b, "TOP", 0, 6)
+        label:Show()
+      elseif i < #path then
         label:SetText(tostring(i - 1))
         label:SetTextColor(color[1], color[2], color[3])
         label:ClearAllPoints()

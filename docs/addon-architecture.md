@@ -172,7 +172,9 @@ that the real client behaves like the stubs.
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
   `TakeTaxiNode` hook then tracks it like a map click); total saved, "More" (opens the window), logo.
 - **Map overlay** (`MapOverlay.lua`): the rest of the trip under way, else the offer, as a green
-  line from node to node, numbered rings on the stops and a gold ring on the destination.
+  line from node to node, numbered rings on the stops and a gold ring on the destination. During
+  a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly on at stops is off or
+  Shift was held).
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
   Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
 - **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip

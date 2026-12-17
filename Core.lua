@@ -150,7 +150,7 @@ local function RefreshMapRoute()
         route[#route + 1] = node
       end
     end
-    ns.ShowRouteOnMap(route, NodeButton)
+    ns.ShowRouteOnMap(route, NodeButton, "Next")
   elseif offer then
     ns.ShowRouteOnMap(offer.path, NodeButton)
   else
