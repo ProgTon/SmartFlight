@@ -9,7 +9,7 @@ local WIDTH = 340
 
 local window
 local tripText, dropButton, totalsText, recentLines, noTripsText, filterButtons
-local modeButton, debugCheck, minimapCheck
+local modeButton, debugCheck, minimapCheck, autoFlyCheck
 
 -- The list filter: buttons in this order; the setting is SmartFlightDB.settings.listFilter.
 local FILTERS = {
@@ -232,6 +232,11 @@ local function CreateWindow()
     ns.SetMinimapButtonShown(checked)
   end)
   minimapCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 160, -385)
+  autoFlyCheck = ns.CreateCheck(window, "Fly on at stops", function(checked)
+    SmartFlightDB.settings.autoFly = checked
+    ns.RefreshUI()
+  end)
+  autoFlyCheck:SetPoint("TOPLEFT", window, "TOPLEFT", 14, -385)
 
   window:SetScript("OnShow", function()
     ns.RefreshWindow()
@@ -286,6 +291,7 @@ function ns.RefreshWindow()
 
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   debugCheck:SetChecked(cfg.debugMode and true or false)
+  autoFlyCheck:SetChecked(cfg.autoFly and true or false)
   -- Only when LibDBIcon is loaded (it comes with the packaged release).
   if ns.HasMinimapButton and ns.HasMinimapButton() then
     minimapCheck:SetChecked(not cfg.minimap.hide)

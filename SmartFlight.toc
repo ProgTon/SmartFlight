@@ -19,6 +19,7 @@ Pricing.lua
 Router.lua
 Trips.lua
 UI.lua
+MapOverlay.lua
 Core.lua
 Window.lua
 Broker.lua

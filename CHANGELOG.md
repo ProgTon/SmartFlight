@@ -4,8 +4,16 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- The flight map panel shows the split ticket on the table: the last split you hovered, with its stops, saving and extra time. Hovering its first stop to click it keeps it.
+- The split is drawn on the flight map: a green line along the route, numbered rings on the stops and a gold ring on the destination. During a split trip, the rest of the trip is drawn, with your next stop marked **Next**.
+- **Go to …** button in the panel: buys the first ticket of the split, or the next ticket of the trip under way. It waits a moment for the ticket's price to load, so your flight log and savings use the real price.
+- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of a split trip you started with the **Go** button, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay. A trip started by clicking the stop on the map never flies on by itself.
+
 ### Fixed
 
+- Hovering two destinations whose splits start at the same stop no longer tracks the wrong trip: the panel shows which split is on the table.
 - No more split-ticket suggestions that "save" a copper or two: those came from rounding each ticket's price (most often with Frequent Flier and a reputation discount). A split now has to save at least 1c per ticket.
 - At a flight master both factions use (Booty Bay, Gadgetzan, Everlook, Cenarion Hold and others) that you haven't visited, SmartFlight no longer assumes your faction-city discount: it uses discounts seen at other such flight masters, or full price. Savings through these stops were sometimes overstated.
 - Prices of multi-stop tickets are no longer shared between your characters. The game's route, and so the price, depends on which flight masters a character knows, so a price an alt saw could be wrong. Single flight paths are still shared. Each character collects its own multi-stop prices again as it opens flight maps.

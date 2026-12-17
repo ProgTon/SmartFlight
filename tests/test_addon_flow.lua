@@ -76,6 +76,7 @@ local methods = {
   end,
 }
 local function noop() end
+local created = {} -- every font string, texture and line the addon created
 local newObj
 newObj = function(parent)
   return setmetatable({ shown = true, scripts = {}, checked = false, parent = parent }, {
@@ -84,7 +85,9 @@ newObj = function(parent)
         return methods[k]
       elseif k:match("^Create") then
         return function(self)
-          return newObj(self)
+          local o = newObj(self)
+          created[#created + 1] = o
+          return o
         end
       elseif k:match("^%u") then
         return noop -- any other widget method (methods are capitalized; fields aren't)
@@ -148,6 +151,11 @@ function hooksecurefunc(name, fn)
   hooks[name] = fn
 end
 TaxiNodeOnButtonEnter = noop
+function TakeTaxiNode(i) -- the real one is hooked with hooksecurefunc: the hook runs after it
+  if hooks.TakeTaxiNode then
+    hooks.TakeTaxiNode(i)
+  end
+end
 
 -- The open flight map: { name, type, cost } per node index.
 local map
@@ -567,6 +575,170 @@ test("the Trip section shows any flight under way", function()
   eq(ns.TripStatus():find("Continuing to", 1, true) ~= nil, true, "at the stop")
   SmartFlightCharDB.journey = nil
   eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "landed")
+end)
+
+local function textShown(pattern)
+  for _, o in ipairs(created) do
+    if type(o.text) == "string" and o.text:find(pattern, 1, true) then
+      return o
+    end
+  end
+  for _, f in ipairs(frames) do
+    if type(f.text) == "string" and f.text:find(pattern, 1, true) and f.shown then
+      return f
+    end
+  end
+  return nil
+end
+
+test("the split on the table: side panel, map route and Go button", function()
+  SmartFlightCharDB.journey = nil
+  local drawn
+  local show = ns.ShowRouteOnMap
+  ns.ShowRouteOnMap = function(path, buttonOf)
+    drawn = table.concat(path, ">")
+    return show(path, buttonOf)
+  end
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(textShown("Hover a destination") ~= nil, true, "empty panel hint")
+  hover(2)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer in the panel")
+  eq(textShown("via Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
+  eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "route drawn on the map")
+  -- Hovering the first stop to click it keeps the offer.
+  hover(5)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer kept")
+  -- Go buys the first ticket, and the trip is tracked as with a click on the map.
+  local go = textShown("Go to Darkshire")
+  eq(go ~= nil, true, "Go button")
+  go.scripts.OnClick(go)
+  fly(175)
+  eq(SmartFlightCharDB.journey and SmartFlightCharDB.journey.finalDestination, "Ironforge", "trip tracked")
+  -- At the stop: Go buys the next ticket, and the rest of the trip is drawn.
+  setMap({ { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 99 }, { "Stormwind", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  eq(drawn, "Darkshire>Sentinel Hill>Stormwind>Ironforge", "rest of the trip drawn")
+  eq(textShown("Go to Sentinel Hill") ~= nil, true, "Go to the next stop")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  ns.ShowRouteOnMap = show
+end)
+
+test("at a stop the next ticket is bought automatically, unless Shift is held or it's off", function()
+  local shift = false
+  IsShiftKeyDown = function()
+    return shift
+  end
+  local function startTrip()
+    SmartFlightCharDB.journey = nil
+    setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+      { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+    fire("TAXIMAP_OPENED")
+    hover(2)
+    local go = textShown("Go to Darkshire")
+    go.scripts.OnClick(go)
+    fly(175)
+    fire("TAXIMAP_CLOSED")
+    eq(ns.NextStop(ns.PendingJourney(time())), "Sentinel Hill", "at the first stop")
+  end
+  local stopMap = { { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 0 },
+    { "Stormwind", "REACHABLE", 297 } }
+
+  -- Price 0 when the map opens: waits for it, then flies on.
+  startTrip()
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  stopMap[2][3] = 99
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.to, "Sentinel Hill", "flew on to the next stop")
+  eq(SmartFlightCharDB.journey.paid, 297 + 99, "real price paid")
+  clock = clock + 90
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  fire("TAXIMAP_CLOSED")
+
+  -- Shift held: stays.
+  startTrip()
+  shift = true
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "Shift: still at the stop")
+  fire("TAXIMAP_CLOSED")
+  shift = false
+
+  -- Trip started with a click on the stop (maybe just a flight there): stays.
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  hover(5)
+  take(5)
+  fly(175)
+  fire("TAXIMAP_CLOSED")
+  clock = clock + 120
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "map click: still at the stop")
+  -- Go at the stop then buys the next ticket, and the trip flies on from there.
+  local go = textShown("Go to Sentinel Hill")
+  go.scripts.OnClick(go)
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.autoFly, true, "Go: flies on from the next stop")
+  clock = clock + 90
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  fire("TAXIMAP_CLOSED")
+
+  -- Setting off: stays.
+  startTrip()
+  SmartFlightDB.settings.autoFly = false
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "off: still at the stop")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightDB.settings.autoFly = true
+  SmartFlightCharDB.journey = nil
+end)
+
+test("the Go button waits for the ticket's price before buying", function()
+  SmartFlightDB.settings.autoFly = false
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  local go = textShown("Go to Darkshire")
+  go.scripts.OnClick(go)
+  fly(175)
+  local stopMap = { { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 0 } }
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  go = textShown("Go to Sentinel Hill")
+  go.scripts.OnClick(go) -- price still 0: waits
+  eq(SmartFlightCharDB.journey.tickets, 1, "nothing bought yet")
+  stopMap[2][3] = 99
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.paid, 297 + 99, "bought at the real price")
+  clock = clock + 93
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  eq(SmartFlightDB.recentFlights[1].price, 99, "logged with its price")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  SmartFlightDB.settings.autoFly = true
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

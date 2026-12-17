@@ -32,7 +32,8 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `Trips.lua` | Split-ticket trip detection, the flight log and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `RecordFlight`, `ListEntries`, `PendingJourney`, `NextStop`, `DropJourney` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
-| `Core.lua` | Events, hooks, map scan, tooltip, flight map side panel, flight timing, `/sf` | `RefreshUI` |
+| `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap` |
+| `Core.lua` | Events, hooks, map scan, tooltip, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI` |
 | `Window.lua` | The SmartFlight window: the flight or split trip under way (any flight, with its expected landing time), flights (filter All / Split tickets / Direct flights, totals, recent list), settings | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `EntryText` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
@@ -61,13 +62,13 @@ overwrite measured data.
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts; route search uses it only for single flight paths) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
-| `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
+| `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at, `autoFly` (a ticket was bought with the Go button) |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
 | `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |
 
@@ -93,8 +94,12 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode
    (cheapest: `ns.SplitSaving`, which needs at least 1c saved per ticket, since each ticket's
    price can be off by under 1c from rounding),
-   adds the stops, cost (with savings) and time difference. Remembers the route by its first
-   stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
+   adds the stops, cost (with savings) and time difference, and makes it the **offer** (the
+   split on the table: one per map, shown in the side panel and drawn on the map), unless the
+   hovered node is the current offer's first stop (hovering it to click it keeps the offer).
+   Also remembers the hovered button per node index, for the map overlay. Debug mode adds
+   per-leg sources. Ends with `GameTooltip:Show()`. The offer is cleared when a map opens or
+   closes (`TAXIMAP_CLOSED`) and when the mode changes.
 4. **Click** (hook after `TakeTaxiNode`): remembers the ticket and checks `UnitOnTaxi("player")`
    every 0.5 s (`C_Timer.After`) for up to 5 s, as InFlight does. The hook runs even when buying
    fails (not enough money), and take-off isn't immediate.
@@ -113,8 +118,8 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 
 A trip is counted only once it has happened, so clicking a stop never starts anything the
 player didn't mean:
-1. Hovering a destination that shows a split suggestion remembers it, keyed by its first stop.
-2. Buying a ticket to that first stop starts a `journey` (price paid = live price).
+1. Hovering a destination that shows a split suggestion makes it the offer (see flow step 3).
+2. Buying a ticket to the offer's first stop (map click or the panel's Go button) starts a `journey` (price paid = live price).
 3. Landing at the stop: `"stop"` → no chat message. The flight map panel shows "Next ticket: …"
    with a **Not continuing** button, the next ticket's tooltip gets a line, and the window shows
    "Continuing to D?".
@@ -161,8 +166,26 @@ that the real client behaves like the stubs.
 
 - **Tooltip lines** on `GameTooltip` (flow step 3). `(est.)` marks prices that rely on a guessed
   discount.
-- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button, the next ticket of a trip under way with a "Not continuing" button, total
-  saved, "More" (opens the window), logo.
+- **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button; the next
+  ticket of a trip under way with a "Not continuing" button, else the offer (destination, stops,
+  saving, time difference), else a hint to hover a destination; a **Go to <stop>** button that
+  calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
+  `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
+  (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
+  price); total saved, "More" (opens the window), logo.
+- **Map overlay** (`MapOverlay.lua`): the rest of the trip under way, else the offer, as a green
+  line from node to node, numbered rings on the stops and a gold ring on the destination. During
+  a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly on at stops is off or
+  Shift was held).
+  Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
+  Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
+- **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
+  (within the trip window) whose ticket was bought with the **Go** button (`journey.autoFly`), and
+  Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
+  Go button does. It waits (0.25 s steps, up to 2 s) for that ticket's price to load, so the
+  trip's saving uses the real price, and gives up otherwise. A trip started with a click on the
+  map never flies on by itself: the player may only have wanted to go to the stop (hovering the
+  offer's first stop keeps the offer, so the click looks the same as choosing the split).
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
   with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
@@ -220,3 +243,9 @@ Sensitive areas first; check these before changing related code.
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.
+10. **Map overlay and Go button need in-game checks:** that the node buttons are named
+    `TaxiButton<index>` (nodes not hovered yet), that `Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`
+    exists, and that an addon button may call `TakeTaxiNode` (not protected; players use it in
+    macros), also right at `TAXIMAP_OPENED` for "Fly on at stops", and that Shift is still
+    down then when held while talking to the flight master. A long offer (4+ lines) can
+    overlap the Go button.
