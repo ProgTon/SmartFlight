@@ -76,6 +76,7 @@ local methods = {
   end,
 }
 local function noop() end
+local created = {} -- every font string, texture and line the addon created
 local newObj
 newObj = function(parent)
   return setmetatable({ shown = true, scripts = {}, checked = false, parent = parent }, {
@@ -84,7 +85,9 @@ newObj = function(parent)
         return methods[k]
       elseif k:match("^Create") then
         return function(self)
-          return newObj(self)
+          local o = newObj(self)
+          created[#created + 1] = o
+          return o
         end
       elseif k:match("^%u") then
         return noop -- any other widget method (methods are capitalized; fields aren't)
@@ -148,6 +151,11 @@ function hooksecurefunc(name, fn)
   hooks[name] = fn
 end
 TaxiNodeOnButtonEnter = noop
+function TakeTaxiNode(i) -- the real one is hooked with hooksecurefunc: the hook runs after it
+  if hooks.TakeTaxiNode then
+    hooks.TakeTaxiNode(i)
+  end
+end
 
 -- The open flight map: { name, type, cost } per node index.
 local map
@@ -567,6 +575,56 @@ test("the Trip section shows any flight under way", function()
   eq(ns.TripStatus():find("Continuing to", 1, true) ~= nil, true, "at the stop")
   SmartFlightCharDB.journey = nil
   eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "landed")
+end)
+
+local function textShown(pattern)
+  for _, o in ipairs(created) do
+    if type(o.text) == "string" and o.text:find(pattern, 1, true) then
+      return o
+    end
+  end
+  for _, f in ipairs(frames) do
+    if type(f.text) == "string" and f.text:find(pattern, 1, true) and f.shown then
+      return f
+    end
+  end
+  return nil
+end
+
+test("the split on the table: side panel, map route and Go button", function()
+  SmartFlightCharDB.journey = nil
+  local drawn
+  local show = ns.ShowRouteOnMap
+  ns.ShowRouteOnMap = function(path, buttonOf)
+    drawn = table.concat(path, ">")
+    return show(path, buttonOf)
+  end
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(textShown("Hover a destination") ~= nil, true, "empty panel hint")
+  hover(2)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer in the panel")
+  eq(textShown("via Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
+  eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "route drawn on the map")
+  -- Hovering the first stop to click it keeps the offer.
+  hover(5)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer kept")
+  -- Go buys the first ticket, and the trip is tracked as with a click on the map.
+  local go = textShown("Go to Darkshire")
+  eq(go ~= nil, true, "Go button")
+  go.scripts.OnClick(go)
+  fly(175)
+  eq(SmartFlightCharDB.journey and SmartFlightCharDB.journey.finalDestination, "Ironforge", "trip tracked")
+  -- At the stop: Go buys the next ticket, and the rest of the trip is drawn.
+  setMap({ { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 99 }, { "Stormwind", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  eq(drawn, "Darkshire>Sentinel Hill>Stormwind>Ironforge", "rest of the trip drawn")
+  eq(textShown("Go to Sentinel Hill") ~= nil, true, "Go to the next stop")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  ns.ShowRouteOnMap = show
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

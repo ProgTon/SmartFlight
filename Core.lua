@@ -7,6 +7,7 @@ local PREFIX = "|cff00ff00[SmartFlight]|r "
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
+frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 
@@ -14,7 +15,12 @@ local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
 local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
-local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
+local currentIndex = nil -- map index of the flight master the open map belongs to
+local nodeButtons = {} -- [map index] = the map's button, as passed to the hover hook
+-- The split-ticket route on the table: the last one shown in a tooltip on this map. Shown in the
+-- side panel and on the map; buying its first ticket starts tracking the trip (Trips.lua).
+-- { finalDestination, path, directPrice, directTime, totalPrice, saved, timeDiff, estimated, mode }
+local offer = nil
 local pendingTicket = nil -- ticket clicked, take-off not seen yet
 
 -- Buying a ticket can fail (not enough money, interrupted), and take-off isn't immediate. Like
@@ -26,7 +32,7 @@ local TAKEOFF_TIMEOUT = 5 -- give up after this long
 local LANDING_CHECK = 0.5
 local LANDING_TIMEOUT = 5
 
-local taxiPanel, modeButton, statsLabel, hintLabel, dropButton
+local taxiPanel, modeButton, statsLabel, hintLabel, goButton, dropButton
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -71,6 +77,82 @@ end
 -- Side panel
 -------------------------------------------------------------------------------
 
+-- The map's button for a node, or nil: the one seen by the hover hook, else Blizzard's
+-- TaxiButton<index> (the classic TaxiFrame's name; needs in-game verification).
+local function NodeButton(name)
+  local index = (name == currentOrigin) and currentIndex or reachable[name]
+  if not index then
+    return nil
+  end
+  return nodeButtons[index] or _G["TaxiButton" .. index]
+end
+
+-- The journey waiting for its next ticket at this flight master, or nil.
+local function JourneyHere()
+  local journey = ns.PendingJourney(time())
+  if journey and currentOrigin and journey.at == currentOrigin then
+    return journey
+  end
+  return nil
+end
+
+-- What the Go button buys: the next ticket of the trip under way, else the offer's first ticket.
+local function GoTarget()
+  local journey = JourneyHere()
+  if journey then
+    return ns.NextStop(journey)
+  end
+  return offer and offer.path[1] == currentOrigin and offer.path[2] or nil
+end
+
+local function OfferText(o)
+  local stops = {}
+  for i = 2, #o.path - 1 do
+    stops[#stops + 1] = o.path[i]
+  end
+  local text = "Split to |cffffffff" .. o.finalDestination .. "|r\n|cffaaaaaavia " .. table.concat(stops, " > ") .. "|r"
+  local parts = {}
+  local est = o.estimated and " (est.)" or ""
+  if o.saved and o.saved > 0 then
+    parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. est .. "|r"
+  elseif o.saved and o.saved < 0 then
+    parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. est .. "|r"
+  end
+  if o.timeDiff and o.timeDiff > 0 then
+    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. "|r"
+  elseif o.timeDiff and o.timeDiff < 0 then
+    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. "|r"
+  end
+  if #parts > 0 then
+    text = text .. "\n" .. table.concat(parts, ", ")
+  end
+  return text
+end
+
+-- Draws the route the panel is about on the map: the rest of the trip under way, else the offer.
+local function RefreshMapRoute()
+  if not ns.ShowRouteOnMap then
+    return
+  end
+  local journey = JourneyHere()
+  if journey then
+    local route, from = {}, nil
+    for i, node in ipairs(journey.path) do
+      if node == journey.at then
+        from = i
+      end
+      if from then
+        route[#route + 1] = node
+      end
+    end
+    ns.ShowRouteOnMap(route, NodeButton)
+  elseif offer then
+    ns.ShowRouteOnMap(offer.path, NodeButton)
+  else
+    ns.ClearRouteOnMap()
+  end
+end
+
 local function RefreshTaxiPanel()
   if not taxiPanel or not SmartFlightDB then
     return
@@ -79,8 +161,8 @@ local function RefreshTaxiPanel()
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
 
-  local journey = ns.PendingJourney(time())
-  if journey and journey.at == currentOrigin then
+  local journey = JourneyHere()
+  if journey then
     local nextStop = ns.NextStop(journey)
     local text = "Next ticket: |cff00ff00" .. tostring(nextStop) .. "|r"
     if nextStop ~= journey.finalDestination then
@@ -88,10 +170,21 @@ local function RefreshTaxiPanel()
     end
     hintLabel:SetText(text)
     dropButton:Show()
+  elseif offer then
+    hintLabel:SetText(OfferText(offer))
+    dropButton:Hide()
   else
-    hintLabel:SetText("")
+    hintLabel:SetText("|cffaaaaaaHover a destination to look for a cheaper split.|r")
     dropButton:Hide()
   end
+  local target = GoTarget()
+  if target and reachable[target] then
+    goButton:SetText("Go to " .. target)
+    goButton:Show()
+  else
+    goButton:Hide()
+  end
+  RefreshMapRoute()
 end
 
 -- Refreshes everything SmartFlight shows (flight map panel and window).
@@ -115,8 +208,8 @@ local function EnsureTaxiPanel()
   end
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
-  taxiPanel:SetWidth(165)
-  taxiPanel:SetHeight(141)
+  taxiPanel:SetWidth(190)
+  taxiPanel:SetHeight(196)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -126,6 +219,7 @@ local function EnsureTaxiPanel()
   modeButton = ns.CreateButton(taxiPanel, 140, "", function()
     local cfg = SmartFlightDB.settings
     cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
+    offer = nil -- found in the other mode
     ns.RefreshUI()
   end)
   modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
@@ -133,12 +227,23 @@ local function EnsureTaxiPanel()
   hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -54)
   hintLabel:SetJustifyH("LEFT")
+  hintLabel:SetWidth(166)
 
-  dropButton = ns.CreateButton(taxiPanel, 140, "Not continuing", function()
+  -- Buys the ticket like a click on the map; the TakeTaxiNode hook then tracks the trip.
+  goButton = ns.CreateButton(taxiPanel, 166, "Go", function()
+    local target = GoTarget()
+    local index = target and reachable[target]
+    if index then
+      TakeTaxiNode(index)
+    end
+  end)
+  goButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -112)
+
+  dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
     ns.DropJourney()
     ns.RefreshUI()
   end)
-  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -82)
+  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -138)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
@@ -198,11 +303,12 @@ local function ScanTaxiMap()
   EnsureTaxiPanel()
   ns.RefreshFrequentFlier()
 
-  currentOrigin = nil
+  currentOrigin, currentIndex = nil, nil
   livePrices = {}
   reachable = {}
   nodeNames = {}
-  hoveredRoutes = {}
+  nodeButtons = {}
+  offer = nil
 
   local side = ns.PlayerSide()
   for i = 1, NumTaxiNodes() do
@@ -212,7 +318,7 @@ local function ScanTaxiMap()
       SmartFlightCharDB.knownNodes[name] = true
       local nodeType = TaxiNodeGetType(i)
       if nodeType == "CURRENT" then
-        currentOrigin = name
+        currentOrigin, currentIndex = name, i
       elseif nodeType == "REACHABLE" then
         reachable[name] = i
       end
@@ -229,6 +335,8 @@ local function ScanTaxiMap()
       tostring(ns.HasFrequentFlier())))
 
   ArrivedAt(currentOrigin)
+  -- Blizzard may place the map's node buttons after this event: draw the route again next frame.
+  C_Timer.After(0, RefreshMapRoute)
 end
 
 local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
@@ -319,6 +427,7 @@ local function OnTaxiNodeEnter(button)
     return
   end
   local index = button:GetID()
+  nodeButtons[index] = button
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -362,12 +471,21 @@ local function OnTaxiNodeEnter(button)
   if isBetter then
     local saved = (directPrice and not best.priceUnknown) and (directPrice - best.totalPrice) or nil
     local timeDiff = (directTime and not best.timeUnknown) and (best.totalTime - directTime) or nil
-    hoveredRoutes[best.path[2]] = {
-      finalDestination = dest,
-      path = best.path,
-      directPrice = directPrice,
-      directTime = directTime,
-    }
+    -- Hovering the offer's first stop (to click it) keeps the offer.
+    if not (offer and offer.path[2] == dest) then
+      offer = {
+        finalDestination = dest,
+        path = best.path,
+        directPrice = directPrice,
+        directTime = directTime,
+        totalPrice = best.totalPrice,
+        saved = saved,
+        timeDiff = timeDiff,
+        estimated = best.priceEstimated,
+        mode = mode,
+      }
+      RefreshTaxiPanel()
+    end
     AddSplitLines(mode, best, saved, timeDiff)
   end
 
@@ -425,7 +543,8 @@ local function OnTakeTaxiNode(index)
     return
   end
   ReadLivePrices()
-  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = hoveredRoutes[dest] }
+  local suggestion = (offer and offer.path[1] == currentOrigin and offer.path[2] == dest) and offer or nil
+  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion }
   WatchTakeoff(pendingTicket, 0)
 end
 
@@ -484,6 +603,11 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     end
   elseif event == "TAXIMAP_OPENED" then
     ScanTaxiMap()
+  elseif event == "TAXIMAP_CLOSED" then
+    offer = nil
+    if ns.ClearRouteOnMap then
+      ns.ClearRouteOnMap()
+    end
   elseif event == "PLAYER_CONTROL_GAINED" then
     if SmartFlightCharDB and SmartFlightCharDB.flight then
       WatchLanding(0)
