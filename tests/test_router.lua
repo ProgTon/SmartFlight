@@ -133,6 +133,18 @@ test("several stops", function()
   eq(r.totalTime, 30 + 2 * 15, "time")
 end)
 
+test("split saving: only savings above rounding count", function()
+  local two = { path = { "A", "B", "C" }, totalPrice = 98 }
+  eq(ns.SplitSaving(100, two), 2, "2 tickets, 2c saved")
+  eq(ns.SplitSaving(99, two), nil, "2 tickets, 1c is rounding")
+  local four = { path = { "A", "B", "C", "D", "E" }, totalPrice = 97 }
+  eq(ns.SplitSaving(100, four), nil, "4 tickets, 3c is rounding")
+  eq(ns.SplitSaving(101, four), 4, "4 tickets, 4c saved")
+  eq(ns.SplitSaving(nil, two), nil, "unknown direct price")
+  eq(ns.SplitSaving(100, { path = { "A", "B", "C" }, totalPrice = 10, priceUnknown = true }), nil, "unknown leg")
+  eq(ns.SplitSaving(100, { path = { "A", "C" }, totalPrice = 10 }), nil, "direct route")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

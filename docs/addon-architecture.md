@@ -59,12 +59,13 @@ overwrite measured data.
 | Variable | Scope | Content |
 |---|---|---|
 | `SmartFlightDB.version` | account | `2` |
-| `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts) |
+| `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts; route search uses it only for single flight paths) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
 | `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
+| `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
 | `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
@@ -89,7 +90,9 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
    re-observes the discount if one changed), adds the direct price ("unknown price" if there is
    none yet) and time,
-   runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode,
+   runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode
+   (cheapest: `ns.SplitSaving`, which needs at least 1c saved per ticket, since each ticket's
+   price can be off by under 1c from rounding),
    adds the stops, cost (with savings) and time difference. Remembers the route by its first
    stop. Debug mode adds per-leg sources. Ends with `GameTooltip:Show()`.
 4. **Click** (hook after `TakeTaxiNode`): remembers the ticket and checks `UnitOnTaxi("player")`
@@ -141,9 +144,12 @@ Ties break on the other measure. Returns `{ path, totalPrice, totalTime, priceUn
 priceEstimated, timeUnknown }`.
 
 In `Core.lua`, neighbors of the start are the live destinations; of other nodes, everything in
-`ns.Destinations`. Leg prices come from `ns.LegPrice` (live → seen list price → segment base
+`ns.Destinations`. Leg prices come from `ns.LegPrice` (live → seen list price (account-wide for a
+single flight path, this character's own for longer tickets) → segment base
 price, × reputation factor × Frequent Flier; at a flight master whose discount wasn't seen, the factor
-comes from its faction standing, else the median of discounts seen elsewhere, else 1). Leg times from `ns.GetTime` (measured → built-in)
+comes from its faction standing, else the median of discounts seen elsewhere in the same group, else 1;
+the groups are shared flight masters, where both factions have a flight path (Booty Bay,
+Gadgetzan, Everlook, Cenarion Hold...; `ns.IsSharedNode`), and faction flight masters). Leg times from `ns.GetTime` (measured → built-in)
 × `ns.SpeedFactor()`.
 
 Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
@@ -191,7 +197,9 @@ Sensitive areas first; check these before changing related code.
 
 1. **Onward-leg prices are estimates** unless a list price was seen there and the discount at that
    flight master was measured. Where it wasn't, the discount seen at other flight masters is
-   assumed, which can overstate a saving if that flight master's faction gives less. The game only shows live prices where the player stands.
+   assumed (only from the same group: shared or faction flight masters), which can overstate a
+   saving if that flight master's faction gives less. Moonglade has a flight master per faction
+   under one name, so it counts as shared. The game only shows live prices where the player stands.
 2. **Unverified price rules:** that a multi-stop ticket costs the sum of its segments (roadmap
    open question 2), the reputation percentages, whether the discount comes from the flight
    master's faction, and whether reputation and Frequent Flier discounts multiply (question 4).
