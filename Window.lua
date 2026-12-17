@@ -625,8 +625,8 @@ local function CreateSettings()
     ns.RefreshUI()
   end)
   autoFlyCheck:SetPoint("TOPLEFT", modeNote, "BOTTOMLEFT", 0, -16)
-  local autoFlyNote = SettingNote(autoFlyCheck, "On a split-ticket trip, buy the next ticket as soon as you " ..
-      "talk to the flight master at a stop. Hold Shift while talking to skip it.", 24)
+  local autoFlyNote = SettingNote(autoFlyCheck, "On a split-ticket trip started with the Go button, buy the " ..
+      "next ticket as soon as you talk to the flight master at a stop. Hold Shift while talking to skip it.", 24)
 
   minimapCheck = ns.CreateCheck(settingsPanel, "Minimap button", function(checked)
     ns.SetMinimapButtonShown(checked)

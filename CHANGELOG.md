@@ -8,13 +8,13 @@ All notable changes to **SmartFlight** are documented in this file.
 
 - The flight map panel shows the split ticket on the table: the last split you hovered, with its stops, saving and extra time. Hovering its first stop to click it keeps it.
 - The split is drawn on the flight map: a green line along the route, numbered rings on the stops and a gold ring on the destination. During a split trip, the rest of the trip is drawn, with your next stop marked **Next**.
-- **Go to …** button in the panel: buys the first ticket of the split, or the next ticket of the trip under way.
+- **Go to …** button in the panel: buys the first ticket of the split, or the next ticket of the trip under way. It waits a moment for the ticket's price to load, so your flight log and savings use the real price.
 - SmartFlight now keeps **every flight** you take, not only the last 20, in a compact log (about 36 bytes a flight). The 20 recent flights and trips from before are moved into it; older flights weren't kept, but your all-time totals are unchanged. A split-ticket trip now keeps its flights too.
 - New look for the SmartFlight window, matching the game's Achievements window, with three tabs:
   - **History**: every flight by month (click a month to open or close it), filters (**All**, **Split tickets**, **Direct**), a character button and a search box for flight master or character names. Click a split-ticket trip to see its flights. Hover a row for the details.
   - **Overview**: all-time totals, this month and last month, your most flown routes and most visited flight masters, and flights per character.
   - **Settings**: each setting with a line on what it does.
-- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of your split trip, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay.
+- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of a split trip you started with the **Go** button, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay. A trip started by clicking the stop on the map never flies on by itself.
 
 ### Fixed
 
