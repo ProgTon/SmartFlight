@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-16 (price model confirmed in game; discounts estimated at unvisited flight masters).
+question is answered. Last updated: 2026-12-17 (accuracy fixes: rounding, shared flight masters, per-character multi-stop prices).
 
 ## Goal
 
@@ -25,6 +25,7 @@ much time it costs.
 | 2026-12-16 | **The game charges the sum of the segment prices along the route it flies** (confirmed in game: Thelsamar → Southshore 5s 94c = (330 + 330) × 0.9 via Menethil Harbor; via Ironforge as split tickets 99c + 2s 97c). Splitting along the game's own route saves nothing; savings come from a cheaper chain of flight masters. Older versions' "split on every trip" were guessed or zero prices. |
 | 2026-12-16 | **Remove the "Split tickets" checkbox and `/sf split`.** Meant to switch off stops along the game's own route, which never save money; it had become an off switch for the main feature. |
 | 2026-12-16 | **At a flight master never visited, estimate the discount from those seen elsewhere** (marked est.) instead of assuming full price. |
+| 2026-12-17 | **Accuracy fixes, no new features** (Anton): ignore split savings under 1c per ticket (rounding); unvisited shared flight masters (both factions fly there) borrow discounts only from other shared ones; multi-stop list prices are per character, single flight paths stay account-wide. Next candidates from the same review: cache the route search per map open (hover cost), keep trip tracking right when two hovered routes share a first stop, and check in game whether reputation and Frequent Flier multiply and how the game rounds. |
 | 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. Last 20 of each kind, account-wide. |
 
 ## Open questions
@@ -69,7 +70,8 @@ and Frequent Flier discounts: `list = live / (reputationFactor × perkFactor)`.
 
 Price of a leg X→Y, first match wins:
 1. Live price on the open flight map (only legs from where the player stands). Exact.
-2. A list price seen earlier for X→Y, × discount at X × perk factor.
+2. A list price seen earlier for X→Y (account-wide for a single flight path; for longer tickets only the
+   character's own, 2026-12-17), × discount at X × perk factor.
 3. The `TaxiPath` base price, if X→Y is a single segment, × discount at X × perk factor.
 4. Unknown: the leg isn't used in cheapest mode.
 
@@ -79,7 +81,8 @@ Reputation discount at flight master X (per character), first match wins:
    (`C_Reputation.GetFactionDataByID`) → percentage per standing (calibrated from step 1
    observations, else the built-in table).
 3. Same with the built-in percentage table.
-4. Median of the discounts this character has seen at other flight masters (est.). Added
+4. Median of the discounts this character has seen at other flight masters of the same group
+   (shared or faction flight masters, 2026-12-17) (est.). Added
    2026-12-16: full price at never-visited stops hid about 1 in 9 real savings and understated the
    rest (Menethil Harbor → Darkshire via Thelsamar showed 39c instead of 99c).
 5. No discount (full price), when no discount has been seen anywhere yet.

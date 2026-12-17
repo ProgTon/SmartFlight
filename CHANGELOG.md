@@ -4,6 +4,12 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- No more split-ticket suggestions that "save" a copper or two: those came from rounding each ticket's price (most often with Frequent Flier and a reputation discount). A split now has to save at least 1c per ticket.
+- At a flight master both factions use (Booty Bay, Gadgetzan, Everlook, Cenarion Hold and others) that you haven't visited, SmartFlight no longer assumes your faction-city discount: it uses discounts seen at other such flight masters, or full price. Savings through these stops were sometimes overstated.
+- Prices of multi-stop tickets are no longer shared between your characters. The game's route, and so the price, depends on which flight masters a character knows, so a price an alt saw could be wrong. Single flight paths are still shared. Each character collects its own multi-stop prices again as it opens flight maps.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added
