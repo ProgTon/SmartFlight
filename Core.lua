@@ -308,9 +308,14 @@ end
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
 local buyingWithGo = false -- set while the Go button (not Fly on at stops) calls TakeTaxiNode
-local function BuyWhenPriced(origin, target, waited, auto)
-  if not mapOpen or currentOrigin ~= origin then
-    return -- map closed or another one opened
+local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
+local function BuyWhenPriced(origin, target, waited, auto, token)
+  if not token then
+    token = {}
+    buying = token
+  end
+  if buying ~= token or not mapOpen or currentOrigin ~= origin then
+    return -- replaced by a newer purchase, map closed or another one opened
   end
   local index = reachable[target]
   if not index then
@@ -323,11 +328,12 @@ local function BuyWhenPriced(origin, target, waited, auto)
     else
       buyingWithGo = true
     end
+    buying = nil
     TakeTaxiNode(index)
     buyingWithGo = false
   elseif waited < AUTO_FLY_TIMEOUT then
     C_Timer.After(AUTO_FLY_CHECK, function()
-      BuyWhenPriced(origin, target, waited + AUTO_FLY_CHECK, auto)
+      BuyWhenPriced(origin, target, waited + AUTO_FLY_CHECK, auto, token)
     end)
   else
     Debug("No price for " .. target .. " yet: not flying on automatically.")
