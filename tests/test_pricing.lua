@@ -25,7 +25,7 @@ local frequentFlier
 
 local function load()
   ns = {}
-  for _, f in ipairs({ "Database.lua", "Pricing.lua" }) do
+  for _, f in ipairs({ "Database.lua", "Pricing.lua", "History.lua" }) do
     assert(loadfile(f))("SmartFlight", ns)
   end
   ns.DefaultTimes = {

@@ -14,20 +14,14 @@
 --   interrupted             a leg wasn't timed: no time difference for the trip
 --   autoFly                 a ticket was bought with the Go button: Fly on at stops may buy the next
 --                           (set by Core.lua)
--- SmartFlightDB.recentTrips: newest first, at most ns.MAX_RECENT_TRIPS entries of
---   { time, character, path, saved, timeDiff }.
---
--- Every flight is logged too. SmartFlightDB.recentFlights: newest first, at most
--- ns.MAX_RECENT_FLIGHTS entries of { time, character, from, to, price, duration, journey }.
--- `journey` is the startTime of the split-ticket journey the flight was a leg of. When that
--- journey becomes a trip, its legs leave the list (the trip stands for them), so the list holds
--- the direct flights. stats.flightsCount/copperSpent/airTime count every flight; splitFlights/
--- splitCopperSpent/splitAirTime the legs of completed trips (direct = all - split).
+-- Every flight and completed trip goes into the flight log (History.lua). A flight flown as a
+-- leg of a journey under way carries the journey's startTime; when the journey becomes a trip,
+-- its legs are tied to the trip. stats.flightsCount/copperSpent/airTime count every flight;
+-- splitFlights/splitCopperSpent/splitAirTime the legs of completed trips (direct = all - split).
+-- The stats are all-time totals: they include flights from before the log was kept (0.9.0).
 local _, ns = ...
 
 ns.TRIP_WINDOW = 300 -- seconds after landing at a stop to buy the onward ticket
-ns.MAX_RECENT_TRIPS = 20
-ns.MAX_RECENT_FLIGHTS = 20
 
 local function IndexOf(list, value, after)
   for i = (after or 0) + 1, #list do
@@ -118,52 +112,26 @@ function ns.RecordFlight(from, to, price, duration, now, character)
   stats.copperSpent = stats.copperSpent + (price or 0)
   stats.airTime = stats.airTime + (duration or 0)
 
-  local list = SmartFlightDB.recentFlights
-  table.insert(list, 1, entry)
-  while #list > ns.MAX_RECENT_FLIGHTS do
-    table.remove(list)
-  end
+  ns.LogFlight(entry)
   return entry
 end
 
--- The newest `max` entries for the window's list: direct flights, split-ticket trips or both
--- (filter "direct", "split", "all"), newest first. Trip entries have `path`, flights `from`.
-function ns.ListEntries(flights, trips, filter, max)
-  local out = {}
-  local fi, ti = 1, 1
-  while #out < max do
-    local f = filter ~= "split" and flights[fi] or nil
-    local t = filter ~= "direct" and trips[ti] or nil
-    if not f and not t then
-      break
-    end
-    if f and (not t or f.time >= t.time) then
-      out[#out + 1], fi = f, fi + 1
-    else
-      out[#out + 1], ti = t, ti + 1
-    end
-  end
-  return out
-end
-
--- The legs of a completed trip leave the flight list and count as split-ticket flights.
-local function AbsorbLegs(j, character)
-  local stats, list = SmartFlightDB.stats, SmartFlightDB.recentFlights
-  for i = #list, 1, -1 do
-    local f = list[i]
-    if f.journey == j.startTime and f.character == character then
-      stats.splitFlights = stats.splitFlights + 1
-      stats.splitCopperSpent = stats.splitCopperSpent + (f.price or 0)
-      stats.splitAirTime = stats.splitAirTime + (f.duration or 0)
-      table.remove(list, i)
-    end
+-- The legs of a completed trip count as split-ticket flights.
+local function CountLegs(legs)
+  local stats = SmartFlightDB.stats
+  for _, leg in ipairs(legs) do
+    local f = leg.flight
+    stats.splitFlights = stats.splitFlights + 1
+    stats.splitCopperSpent = stats.splitCopperSpent + (f.price or 0)
+    stats.splitAirTime = stats.splitAirTime + (f.duration or 0)
   end
 end
 
 local function RecordTrip(j, now, character)
   local saved = j.directPrice - j.paid
   local timeDiff = (j.directTime and not j.interrupted) and ((now - j.startTime) - j.directTime) or nil
-  AbsorbLegs(j, character)
+  local legs = ns.JourneyLegs(j.startTime, character)
+  CountLegs(legs)
 
   local stats = SmartFlightDB.stats
   stats.totalCopperSaved = stats.totalCopperSaved + saved
@@ -175,11 +143,7 @@ local function RecordTrip(j, now, character)
   stats.tripsCount = stats.tripsCount + 1
 
   local entry = { time = now, character = character, path = j.flown, saved = saved, timeDiff = timeDiff }
-  local list = SmartFlightDB.recentTrips
-  table.insert(list, 1, entry)
-  while #list > ns.MAX_RECENT_TRIPS do
-    table.remove(list)
-  end
+  entry.id = ns.LogTrip(entry, legs)
   return entry
 end
 

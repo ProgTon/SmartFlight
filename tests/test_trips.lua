@@ -19,10 +19,20 @@ local function eq(actual, expected, what)
 end
 
 local ns
+date = os.date
+
+-- The log's flights and trips as decoded entries (History.lua), oldest first.
+local function logged()
+  local h, flights = SmartFlightDB.history, {}
+  for i, s in ipairs(h.flights) do
+    flights[i] = ns.DecodeFlight(h, s)
+  end
+  return flights
+end
 
 local function fresh()
   ns = {}
-  for _, f in ipairs({ "Database.lua", "Trips.lua" }) do
+  for _, f in ipairs({ "Database.lua", "Trips.lua", "History.lua" }) do
     assert(loadfile(f))("SmartFlight", ns)
   end
   SmartFlightDB, SmartFlightCharDB = nil, nil
@@ -51,7 +61,8 @@ test("completed split trip is counted with the prices paid", function()
   eq(SmartFlightDB.stats.totalCopperSaved, 50, "stats saved")
   eq(SmartFlightDB.stats.totalTimeSaved, 50, "stats time saved")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips")
-  eq(SmartFlightDB.recentTrips[1], trip, "recent trips")
+  eq(ns.HistoryItems()[1].id, trip.id, "logged")
+  eq(ns.HistoryItems()[1].saved, 50, "logged with the saving")
   eq(SmartFlightCharDB.journey, nil, "journey cleared")
 end)
 
@@ -123,22 +134,26 @@ test("a split trip that cost more is recorded honestly", function()
   eq(SmartFlightDB.stats.totalExtraTime, 100, "extra time")
 end)
 
-test("recent trips keep the newest", function()
+test("every trip is kept", function()
   fresh()
-  for i = 1, ns.MAX_RECENT_TRIPS + 3 do
+  for i = 1, 25 do
     ns.OnTicketBought("A", "B", 200, i * 1000, suggestion())
     ns.OnArrived("B", i * 1000 + 100)
     ns.OnTicketBought("B", "D", 250, i * 1000 + 110, nil)
     ns.OnArrived("D", i * 1000 + 300)
   end
-  eq(#SmartFlightDB.recentTrips, ns.MAX_RECENT_TRIPS, "length")
-  eq(SmartFlightDB.recentTrips[1].time, (ns.MAX_RECENT_TRIPS + 3) * 1000 + 300, "newest first")
+  local items = ns.HistoryItems()
+  eq(#items, 25, "all trips")
+  eq(items[1].time, 25 * 1000 + 300, "newest first")
+  eq(table.concat(items[1].path, ">"), "A>B>D", "path")
 end)
 
 test("every flight is logged and counted", function()
   fresh()
   local f = ns.RecordFlight("A", "C", 300, 120, 2000, "Hero")
-  eq(SmartFlightDB.recentFlights[1], f, "listed")
+  eq(logged()[1].to, "C", "logged")
+  eq(logged()[1].price, 300, "price logged")
+  eq(logged()[1].character, "Hero", "character logged")
   eq(f.journey, nil, "not a trip leg")
   eq(SmartFlightDB.stats.flightsCount, 1, "flights")
   eq(SmartFlightDB.stats.copperSpent, 300, "spent")
@@ -149,19 +164,24 @@ test("every flight is logged and counted", function()
   eq(SmartFlightDB.stats.airTime, 120, "unknown time adds nothing")
 end)
 
-test("a completed trip takes its legs out of the flight list", function()
+test("a completed trip keeps its legs as its flights", function()
   fresh()
   ns.RecordFlight("X", "A", 100, 60, 900, "Hero") -- an earlier direct flight
   ns.OnTicketBought("A", "B", 200, 1000, suggestion())
   ns.RecordFlight("A", "B", 200, 90, 1100, "Hero")
-  eq(SmartFlightDB.recentFlights[1].journey, 1000, "first leg tagged")
+  eq(logged()[2].journey, 1000, "first leg tagged")
   ns.OnArrived("B", 1100, "Hero")
   ns.OnTicketBought("B", "D", 250, 1130, nil)
   ns.RecordFlight("B", "D", 250, 110, 1250, "Hero")
   local r = ns.OnArrived("D", 1250, "Hero")
   eq(r, "arrived", "trip")
-  eq(#SmartFlightDB.recentFlights, 1, "only the direct flight is left")
-  eq(SmartFlightDB.recentFlights[1].to, "A", "the direct flight")
+  local items = ns.HistoryItems()
+  eq(#items, 2, "the trip and the direct flight")
+  eq(items[1].kind, "trip", "trip first")
+  eq(#items[1].legs, 2, "the trip's legs")
+  eq(items[1].legs[1].to, "B", "legs oldest first")
+  eq(items[2].to, "A", "the direct flight")
+  eq(logged()[3].trip, items[1].id, "leg tied to the trip")
   local s = SmartFlightDB.stats
   eq(s.flightsCount, 3, "all flights")
   eq(s.splitFlights, 2, "split legs")
@@ -178,7 +198,8 @@ test("a leg of a trip that wasn't continued stays a direct flight", function()
   ns.OnTicketBought("B", "X", 80, 1200, nil) -- somewhere else
   ns.RecordFlight("B", "X", 80, 40, 1250, "Hero")
   ns.OnArrived("X", 1250, "Hero")
-  eq(#SmartFlightDB.recentFlights, 2, "both listed")
+  eq(#ns.HistoryItems(), 2, "both listed")
+  eq(ns.HistoryItems()[2].kind, "flight", "the leg counts as a direct flight")
   eq(SmartFlightDB.stats.splitFlights, 0, "no split legs")
   eq(SmartFlightDB.stats.tripsCount, 0, "no trip")
 end)
@@ -195,32 +216,23 @@ test("an interrupted leg leaves the trip without a time difference", function()
   eq(SmartFlightDB.stats.totalExtraTime, 0, "no extra time counted")
 end)
 
-test("the flight list keeps the newest", function()
+test("the log keeps every flight, up to the safety cap", function()
   fresh()
-  for i = 1, ns.MAX_RECENT_FLIGHTS + 5 do
+  local cap = ns.MAX_HISTORY
+  ns.MAX_HISTORY = 30
+  for i = 1, 35 do
     ns.RecordFlight("A", "B", 10, 30, i * 100, "Hero")
   end
-  eq(#SmartFlightDB.recentFlights, ns.MAX_RECENT_FLIGHTS, "length")
-  eq(SmartFlightDB.recentFlights[1].time, (ns.MAX_RECENT_FLIGHTS + 5) * 100, "newest first")
-  eq(SmartFlightDB.stats.flightsCount, ns.MAX_RECENT_FLIGHTS + 5, "all counted")
+  eq(#SmartFlightDB.history.flights, 30, "capped")
+  eq(logged()[1].time, 600, "oldest dropped first")
+  eq(SmartFlightDB.stats.flightsCount, 35, "all counted")
+  ns.MAX_HISTORY = cap
+  for i = 36, 1000 do
+    ns.RecordFlight("A", "B", 10, 30, i * 100, "Hero")
+  end
+  eq(#SmartFlightDB.history.flights, 995, "no cap below it")
 end)
 
-test("list entries per filter, newest first", function()
-  local flights = { { time = 50, from = "A" }, { time = 30, from = "B" }, { time = 10, from = "C" } }
-  local trips = { { time = 40, path = {} }, { time = 20, path = {} } }
-  local function times(list)
-    local t = {}
-    for i, e in ipairs(list) do
-      t[i] = e.time
-    end
-    return table.concat(t, ",")
-  end
-  eq(times(ns.ListEntries(flights, trips, "all", 8)), "50,40,30,20,10", "all")
-  eq(times(ns.ListEntries(flights, trips, "all", 3)), "50,40,30", "at most max")
-  eq(times(ns.ListEntries(flights, trips, "split", 8)), "40,20", "split")
-  eq(times(ns.ListEntries(flights, trips, "direct", 8)), "50,30,10", "direct")
-  eq(#ns.ListEntries({}, {}, "all", 8), 0, "empty")
-end)
 
 test("old active trips are removed at load", function()
   fresh()
