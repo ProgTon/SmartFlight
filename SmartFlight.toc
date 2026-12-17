@@ -18,6 +18,7 @@ Database.lua
 Pricing.lua
 Router.lua
 Trips.lua
+History.lua
 UI.lua
 MapOverlay.lua
 Core.lua

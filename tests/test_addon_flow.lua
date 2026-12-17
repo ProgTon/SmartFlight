@@ -68,6 +68,17 @@ local methods = {
   GetParent = function(self)
     return self.parent
   end,
+  SetShown = function(self, shown)
+    if shown then
+      self:Show()
+    else
+      self:Hide()
+    end
+  end,
+  HookScript = function(self, name, fn)
+    self.hooked = self.hooked or {}
+    self.hooked[name] = fn
+  end,
   GetWidth = function()
     return 140
   end,
@@ -241,6 +252,12 @@ local function fly(secs)
   onTaxi = false
   fire("PLAYER_CONTROL_GAINED")
 end
+-- The newest flight in the log.
+local function lastFlight()
+  local h = SmartFlightDB.history
+  return ns.DecodeFlight(h, h.flights[#h.flights])
+end
+
 local function tooltipHas(text)
   for _, l in ipairs(tooltip) do
     if l:find(text, 1, true) then
@@ -282,11 +299,13 @@ test("a split trip from the tooltip suggestion to arrival", function()
   end
   eq(SmartFlightCharDB.journey, nil, "journey done")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips")
-  eq(SmartFlightDB.recentTrips[1].saved, 612 - (297 + 99 + 99 + 45), "saved")
-  eq(SmartFlightDB.recentTrips[1].character, "Hero Brightwing", "character: first name and surname")
+  local trip = ns.HistoryItems()[1]
+  eq(trip.saved, 612 - (297 + 99 + 99 + 45), "saved")
+  eq(trip.character, "Hero Brightwing", "character: first name and surname")
   eq((ns.GetTime("Alliance", "Stormwind", "Ironforge")), 259, "measured time stored")
   local s = SmartFlightDB.stats
-  eq(#SmartFlightDB.recentFlights, 0, "the trip stands for its four flights")
+  eq(#ns.HistoryItems(), 1, "the trip stands for its four flights")
+  eq(#trip.legs, 4, "its four flights are kept as its legs")
   eq(s.flightsCount, 4, "flights")
   eq(s.splitFlights, 4, "split flights")
   eq(s.copperSpent, 297 + 99 + 99 + 45, "spent")
@@ -302,7 +321,7 @@ test("flying to a stop that wasn't suggested counts nothing", function()
   fly(120)
   eq(SmartFlightCharDB.journey, nil, "no journey")
   eq(SmartFlightDB.stats.tripsCount, 1, "trips unchanged")
-  local f = SmartFlightDB.recentFlights[1]
+  local f = lastFlight()
   eq(f.from .. ">" .. f.to, "Booty Bay>Sentinel Hill", "listed as a direct flight")
   eq(f.price, 477, "price paid")
   eq(f.duration, 120, "time in the air")
@@ -398,7 +417,7 @@ test("a landing during a loading screen is listed without a time", function()
   clock = clock + 400
   onTaxi = false
   fire("PLAYER_ENTERING_WORLD")
-  local f = SmartFlightDB.recentFlights[1]
+  local f = lastFlight()
   eq(f.to, "Darkshire", "listed")
   eq(f.price, 297, "price")
   eq(f.duration, nil, "no time")
@@ -418,7 +437,7 @@ test("logged out in the air: listed, but the time isn't measured", function()
   clock = clock + 60
   onTaxi = false
   fire("PLAYER_CONTROL_GAINED")
-  local f = SmartFlightDB.recentFlights[1]
+  local f = lastFlight()
   eq(f.to .. tostring(f.duration), "Darkshirenil", "listed without a time")
   eq(ns.GetTime("Alliance", "Booty Bay", "Darkshire"), before, "no bogus time stored")
 end)
@@ -435,25 +454,55 @@ test("a /reload in the air still measures the flight", function()
   clock = clock + 80
   onTaxi = false
   fire("PLAYER_CONTROL_GAINED")
-  eq(SmartFlightDB.recentFlights[1].duration, 180, "measured")
+  eq(lastFlight().duration, 180, "measured")
 end)
 
-test("window list filter", function()
+local function textShown(pattern)
+  for _, o in ipairs(created) do
+    if type(o.text) == "string" and o.text:find(pattern, 1, true) then
+      return o
+    end
+  end
+  for _, f in ipairs(frames) do
+    if type(f.text) == "string" and f.text:find(pattern, 1, true) and f.shown then
+      return f
+    end
+  end
+  return nil
+end
+
+test("window: tabs, history list, filters, search and scrolling", function()
   SmartFlightWindow:Show()
-  local buttons = {}
+  local buttons, tabs = {}, {}
   for _, f in ipairs(frames) do
     if f.filterKey then
       buttons[f.filterKey] = f
     end
+    if f.tabKey then
+      tabs[f.tabKey] = f
+    end
   end
+  -- The list rows on show, top to bottom.
+  local function shownRows()
+    local out = {}
+    for _, f in ipairs(frames) do
+      if f.row and f.shown and f.parent.shown then
+        out[#out + 1] = f
+      end
+    end
+    return out
+  end
+  eq(SmartFlightDB.settings.windowTab, "history", "opens on History")
   eq(SmartFlightDB.settings.listFilter, "all", "default")
   eq(buttons.all.text, "|cffffffffAll|r", "selected button marked")
   buttons.direct.scripts.OnClick(buttons.direct)
   eq(SmartFlightDB.settings.listFilter, "direct", "direct selected")
-  eq(buttons.direct.text, "|cffffffffDirect flights|r", "direct marked")
+  eq(buttons.direct.text, "|cffffffffDirect|r", "direct marked")
   eq(buttons.all.text, "All", "all unmarked")
+  eq(#shownRows(), 1 + 5, "a month and five direct flights")
   buttons.split.scripts.OnClick(buttons.split)
   eq(SmartFlightDB.settings.listFilter, "split", "split selected")
+  eq(#shownRows(), 1 + 1, "a month and the trip")
   buttons.all.scripts.OnClick(buttons.all)
 
   local s = SmartFlightDB.stats
@@ -461,18 +510,112 @@ test("window list filter", function()
   eq(ns.TotalsText(s, "all"):find("9|r flights", 1, true) ~= nil, true, "all count")
   eq(ns.TotalsText(s, "split"):find("1|r split-ticket trip\n", 1, true) ~= nil, true, "split totals, singular")
   eq(ns.TotalsText({ flightsCount = 1 }, "all"):find("1|r flight,", 1, true) ~= nil, true, "one flight")
-  local entries = ns.ListEntries(SmartFlightDB.recentFlights, SmartFlightDB.recentTrips, "all", 8)
-  eq(#entries, 6, "five flights and one trip")
-  local route, details = ns.EntryText(entries[1])
-  eq(route, "Booty Bay > Darkshire", "flight route line")
-  eq(details:find("Hero Brightwing|r  2s 97c, 3m 0s", 1, true) ~= nil, true, "flight details line")
-  details = select(2, ns.EntryText(entries[2]))
-  eq(details:find("2s 97c, |cffaaaaaatracking interrupted|r", 1, true) ~= nil, true, "flight without a time")
-  route, details = ns.EntryText(SmartFlightDB.recentTrips[1])
-  eq(route, "Booty Bay > Darkshire > Sentinel Hill > Stormwind > Ironforge", "trip route line")
-  eq(details:find("saved 72c", 1, true) ~= nil, true, "trip saved")
-  details = select(2, ns.EntryText({ time = 0, from = "A", to = "B" }))
-  eq(details:find("price unknown", 1, true) ~= nil, true, "unknown price spelled out")
+
+  local rows = shownRows()
+  eq(#rows, 1 + 6, "a month, five flights and one trip")
+  local month = rows[1].row
+  eq(month.kind, "month", "month header first")
+  eq(month.count, 9, "the month counts every flight, legs included")
+  local label, value = ns.RowText(rows[2].row)
+  eq(label:find("Booty Bay > Darkshire", 1, true) ~= nil, true, "flight route")
+  eq(value, "2s 97c   3m 0s", "price and time")
+  value = select(2, ns.RowText(rows[3].row))
+  eq(value:find("2s 97c   |cff888888time unknown|r", 1, true) ~= nil, true, "flight without a time")
+  local tripLine
+  for _, l in ipairs(rows) do
+    if l.row.kind == "trip" then
+      tripLine = l
+    end
+  end
+  label, value = ns.RowText(tripLine.row)
+  eq(label:find("Booty Bay > Darkshire > Sentinel Hill > Stormwind > Ironforge", 1, true) ~= nil, true, "trip route")
+  eq(value:find("saved 72c", 1, true) ~= nil, true, "trip saved")
+  eq(select(2, ns.RowText({ kind = "flight", item = { time = 0, from = "A", to = "B" } })):find("price unknown", 1,
+      true) ~= nil, true, "unknown price spelled out")
+
+  -- Click the trip: its four flights show under it; again: hidden.
+  tripLine.scripts.OnClick(tripLine)
+  eq(#shownRows(), 1 + 6 + 4, "legs shown")
+  tripLine = nil
+  for _, l in ipairs(shownRows()) do
+    if l.row.kind == "trip" then
+      tripLine = l
+    end
+  end
+  tripLine.scripts.OnClick(tripLine)
+  eq(#shownRows(), 1 + 6, "legs hidden")
+  -- Click the month: closed.
+  local monthLine = shownRows()[1]
+  monthLine.scripts.OnClick(monthLine)
+  eq(#shownRows(), 1, "month closed")
+  monthLine.scripts.OnClick(monthLine)
+  eq(#shownRows(), 1 + 6, "month open")
+
+  -- Search: flight master names.
+  local box = SmartFlightWindowSearchBox
+  box.GetText = function()
+    return " Ironforge "
+  end
+  box.hooked.OnTextChanged(box)
+  eq(#shownRows(), 1 + 2, "the trip and the flight to Ironforge")
+  box.GetText = function()
+    return "nowhere"
+  end
+  box.hooked.OnTextChanged(box)
+  eq(#shownRows(), 0, "nothing matches")
+  eq(textShown("Nothing matches.") ~= nil, true, "said so")
+  box.GetText = function()
+    return ""
+  end
+  box.hooked.OnTextChanged(box)
+
+  -- Character: cycles All > Hero Brightwing > All.
+  local charButton = textShown("All characters")
+  charButton.scripts.OnClick(charButton, "LeftButton")
+  eq(charButton.text, "Hero Brightwing", "one character")
+  eq(#shownRows(), 1 + 6, "all of them are Hero's")
+  charButton.scripts.OnClick(charButton, "LeftButton")
+  eq(charButton.text, "All characters", "back to all")
+
+  -- Overview and Settings tabs.
+  tabs.overview.scripts.OnClick(tabs.overview)
+  eq(SmartFlightDB.settings.windowTab, "overview", "overview selected")
+  eq(textShown("Most flown routes") ~= nil, true, "overview sections")
+  tabs.settings.scripts.OnClick(tabs.settings)
+  eq(#shownRows(), 0, "no list on Settings")
+  tabs.history.scripts.OnClick(tabs.history)
+end)
+
+test("window: a long history scrolls through reused rows", function()
+  local saved = SmartFlightDB.history
+  SmartFlightDB.history = nil
+  ns.InitHistory(SmartFlightDB)
+  for i = 1, 2000 do
+    ns.LogFlight({ time = 86400 * 40 + i * 600, from = "Stormwind", to = "Ironforge", price = 45, duration = 100,
+      character = "Hero Brightwing" })
+  end
+  local before = #frames
+  SmartFlightWindow:Hide()
+  SmartFlightWindow:Show()
+  eq(#frames, before, "no new frames for 2000 flights")
+  local first
+  for _, f in ipairs(frames) do
+    if f.row and f.shown and not first then
+      first = f
+    end
+  end
+  eq(first.row.kind, "month", "newest month on top")
+  local wheel = first.parent.scripts.OnMouseWheel
+  wheel(first.parent, -1) -- scroll down 3 rows
+  eq(first.row.kind, "flight", "scrolled")
+  for _ = 1, 2000 do
+    wheel(first.parent, 1)
+  end
+  eq(first.row.kind, "month", "back at the top, and no further")
+  SmartFlightDB.history = saved
+  ns.InitHistory(SmartFlightDB)
+  SmartFlightWindow:Hide()
+  SmartFlightWindow:Show()
 end)
 
 test("a price of 0 when the map opens is read again on hover and purchase", function()
@@ -491,7 +634,7 @@ test("a price of 0 when the map opens is read again on hover and purchase", func
   m[2][3] = 0 -- after the click the map may answer 0 again; the known price is kept
   take(2)
   fly(300)
-  eq(SmartFlightDB.recentFlights[1].price, 639, "the ticket's real price is logged")
+  eq(lastFlight().price, 639, "the ticket's real price is logged")
 end)
 
 test("a landing is seen when the taxi ends just after control comes back", function()
@@ -577,19 +720,6 @@ test("the Trip section shows any flight under way", function()
   eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, "landed")
 end)
 
-local function textShown(pattern)
-  for _, o in ipairs(created) do
-    if type(o.text) == "string" and o.text:find(pattern, 1, true) then
-      return o
-    end
-  end
-  for _, f in ipairs(frames) do
-    if type(f.text) == "string" and f.text:find(pattern, 1, true) and f.shown then
-      return f
-    end
-  end
-  return nil
-end
 
 test("the split on the table: side panel, map route and Go button", function()
   SmartFlightCharDB.journey = nil
