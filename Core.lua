@@ -237,9 +237,8 @@ local function EnsureTaxiPanel()
   -- Buys the ticket like a click on the map; the TakeTaxiNode hook then tracks the trip.
   goButton = ns.CreateButton(taxiPanel, 166, "Go", function()
     local target = GoTarget()
-    local index = target and reachable[target]
-    if index then
-      TakeTaxiNode(index)
+    if target and reachable[target] then
+      ns.BuyWhenPriced(currentOrigin, target, 0)
     end
   end)
   goButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -112)
@@ -304,27 +303,44 @@ local function ReadLivePrices()
   return changed
 end
 
--- At a stop of a split trip: buy the next ticket, as the Go button does, once its price is known.
-local function AutoFly(origin, waited)
+-- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly on at stops do, once its
+-- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
+-- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
+-- The TakeTaxiNode hook then tracks the ticket like a click on the map.
+local buyingWithGo = false -- set while the Go button (not Fly on at stops) calls TakeTaxiNode
+local function BuyWhenPriced(origin, target, waited, auto)
   if not mapOpen or currentOrigin ~= origin then
     return -- map closed or another one opened
   end
-  local journey = JourneyHere()
-  local nextStop = journey and ns.NextStop(journey)
-  local index = nextStop and reachable[nextStop]
+  local index = reachable[target]
   if not index then
     return
   end
   ReadLivePrices()
-  if livePrices[nextStop] then
-    Debug("Flying on to " .. nextStop .. " (hold Shift when you talk to the flight master to stay).")
+  if livePrices[target] or (not auto and waited >= AUTO_FLY_TIMEOUT) then
+    if auto then
+      Debug("Flying on to " .. target .. " (hold Shift when you talk to the flight master to stay).")
+    else
+      buyingWithGo = true
+    end
     TakeTaxiNode(index)
+    buyingWithGo = false
   elseif waited < AUTO_FLY_TIMEOUT then
     C_Timer.After(AUTO_FLY_CHECK, function()
-      AutoFly(origin, waited + AUTO_FLY_CHECK)
+      BuyWhenPriced(origin, target, waited + AUTO_FLY_CHECK, auto)
     end)
   else
-    Debug("No price for " .. nextStop .. " yet: not flying on automatically.")
+    Debug("No price for " .. target .. " yet: not flying on automatically.")
+  end
+end
+ns.BuyWhenPriced = BuyWhenPriced
+
+-- At a stop of a split trip started with the Go button: buy the next ticket. A trip started with a
+-- click on the map may only be a flight to the stop itself, so it never flies on by itself.
+local function AutoFly(origin)
+  local journey = JourneyHere()
+  if journey and journey.autoFly then
+    BuyWhenPriced(origin, ns.NextStop(journey), 0, true)
   end
 end
 
@@ -367,7 +383,7 @@ local function ScanTaxiMap()
   if SmartFlightDB.settings.autoFly and JourneyHere() and not (IsShiftKeyDown and IsShiftKeyDown()) then
     local origin = currentOrigin
     C_Timer.After(0, function()
-      AutoFly(origin, 0)
+      AutoFly(origin)
     end)
   end
   -- Blizzard may place the map's node buttons after this event: draw the route again next frame.
@@ -549,6 +565,9 @@ local function OnTakeoff(ticket)
   end
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
+  if (result == "started" or result == "continued") and ticket.withGo then
+    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly on at stops applies
+  end
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
   end
@@ -579,7 +598,8 @@ local function OnTakeTaxiNode(index)
   end
   ReadLivePrices()
   local suggestion = (offer and offer.path[1] == currentOrigin and offer.path[2] == dest) and offer or nil
-  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion }
+  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion,
+    withGo = buyingWithGo }
   WatchTakeoff(pendingTicket, 0)
 end
 

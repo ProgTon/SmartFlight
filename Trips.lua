@@ -12,6 +12,8 @@
 --   at, landedAt            the stop the player landed at, and when (nil while in the air)
 --   startTime               time() of the first ticket
 --   interrupted             a leg wasn't timed: no time difference for the trip
+--   autoFly                 a ticket was bought with the Go button: Fly on at stops may buy the next
+--                           (set by Core.lua)
 -- SmartFlightDB.recentTrips: newest first, at most ns.MAX_RECENT_TRIPS entries of
 --   { time, character, path, saved, timeDiff }.
 --

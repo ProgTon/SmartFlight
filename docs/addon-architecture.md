@@ -68,7 +68,7 @@ overwrite measured data.
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
-| `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at |
+| `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at, `autoFly` (a ticket was bought with the Go button) |
 | `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
 | `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |
 
@@ -170,7 +170,9 @@ that the real client behaves like the stubs.
   ticket of a trip under way with a "Not continuing" button, else the offer (destination, stops,
   saving, time difference), else a hint to hover a destination; a **Go to <stop>** button that
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
-  `TakeTaxiNode` hook then tracks it like a map click); total saved, "More" (opens the window), logo.
+  `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
+  (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
+  price); total saved, "More" (opens the window), logo.
 - **Map overlay** (`MapOverlay.lua`): the rest of the trip under way, else the offer, as a green
   line from node to node, numbered rings on the stops and a gold ring on the destination. During
   a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly on at stops is off or
@@ -178,9 +180,12 @@ that the real client behaves like the stubs.
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
   Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
 - **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
-  (within the trip window) and Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next
-  ticket with `TakeTaxiNode`, as the Go button does. It waits (0.25 s steps, up to 2 s) for that
-  ticket's price to load, so the trip's saving uses the real price, and gives up otherwise.
+  (within the trip window) whose ticket was bought with the **Go** button (`journey.autoFly`), and
+  Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
+  Go button does. It waits (0.25 s steps, up to 2 s) for that ticket's price to load, so the
+  trip's saving uses the real price, and gives up otherwise. A trip started with a click on the
+  map never flies on by itself: the player may only have wanted to go to the stop (hovering the
+  offer's first stop keeps the offer, so the click looks the same as choosing the split).
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
   with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever

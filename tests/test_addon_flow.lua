@@ -638,7 +638,8 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
       { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
     fire("TAXIMAP_OPENED")
     hover(2)
-    take(5)
+    local go = textShown("Go to Darkshire")
+    go.scripts.OnClick(go)
     fly(175)
     fire("TAXIMAP_CLOSED")
     eq(ns.NextStop(ns.PendingJourney(time())), "Sentinel Hill", "at the first stop")
@@ -671,6 +672,33 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
   fire("TAXIMAP_CLOSED")
   shift = false
 
+  -- Trip started with a click on the stop (maybe just a flight there): stays.
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  hover(5)
+  take(5)
+  fly(175)
+  fire("TAXIMAP_CLOSED")
+  clock = clock + 120
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "map click: still at the stop")
+  -- Go at the stop then buys the next ticket, and the trip flies on from there.
+  local go = textShown("Go to Sentinel Hill")
+  go.scripts.OnClick(go)
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.autoFly, true, "Go: flies on from the next stop")
+  clock = clock + 90
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  fire("TAXIMAP_CLOSED")
+
   -- Setting off: stays.
   startTrip()
   SmartFlightDB.settings.autoFly = false
@@ -681,6 +709,36 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
   fire("TAXIMAP_CLOSED")
   SmartFlightDB.settings.autoFly = true
   SmartFlightCharDB.journey = nil
+end)
+
+test("the Go button waits for the ticket's price before buying", function()
+  SmartFlightDB.settings.autoFly = false
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  local go = textShown("Go to Darkshire")
+  go.scripts.OnClick(go)
+  fly(175)
+  local stopMap = { { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 0 } }
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  go = textShown("Go to Sentinel Hill")
+  go.scripts.OnClick(go) -- price still 0: waits
+  eq(SmartFlightCharDB.journey.tickets, 1, "nothing bought yet")
+  stopMap[2][3] = 99
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.paid, 297 + 99, "bought at the real price")
+  clock = clock + 93
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  eq(SmartFlightDB.recentFlights[1].price, 99, "logged with its price")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  SmartFlightDB.settings.autoFly = true
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))
