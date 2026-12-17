@@ -211,6 +211,7 @@ function ns.InitDB()
     s.optimizeFor = "cheapest"
   end
   Default(s, "debugMode", false)
+  Default(s, "autoFly", true) -- buy the next ticket of a split trip when the map opens at a stop
   if type(s.minimap) ~= "table" then
     s.minimap = {} -- LibDBIcon-1.0 keeps the button's position and `hide` here
   end

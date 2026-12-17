@@ -627,6 +627,62 @@ test("the split on the table: side panel, map route and Go button", function()
   ns.ShowRouteOnMap = show
 end)
 
+test("at a stop the next ticket is bought automatically, unless Shift is held or it's off", function()
+  local shift = false
+  IsShiftKeyDown = function()
+    return shift
+  end
+  local function startTrip()
+    SmartFlightCharDB.journey = nil
+    setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+      { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+    fire("TAXIMAP_OPENED")
+    hover(2)
+    take(5)
+    fly(175)
+    fire("TAXIMAP_CLOSED")
+    eq(ns.NextStop(ns.PendingJourney(time())), "Sentinel Hill", "at the first stop")
+  end
+  local stopMap = { { "Darkshire", "CURRENT", 0 }, { "Sentinel Hill", "REACHABLE", 0 },
+    { "Stormwind", "REACHABLE", 297 } }
+
+  -- Price 0 when the map opens: waits for it, then flies on.
+  startTrip()
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  stopMap[2][3] = 99
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.to, "Sentinel Hill", "flew on to the next stop")
+  eq(SmartFlightCharDB.journey.paid, 297 + 99, "real price paid")
+  clock = clock + 90
+  onTaxi = false
+  fire("PLAYER_CONTROL_GAINED")
+  runTimers()
+  fire("TAXIMAP_CLOSED")
+
+  -- Shift held: stays.
+  startTrip()
+  shift = true
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "Shift: still at the stop")
+  fire("TAXIMAP_CLOSED")
+  shift = false
+
+  -- Setting off: stays.
+  startTrip()
+  SmartFlightDB.settings.autoFly = false
+  setMap(stopMap)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  eq(SmartFlightCharDB.journey.at, "Darkshire", "off: still at the stop")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightDB.settings.autoFly = true
+  SmartFlightCharDB.journey = nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

@@ -31,6 +31,11 @@ local TAKEOFF_TIMEOUT = 5 -- give up after this long
 -- 71427), so the landing is confirmed with checks like the take-off.
 local LANDING_CHECK = 0.5
 local LANDING_TIMEOUT = 5
+-- Flying on automatically at a stop waits for the onward ticket's price (0 until loaded), so the
+-- trip's saving uses what was really paid.
+local AUTO_FLY_CHECK = 0.25
+local AUTO_FLY_TIMEOUT = 2
+local mapOpen = false
 
 local taxiPanel, modeButton, statsLabel, hintLabel, goButton, dropButton
 
@@ -299,6 +304,30 @@ local function ReadLivePrices()
   return changed
 end
 
+-- At a stop of a split trip: buy the next ticket, as the Go button does, once its price is known.
+local function AutoFly(origin, waited)
+  if not mapOpen or currentOrigin ~= origin then
+    return -- map closed or another one opened
+  end
+  local journey = JourneyHere()
+  local nextStop = journey and ns.NextStop(journey)
+  local index = nextStop and reachable[nextStop]
+  if not index then
+    return
+  end
+  ReadLivePrices()
+  if livePrices[nextStop] then
+    Debug("Flying on to " .. nextStop .. " (hold Shift when you talk to the flight master to stay).")
+    TakeTaxiNode(index)
+  elseif waited < AUTO_FLY_TIMEOUT then
+    C_Timer.After(AUTO_FLY_CHECK, function()
+      AutoFly(origin, waited + AUTO_FLY_CHECK)
+    end)
+  else
+    Debug("No price for " .. nextStop .. " yet: not flying on automatically.")
+  end
+end
+
 local function ScanTaxiMap()
   EnsureTaxiPanel()
   ns.RefreshFrequentFlier()
@@ -335,6 +364,12 @@ local function ScanTaxiMap()
       tostring(ns.HasFrequentFlier())))
 
   ArrivedAt(currentOrigin)
+  if SmartFlightDB.settings.autoFly and JourneyHere() and not (IsShiftKeyDown and IsShiftKeyDown()) then
+    local origin = currentOrigin
+    C_Timer.After(0, function()
+      AutoFly(origin, 0)
+    end)
+  end
   -- Blizzard may place the map's node buttons after this event: draw the route again next frame.
   C_Timer.After(0, RefreshMapRoute)
 end
@@ -602,8 +637,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
       Print("Kept " .. migrated .. " measured flight times from the previous version.")
     end
   elseif event == "TAXIMAP_OPENED" then
+    mapOpen = true
     ScanTaxiMap()
   elseif event == "TAXIMAP_CLOSED" then
+    mapOpen = false
     offer = nil
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
