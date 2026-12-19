@@ -721,6 +721,22 @@ test("the Trip section shows any flight under way", function()
 end)
 
 
+test("hovering a destination with no split clears the panel's split, except on its stops", function()
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 }, { "Nowhere Point", "REACHABLE", 100 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hover(2)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer in the panel")
+  hover(5)
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "kept on its first stop")
+  hover(6)
+  eq(textShown("Split to |cffffffffIronforge|r"), nil, "cleared on a destination with no split")
+  eq(textShown("Hover a destination") ~= nil, true, "back to the hint")
+  fire("TAXIMAP_CLOSED")
+end)
+
 test("the split on the table: side panel, map route and Go button", function()
   SmartFlightCharDB.journey = nil
   local drawn
