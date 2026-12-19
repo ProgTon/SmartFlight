@@ -757,6 +757,46 @@ test("the split on the table: side panel, map route and Go button", function()
   ns.ShowRouteOnMap = show
 end)
 
+test("map drawings can be switched off, from the panel or the window, in step", function()
+  SmartFlightCharDB.journey = nil
+  local drawn, cleared
+  local show, clear = ns.ShowRouteOnMap, ns.ClearRouteOnMap
+  ns.ShowRouteOnMap = function(path)
+    drawn = table.concat(path, ">")
+  end
+  ns.ClearRouteOnMap = function()
+    cleared = true
+  end
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  -- The panel's checkbox (the label is a font string on it).
+  local panelCheck = textShown("Draw routes on the map").parent
+  eq(panelCheck.checked, true, "on by default")
+  panelCheck.checked = false
+  panelCheck.scripts.OnClick(panelCheck)
+  eq(SmartFlightDB.settings.mapDrawings, false, "switched off from the panel")
+  eq(cleared, true, "drawing removed")
+  drawn = nil
+  hover(2)
+  eq(drawn, nil, "nothing drawn while off")
+  eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "the panel still shows the split")
+  eq(tooltipHas("Cheaper with split tickets"), true, "the tooltip still shows it")
+  local windowCheck = textShown("Draw routes on the flight map").parent
+  eq(windowCheck.checked, false, "the window's checkbox follows")
+  windowCheck.checked = true
+  windowCheck.scripts.OnClick(windowCheck)
+  eq(panelCheck.checked, true, "the panel's checkbox follows the window")
+  eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "drawn again")
+  -- Every setting is in the panel.
+  for _, label in ipairs({ "Fly on at stops", "Debug info" }) do
+    eq(textShown(label) ~= nil, true, label .. " in the panel")
+  end
+  fire("TAXIMAP_CLOSED")
+  ns.ShowRouteOnMap, ns.ClearRouteOnMap = show, clear
+end)
+
 test("at a stop the next ticket is bought automatically, unless Shift is held or it's off", function()
   local shift = false
   IsShiftKeyDown = function()
