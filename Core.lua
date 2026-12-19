@@ -10,6 +10,7 @@ frame:RegisterEvent("TAXIMAP_OPENED")
 frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 
 local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
@@ -203,6 +204,27 @@ function ns.RefreshUI()
   end
 end
 
+-- The Go button's tooltip: what it buys, and whether the trip will fly on by itself at its stops.
+local function ShowGoTooltip(button)
+  local target = GoTarget()
+  if not target then
+    return
+  end
+  local journey = JourneyHere()
+  local final = journey and journey.finalDestination or (offer and offer.finalDestination)
+  GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+  GameTooltip:AddLine("Buy the ticket to " .. target)
+  if target ~= final then
+    if SmartFlightDB.settings.autoFly then
+      GameTooltip:AddLine("Fly on at stops is on: at " .. target .. " and any later stop, talking to the " ..
+          "flight master buys the next ticket and you fly on. Hold Shift while you talk to stay.", 1, 1, 1, true)
+    else
+      GameTooltip:AddLine("At " .. target .. ", talk to the flight master and buy the next ticket.", 1, 1, 1, true)
+    end
+  end
+  GameTooltip:Show()
+end
+
 local function EnsureTaxiPanel()
   if taxiPanel then
     RefreshTaxiPanel()
@@ -242,6 +264,10 @@ local function EnsureTaxiPanel()
     end
   end)
   goButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -112)
+  goButton:SetScript("OnEnter", ShowGoTooltip)
+  goButton:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
 
   dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
     ns.DropJourney()
@@ -341,6 +367,35 @@ local function BuyWhenPriced(origin, target, waited, auto, token)
 end
 ns.BuyWhenPriced = BuyWhenPriced
 
+-- A unit's GUID, or nil if there is none or it's a secret value (restricted in instances/combat).
+local function SafeGUID(unit)
+  local guid = UnitGUID and UnitGUID(unit)
+  if guid == nil or (issecretvalue and issecretvalue(guid)) then
+    return nil
+  end
+  return guid
+end
+
+local FLY_ON_COLOR = "|cffffd100"
+
+-- The fly-on warning on a flight master's tooltip: at a stop of a split trip that flies on by
+-- itself, the stop's flight master (recognised from an earlier visit) gets a line saying so.
+-- Called a frame after UPDATE_MOUSEOVER_UNIT, once the game has filled the unit tooltip.
+local function AddFlyOnWarning()
+  local journey = ns.FlyOnJourney(time())
+  if not journey or not GameTooltip:IsShown() then
+    return
+  end
+  local npc = ns.NpcID(SafeGUID("mouseover"))
+  if not npc or SmartFlightDB.flightMasters[npc] ~= journey.at then
+    return
+  end
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine(FLY_ON_COLOR .. "[SmartFlight]|r Talking to this flight master flies you on to " ..
+      tostring(ns.NextStop(journey)) .. ". Hold Shift while you talk to stay.", 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
 -- At a stop of a split trip started with the Go button: buy the next ticket. A trip started with a
 -- click on the map may only be a flight to the stop itself, so it never flies on by itself.
 local function AutoFly(origin)
@@ -379,6 +434,12 @@ local function ScanTaxiMap()
 
   if not currentOrigin or not side then
     return
+  end
+
+  -- Remember who this flight master is, to recognise them before their map opens (fly-on warning).
+  local npc = ns.NpcID(SafeGUID("npc"))
+  if npc then
+    SmartFlightDB.flightMasters[npc] = currentOrigin
   end
 
   local factor = ns.ObserveDiscount(side, currentOrigin, livePrices)
@@ -670,6 +731,10 @@ frame:SetScript("OnEvent", function(_, event, arg1)
     offer = nil
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
+    end
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then
+    if SmartFlightDB and ns.FlyOnJourney(time()) then
+      C_Timer.After(0, AddFlyOnWarning)
     end
   elseif event == "PLAYER_CONTROL_GAINED" then
     if SmartFlightCharDB and SmartFlightCharDB.flight then
