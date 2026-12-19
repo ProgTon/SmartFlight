@@ -108,6 +108,16 @@ Forever client's `Creature`/`CreatureDifficulty` tables (wago.tools) only hold a
 creatures and nothing links a flight master NPC to a taxi node. Add factions by hand when known
 (e.g. from in-game `/sf debug` observations); until then, discounts seen at each flight master cover it.
 
+## Ideas (written down, not approved to build)
+
+Anton's ideas from the "SmartFlight / Ideas" thread. An idea here is not a go-ahead: it moves to
+Decisions when Anton asks for it to be built.
+
+| Date | Idea | Notes |
+|---|---|---|
+| 2026-12-19 | **Option to hide SmartFlight's drawings on the flight map** (route line, numbered stops, gold destination, "Next"). | Not in the addon yet: `MapOverlay.lua` (PR #22) always draws. A setting would only skip `ns.ShowRouteOnMap`; the tooltip and the side panel offer stay. |
+| 2026-12-19 | **All settings in the flight map side panel too**, not only in the window's Settings tab. | Today the side panel has only the Cheapest/Fastest button; Fly on at stops, Minimap button and Debug info (and the drawings option above) are only in the window (PR #23). The panel (190 × 196) would need to grow or get a small settings section. |
+
 ## Owner to-do (outside the repos)
 
 Machine setup (VS Code, `deploy.conf`, the API download, the plugin) is in the kit's `PLAN.md`
