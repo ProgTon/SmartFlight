@@ -587,6 +587,15 @@ local function AddSplitLines(mode, best, saved, timeDiff)
   end
 end
 
+local function IsOnPath(list, name)
+  for _, v in ipairs(list) do
+    if v == name then
+      return true
+    end
+  end
+  return false
+end
+
 local function OnTaxiNodeEnter(button)
   if not button or not button.GetID or not currentOrigin or not SmartFlightDB then
     return
@@ -652,6 +661,11 @@ local function OnTaxiNodeEnter(button)
       RefreshTaxiPanel()
     end
     AddSplitLines(mode, best, saved, timeDiff)
+  elseif offer and not IsOnPath(offer.path, dest) then
+    -- No split to this destination: the panel stops offering the last one, unless this is one of
+    -- its own stops (the player may be on the way to click its first stop).
+    offer = nil
+    RefreshTaxiPanel()
   end
 
   if cfg.debugMode then

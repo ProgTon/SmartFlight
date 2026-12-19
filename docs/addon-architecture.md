@@ -119,7 +119,8 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 
 A trip is counted only once it has happened, so clicking a stop never starts anything the
 player didn't mean:
-1. Hovering a destination that shows a split suggestion makes it the offer (see flow step 3).
+1. Hovering a destination that shows a split suggestion makes it the offer (see flow step 3). Hovering a destination
+   with no split clears the offer, unless it is one of the offer's own stops (Anton, 2026-12-19).
 2. Buying a ticket to the offer's first stop (map click or the panel's Go button) starts a `journey` (price paid = live price).
 3. Landing at the stop: `"stop"` → no chat message. The flight map panel shows "Next ticket: …"
    with a **Not continuing** button, the next ticket's tooltip gets a line, and the window shows
