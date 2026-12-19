@@ -207,7 +207,9 @@ that the real client behaves like the stubs.
   with SmartFlight gets no line (the Go tooltip still warned). Secret GUIDs are skipped.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Achievements-window art (wood border, parchment, Statistics background,
-  banners, striped rows, by texture path as in Countless). Left: tab buttons Overview / History /
+  banners, striped rows, by texture path as in Countless). Text on the parchment (trip status, History totals,
+  setting descriptions) sits on dark bands (black, 60%): grey or white text straight on parchment
+  was hard to read in game (2026-12-19). Left: tab buttons Overview / History /
   Settings (`windowTab`), then the flight or trip under way (with "Not continuing"). History:
   filter buttons, a character button (click: next, right-click: previous), a search box
   (`SearchBoxTemplate` if the client has it), the all-time totals for the filter, and the list

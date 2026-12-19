@@ -20,6 +20,9 @@ local ROW_HEIGHT = 22
 local SCROLL_WIDTH = 14
 local TOOLBAR_HEIGHT = 58 -- History: filter buttons, then the totals line
 local GREY = "|cff888888"
+local LIGHT = "|cffd0d0d0" -- descriptions on dark bands
+local DARK = "|cff2e1f0e" -- text straight on parchment
+local BAND_ALPHA = 0.6 -- dark bands behind text on parchment
 local WHITE = "|cffffffff"
 local GREEN = "|cff33ff66"
 local ORANGE = "|cffffaa00"
@@ -220,7 +223,7 @@ function ns.TripStatus()
   if j and not j.at then
     return string.format("On the way to %s%s|r, then %s%s|r.", WHITE, j.to, WHITE, j.finalDestination), false
   end
-  return GREY .. "Not flying.|r", false
+  return LIGHT .. "Not flying.|r", false
 end
 
 -- While the window is open on a flight with a measured time, the Trip text counts down once a
@@ -593,16 +596,26 @@ local function CreateHistoryBar()
   totalsText:SetPoint("TOPLEFT", historyBar, "TOPLEFT", 4, -28)
   totalsText:SetWidth(RIGHT_WIDTH - 16)
   totalsText:SetJustifyH("LEFT")
+  local totalsBand = historyBar:CreateTexture(nil, "BACKGROUND")
+  totalsBand:SetColorTexture(0, 0, 0, BAND_ALPHA)
+  totalsBand:SetPoint("TOPLEFT", totalsText, "TOPLEFT", -4, 4)
+  totalsBand:SetSize(RIGHT_WIDTH - 8, 30)
 end
 
 -- Settings ---------------------------------------------------------------------------------
 
+-- A setting's description under its control, on a dark band behind both (text on the bare
+-- parchment was hard to read in game).
 local function SettingNote(control, text, x)
   local note = settingsPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   note:SetPoint("TOPLEFT", control, "BOTTOMLEFT", x or 0, -4)
-  note:SetWidth(RIGHT_WIDTH - 40)
+  note:SetWidth(RIGHT_WIDTH - 40 - (x or 0))
   note:SetJustifyH("LEFT")
-  note:SetText(GREY .. text .. "|r")
+  note:SetText(LIGHT .. text .. "|r")
+  local band = settingsPanel:CreateTexture(nil, "BACKGROUND")
+  band:SetColorTexture(0, 0, 0, BAND_ALPHA)
+  band:SetPoint("TOPLEFT", control, "TOPLEFT", -6, 5)
+  band:SetPoint("BOTTOMRIGHT", note, "BOTTOMRIGHT", 6, -6)
   return note
 end
 
@@ -721,12 +734,6 @@ local function DecorateWindow()
   parchment:SetWidth(LEFT_WIDTH)
   parchment:SetPoint("TOPLEFT", window, "TOPLEFT", INSET, -TOP)
   parchment:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", INSET, INSET)
-  -- The SmartFlight logo, faint, at the bottom of the parchment.
-  local logo = window:CreateTexture(nil, "ARTWORK", nil, 1)
-  logo:SetTexture("Interface\\AddOns\\SmartFlight\\logo")
-  logo:SetSize(96, 96)
-  logo:SetAlpha(0.35)
-  logo:SetPoint("BOTTOM", parchment, "BOTTOM", 0, 12)
 
   local stats = Art(window, "ARTWORK", "StatsBackground")
   stats:SetPoint("TOPLEFT", window, "TOPLEFT", RIGHT_X, -TOP)
@@ -821,6 +828,10 @@ local function CreateWindow()
   local tripTitle = window:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   tripTitle:SetPoint("TOPLEFT", window, "TOPLEFT", INSET + 12, -tripTop)
   tripTitle:SetText("Trip")
+  local tripBand = window:CreateTexture(nil, "ARTWORK", nil, 2)
+  tripBand:SetColorTexture(0, 0, 0, BAND_ALPHA)
+  tripBand:SetPoint("TOPLEFT", window, "TOPLEFT", INSET + 6, -tripTop + 6)
+  tripBand:SetSize(LEFT_WIDTH - 12, 108)
   tripText = window:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   tripText:SetPoint("TOPLEFT", tripTitle, "BOTTOMLEFT", 0, -6)
   tripText:SetWidth(LEFT_WIDTH - 24)
@@ -903,7 +914,7 @@ function ns.RefreshWindow()
   if tab ~= "settings" then
     RenderList()
   end
-  emptyText:SetText(empty ~= "" and (GREY .. empty .. "|r") or "")
+  emptyText:SetText(empty ~= "" and (DARK .. empty .. "|r") or "")
 
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Suggest: Fastest" or "Suggest: Cheapest")
   debugCheck:SetChecked(cfg.debugMode and true or false)
