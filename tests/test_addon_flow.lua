@@ -905,7 +905,10 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
   go = textShown("Go to Darkshire")
   tooltip = {}
   go.scripts.OnEnter(go)
-  eq(tooltipHas("Fly on at stops is on: at Darkshire"), true, "warning on Go")
+  eq(tooltipHas("Fly to Darkshire"), true, "Go: where it flies")
+  eq(tooltipHas("Then on to Ironforge via Sentinel Hill > Stormwind, a new ticket at each stop."), true, "Go: the rest")
+  eq(tooltipHas("Fly on at stops is on"), true, "Go: the setting")
+  eq(tooltipHas("To stay at a stop, hold Shift while you talk to the flight master."), true, "Go: how to stay")
   fire("TAXIMAP_CLOSED")
   UnitGUID = nil
 
