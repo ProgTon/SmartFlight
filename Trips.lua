@@ -53,6 +53,28 @@ function ns.NextStop(j)
   return pos and j.path[pos + 1] or nil
 end
 
+-- The NPC ID in a creature's GUID ("Creature-0-1-2-3-<npcID>-<spawn>"), or nil.
+function ns.NpcID(guid)
+  if type(guid) ~= "string" then
+    return nil
+  end
+  local kind, id = string.match(guid, "^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+  if kind == "Creature" then
+    return tonumber(id)
+  end
+  return nil
+end
+
+-- The journey that flies on by itself when the map opens at its stop (Fly on at stops is on and
+-- the trip was started or continued with Go), while the player is at that stop; else nil.
+function ns.FlyOnJourney(now)
+  local j = ns.PendingJourney(now)
+  if j and j.autoFly and SmartFlightDB.settings.autoFly then
+    return j
+  end
+  return nil
+end
+
 function ns.DropJourney()
   SmartFlightCharDB.journey = nil
 end

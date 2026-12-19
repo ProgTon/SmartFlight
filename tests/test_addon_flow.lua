@@ -699,6 +699,46 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
   runTimers()
   fire("TAXIMAP_CLOSED")
 
+  -- The fly-on warning: on the Go button, and on the stop's flight master (recognised from an
+  -- earlier visit, by the NPC ID in its GUID) before talking to them.
+  local units = { npc = "Creature-0-1-0-1-352-00001", mouseover = "Creature-0-1-0-1-352-00002" }
+  UnitGUID = function(unit)
+    return units[unit]
+  end
+  startTrip()
+  setMap(stopMap)
+  shift = true
+  fire("TAXIMAP_OPENED") -- this visit teaches SmartFlight who Darkshire's flight master is
+  runTimers()
+  shift = false
+  eq(SmartFlightDB.flightMasters[352], "Darkshire", "flight master remembered")
+  fire("TAXIMAP_CLOSED")
+  GameTooltip:Show()
+  tooltip = {}
+  fire("UPDATE_MOUSEOVER_UNIT")
+  runTimers()
+  eq(tooltipHas("Talking to this flight master flies you on to Sentinel Hill"), true, "warning on the flight master")
+  units.mouseover = "Creature-0-1-0-1-999-00003"
+  tooltip = {}
+  fire("UPDATE_MOUSEOVER_UNIT")
+  runTimers()
+  eq(tooltipHas("flies you on"), false, "not on another NPC")
+  units.mouseover = "Player-6949-02AD118C"
+  fire("UPDATE_MOUSEOVER_UNIT")
+  runTimers()
+  eq(tooltipHas("flies you on"), false, "not on a player")
+  SmartFlightCharDB.journey = nil
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  go = textShown("Go to Darkshire")
+  tooltip = {}
+  go.scripts.OnEnter(go)
+  eq(tooltipHas("Fly on at stops is on: at Darkshire"), true, "warning on Go")
+  fire("TAXIMAP_CLOSED")
+  UnitGUID = nil
+
   -- Setting off: stays.
   startTrip()
   SmartFlightDB.settings.autoFly = false

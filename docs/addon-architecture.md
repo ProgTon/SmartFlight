@@ -61,6 +61,7 @@ overwrite measured data.
 |---|---|---|
 | `SmartFlightDB.version` | account | `2` |
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts; route search uses it only for single flight paths) |
+| `SmartFlightDB.flightMasters[npcID]` | account | flight master node name, learned from `UnitGUID("npc")` when its map opens (for the fly-on warning on its tooltip) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
 | `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
@@ -186,6 +187,13 @@ that the real client behaves like the stubs.
   trip's saving uses the real price, and gives up otherwise. A trip started with a click on the
   map never flies on by itself: the player may only have wanted to go to the stop (hovering the
   offer's first stop keeps the offer, so the click looks the same as choosing the split).
+  **Warnings:** the Go button's tooltip says the trip will fly on at its stops (or, with the
+  setting off, that the player buys each next ticket). At the stop, the flight master's own
+  tooltip gets a line ("Talking to this flight master flies you on to X. Hold Shift …"): on
+  `UPDATE_MOUSEOVER_UNIT`, one frame later (after the game fills the tooltip), if the NPC ID in
+  `UnitGUID("mouseover")` is the flight master of the stop in `flightMasters`. That table learns
+  each flight master from `UnitGUID("npc")` when its map opens, so a flight master never visited
+  with SmartFlight gets no line (the Go tooltip still warned). Secret GUIDs are skipped.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
   (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
   with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever

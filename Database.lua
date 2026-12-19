@@ -199,6 +199,9 @@ function ns.InitDB()
   if type(db.routes) ~= "table" then
     db.routes = {}
   end
+  if type(db.flightMasters) ~= "table" then
+    db.flightMasters = {} -- [NPC ID] = flight master node name, seen when its map opened
+  end
   if type(db.standingDiscount) ~= "table" then
     db.standingDiscount = {}
   end
