@@ -30,6 +30,8 @@ much time it costs.
 | 2026-12-17 | **The split on the table** (Anton): the last split hovered is shown in the flight map panel with a **Go to <stop>** button and drawn on the map (line, numbered stops, gold destination). One offer per map; hovering its first stop keeps it. Replaces remembering routes per first stop. |
 | 2026-12-17 | **Fly on at stops** (Anton, like RestedXP's auto-flight): at a stop of a split trip, opening the map buys the next ticket. Setting `autoFly`, on by default; holding Shift while talking to the flight master skips it. Only for trips whose ticket was bought with the **Go** button (review 2026-12-17: a click on the first stop can be a plain flight there, and flying on bought a ticket the player didn't want). |
 | 2026-12-17 | **Keep every flight, and redesign the window** (Anton: "see all flights ever taken, but not in a long list rendered from the start"). Compact log without a practical limit (cap 50,000); window in the Countless/Achievements look with tabs Overview / History / Settings; History draws reused rows over the whole log, by month, with filters, character and search; split trips open to their legs. Proposal: https://claude.ai/artifact/JGHvaHUbffPKjozXLVSVGg |
+| 2026-12-19 | **Option to hide SmartFlight's drawings on the flight map** (Anton, from the Ideas list). A setting turns off the route line, numbered stops, gold destination and "Next"; the tooltip and the side panel offer stay. |
+| 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: Cheapest/Fastest, Fly on at stops, Minimap button, Debug info and the drawings option. |
 
 ## Open questions
 
@@ -115,8 +117,7 @@ Decisions when Anton asks for it to be built.
 
 | Date | Idea | Notes |
 |---|---|---|
-| 2026-12-19 | **Option to hide SmartFlight's drawings on the flight map** (route line, numbered stops, gold destination, "Next"). | Not in the addon yet: `MapOverlay.lua` (PR #22) always draws. A setting would only skip `ns.ShowRouteOnMap`; the tooltip and the side panel offer stay. |
-| 2026-12-19 | **All settings in the flight map side panel too**, not only in the window's Settings tab. | Today the side panel has only the Cheapest/Fastest button; Fly on at stops, Minimap button and Debug info (and the drawings option above) are only in the window (PR #23). The panel (190 × 196) would need to grow or get a small settings section. |
+| | _None open._ | |
 
 ## Owner to-do (outside the repos)
 
