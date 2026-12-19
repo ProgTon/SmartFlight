@@ -14,7 +14,7 @@ All notable changes to **SmartFlight** are documented in this file.
   - **History**: every flight by month (click a month to open or close it), filters (**All**, **Split tickets**, **Direct**), a character button and a search box for flight master or character names. Click a split-ticket trip to see its flights. Hover a row for the details.
   - **Overview**: all-time totals, this month and last month, your most flown routes and most visited flight masters, and flights per character.
   - **Settings**: each setting with a line on what it does.
-- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of a split trip you started with the **Go** button, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay. A trip started by clicking the stop on the map never flies on by itself.
+- **Fly on at stops** (on by default, in the window's settings): when you talk to the flight master at a stop of a split trip you started with the **Go** button, SmartFlight buys the next ticket for you. Hold Shift while talking to the flight master to stay. A trip started by clicking the stop on the map never flies on by itself. The **Go** button's tooltip says so, and at the stop the flight master's tooltip warns that talking to them flies you on (for flight masters you've opened the map at before with SmartFlight).
 
 ### Fixed
 
