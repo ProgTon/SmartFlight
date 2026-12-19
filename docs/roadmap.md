@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-17 (accuracy fixes: rounding, shared flight masters, per-character multi-stop prices).
+question is answered. Last updated: 2026-12-19 (review: answered questions closed, status after 0.8.0, superseded decisions marked).
 
 ## Goal
 
@@ -14,7 +14,7 @@ much time it costs.
 | Date | Decision |
 |---|---|
 | 2026-12-13 | **Flights only.** Remove boats, zeppelins, Deeprun Tram and walks (data, settings, toggles, `/sf` commands, panel checkboxes). |
-| 2026-12-13 | **Fastest mode stays** (may be revisited after the analysis below). |
+| 2026-12-13 | **Fastest mode stays.** Confirmed by open question 3 (2026-12-14): it finds faster routes. |
 | 2026-12-14 | **Built-in flight times come from InFlight** (MIT, https://github.com/LudiusMaximus/InFlight). Ship its copyright notice and license text in `THIRD-PARTY-NOTICES.md`. |
 | 2026-12-14 | **Measured times always win.** Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
@@ -22,33 +22,25 @@ much time it costs.
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
 | 2026-12-14 | **Frequent Flier = 50% cheaper and 20% faster** (spell 1225490 in the Forever client data: "You receive a 50% discount on all flight paths, and your flight path mount flies 20% faster"). Prices and times are stored without it and applied per character. |
 | 2026-12-14 | **Reputation discounts are applied per flight master** using the step order in "Price model" below, and corrected by what's seen in game. |
+| 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. ~~Last 20 of each kind, account-wide.~~ Replaced by "Keep every flight" (2026-12-17). |
 | 2026-12-16 | **The game charges the sum of the segment prices along the route it flies** (confirmed in game: Thelsamar → Southshore 5s 94c = (330 + 330) × 0.9 via Menethil Harbor; via Ironforge as split tickets 99c + 2s 97c). Splitting along the game's own route saves nothing; savings come from a cheaper chain of flight masters. Older versions' "split on every trip" were guessed or zero prices. |
 | 2026-12-16 | **Remove the "Split tickets" checkbox and `/sf split`.** Meant to switch off stops along the game's own route, which never save money; it had become an off switch for the main feature. |
 | 2026-12-16 | **At a flight master never visited, estimate the discount from those seen elsewhere** (marked est.) instead of assuming full price. |
-| 2026-12-17 | **Accuracy fixes, no new features** (Anton): ignore split savings under 1c per ticket (rounding); unvisited shared flight masters (both factions fly there) borrow discounts only from other shared ones; multi-stop list prices are per character, single flight paths stay account-wide. Next candidates from the same review: cache the route search per map open (hover cost) and check in game whether reputation and Frequent Flier multiply and how the game rounds. |
+| 2026-12-17 | **Accuracy fixes, no new features** (Anton): ignore split savings under 1c per ticket (rounding); unvisited shared flight masters (both factions fly there) borrow discounts only from other shared ones; multi-stop list prices are per character, single flight paths stay account-wide. Next candidates from the same review: check in game whether reputation and Frequent Flier multiply and how the game rounds (open question 4). Caching the route search was dropped: 0.33 ms per hover, measured offline the same day. |
 | 2026-12-17 | **The split on the table** (Anton): the last split hovered is shown in the flight map panel with a **Go to <stop>** button and drawn on the map (line, numbered stops, gold destination). One offer per map; hovering its first stop keeps it. Replaces remembering routes per first stop. |
 | 2026-12-17 | **Fly on at stops** (Anton, like RestedXP's auto-flight): at a stop of a split trip, opening the map buys the next ticket. Setting `autoFly`, on by default; holding Shift while talking to the flight master skips it. Only for trips whose ticket was bought with the **Go** button (review 2026-12-17: a click on the first stop can be a plain flight there, and flying on bought a ticket the player didn't want). |
-| 2026-12-15 | **Log every flight, not only split-ticket trips.** The window has one list with a filter (All / Split tickets / Direct flights); a split trip is one line; totals follow the filter. Last 20 of each kind, account-wide. |
 | 2026-12-17 | **Keep every flight, and redesign the window** (Anton: "see all flights ever taken, but not in a long list rendered from the start"). Compact log without a practical limit (cap 50,000); window in the Countless/Achievements look with tabs Overview / History / Settings; History draws reused rows over the whole log, by month, with filters, character and search; split trips open to their legs. Proposal: https://claude.ai/artifact/JGHvaHUbffPKjozXLVSVGg |
 
 ## Open questions
 
 1. **Price data source.** ✅ Answered 2026-12-14: https://wago.tools/db2/TaxiPath has WoW Forever
    builds (newest seen: `1.60.1.71346`) with `FromTaxiNode`, `ToTaxiNode` and `Cost` (copper) per
-   direct flight path. Next: get `TaxiPath` and `TaxiNodes` (IDs → names) for that build, and
-   generate built-in segment prices. These are base prices; reputation discounts still apply in game.
-2. ✅ Answered 2026-12-16: yes, along the route it flies, which isn't always the cheapest
-   (Thelsamar → Southshore via Menethil Harbor). **Is the game's multi-stop price the sum of the segment prices along the route it picks?**
-   If so, split tickets win when the game picks a pricier route, and segment prices would let
-   SmartFlight compute every price. Verify against collected prices:
-   `lua5.1 tools/check_prices.lua <SavedVariables/SmartFlight.lua>` compares every seen multi-stop
-   list price with the segment sums along the cheapest route and the route with fewest stops.
-   The 0.7.0 built-in costs can't answer this: most were estimates. Only the three Stormwind prices
-   that look seen in game (Ironforge 45, Darkshire 297, Menethil Harbor 342, all × 0.9) match, and
-   they match both routes. If the game always picks the cheapest route, split tickets only save
-   money where discounts differ between flight masters; if it picks fewest stops (or shortest
-   distance), they also save where a longer chain is cheaper (e.g. Booty Bay → Ironforge: 680 in
-   2 legs vs 600 in 4).
+   direct flight path. Done: built-in segment prices are generated into `SmartFlight_Prices.lua`.
+   These are base prices; reputation discounts still apply in game.
+2. **Is a multi-stop price the sum of the segment prices along the game's route?** ✅ Answered
+   2026-12-16: yes, along the route the game flies, which isn't always the cheapest (Thelsamar →
+   Southshore via Menethil Harbor). See decisions. `tools/check_prices.lua` still compares
+   collected prices with segment sums.
 3. **Does fastest mode ever find anything?** ✅ Answered 2026-12-14: yes. With the InFlight times
    and 15 s per stop, a stop beats the game's route for 36/479 Horde and 46/450 Alliance routes
    (e.g. Astranaar → Talrendis Point → Ratchet saves 10 min). Some wins may exist only because the
@@ -61,9 +53,8 @@ much time it costs.
 Facts:
 - The game charges for a flight at the flight master where the ticket is bought. Base prices per
   direct path (one segment) are in the client's `TaxiPath` table.
-- Evidence from v0.7.0 data suggests a multi-stop flight costs the **sum of the segment prices
-  along the route the game picks**, times the discount (Stormwind→Menethil 342 = (50 + 330) × 0.9).
-  To verify in game (open question 2).
+- A multi-stop flight costs the **sum of the segment prices along the route the game flies**,
+  times the discount (confirmed in game 2026-12-16, see decisions).
 - Discounts: reputation with the flight master's faction (believed: Friendly 5%, Honored 10%,
   Revered 15%, Exalted 20%; unverified for Forever) and Frequent Flier (50%). Whether they
   multiply or add is unverified.
@@ -103,32 +94,24 @@ The debug tooltip shows which step was used for each leg.
 - The game only routes through flight masters the character knows, so built-in game-route times
   can differ per character; measured times are the reliable ones.
 
-## Phase 7 (addon code): written, needs in-game testing
+## Status and next
 
-Branch `feat/split-tickets-v2` (built on the owner's `wip/local-changes`). Done: the decisions and
-price/time models above; namespace `ns` instead of globals; built-in prices generated into
-`SmartFlight_Prices.lua`; `3242` → Tainted Foothills; SavedVariables v2 with migration (see
-`docs/addon-architecture.md`); `hooksecurefunc` hooks; savings counted on arrival; landing via
-`PLAYER_CONTROL_GAINED`; panel with `BackdropTemplate`; flights only; tests; LF line endings
-(`.gitattributes`).
-
-Next: test in game with the checklist in PR #6, then answer open questions 2 (with
-`tools/check_prices.lua`) and 4 (debug tooltip).
+- **0.8.0 released 2026-12-16** with the price and time models above (the former phase 7 stack,
+  PRs #6–#12, #16, #19).
+- **Open stack, needs in-game testing:** #21 (split accuracy) → #22 (split on the map, Go button,
+  fly on at stops) → #23 (keep every flight, window with tabs). The checks run through the kit's
+  KitProbe addon (`/probe`, kit PR #25).
+- **Next:** open question 4 (how discounts combine, and how the game rounds), in game.
 
 Flight master factions (`tools/node_factions.csv`) **can't be generated from client data**: the
 Forever client's `Creature`/`CreatureDifficulty` tables (wago.tools) only hold a few hundred
 creatures and nothing links a flight master NPC to a taxi node. Add factions by hand when known
 (e.g. from in-game `/sf debug` observations); until then, discounts seen at each flight master cover it.
 
-Follow-ups done (stacked on PR #6): `logo.tga` saved as 32-bit uncompressed; the timed flight is
-kept across `/reload` (`SmartFlightCharDB.flight`).
-
 ## Owner to-do (outside the repos)
 
-- [ ] Check wago.tools for Forever price data (open question 1).
-- [ ] VS Code: install Lua by sumneko, disable LuaHelper for SmartFlight.
-- [ ] Create `~/.config/wow-addon-kit/deploy.conf` (see kit README) and retire `sync.sh`.
-- [ ] Run `flavors/forever/update-api.sh` in `~/repos/wow-addon-kit`.
-- [ ] Phase 2: install the WoW Addon API Agents plugin in Claude Code and try it on SmartFlight.
+Machine setup (VS Code, `deploy.conf`, the API download, the plugin) is in the kit's `PLAN.md`
+checklist, not repeated here.
+
 - [ ] After the next release tag: check the CurseForge ZIP contents and changelog, and that the
       GitHub release was created.
