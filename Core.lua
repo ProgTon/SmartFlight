@@ -224,15 +224,29 @@ local function ShowGoTooltip(button)
     return
   end
   local journey = JourneyHere()
-  local final = journey and journey.finalDestination or (offer and offer.finalDestination)
+  local path = journey and journey.path or (offer and offer.path) or {}
+  local final = path[#path]
+  -- The stops after the one this ticket goes to.
+  local later, after = {}, false
+  for i = 1, #path - 1 do
+    if after then
+      later[#later + 1] = path[i]
+    end
+    after = after or path[i] == target
+  end
   GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
-  GameTooltip:AddLine("Buy the ticket to " .. target)
-  if target ~= final then
+  GameTooltip:AddLine("Fly to " .. target)
+  if target ~= final and final then
+    GameTooltip:AddLine("Then on to " .. final .. (#later > 0 and (" via " .. table.concat(later, " > ")) or "") ..
+        ", a new ticket at each stop.", 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
     if SmartFlightDB.settings.autoFly then
-      GameTooltip:AddLine("Fly on at stops is on: at " .. target .. " and any later stop, talking to the " ..
-          "flight master buys the next ticket and you fly on. Hold Shift while you talk to stay.", 1, 1, 1, true)
+      GameTooltip:AddLine("Fly on at stops is on", 0.2, 1, 0.4)
+      GameTooltip:AddLine("When you talk to the flight master at a stop, SmartFlight buys the next ticket " ..
+          "and you take off.", 1, 1, 1, true)
+      GameTooltip:AddLine("To stay at a stop, hold Shift while you talk to the flight master.", 1, 0.82, 0, true)
     else
-      GameTooltip:AddLine("At " .. target .. ", talk to the flight master and buy the next ticket.", 1, 1, 1, true)
+      GameTooltip:AddLine("At each stop, talk to the flight master and click Go again.", 1, 1, 1, true)
     end
   end
   GameTooltip:Show()
