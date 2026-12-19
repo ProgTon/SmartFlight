@@ -44,7 +44,7 @@ local FILTERS = {
 
 local window, tripText, dropButton, tabButtons, filterButtons, charButton, searchBox, totalsText
 local historyBar, listFrame, slider, settingsPanel, emptyText
-local modeButton, debugCheck, minimapCheck, autoFlyCheck
+local modeButton, debugCheck, minimapCheck, autoFlyCheck, drawingsCheck
 local lines = {} -- the reused list rows
 local visibleRows = 1 -- how many rows fit in the list (set when it's laid out)
 local rows = {} -- what the list shows: rows from ns.HistoryRows or OverviewRows
@@ -628,10 +628,19 @@ local function CreateSettings()
   local autoFlyNote = SettingNote(autoFlyCheck, "On a split-ticket trip started with the Go button, buy the " ..
       "next ticket as soon as you talk to the flight master at a stop. Hold Shift while talking to skip it.", 24)
 
+  drawingsCheck = ns.CreateCheck(settingsPanel, "Draw routes on the flight map", function(checked)
+    SmartFlightDB.settings.mapDrawings = checked
+    ns.RefreshUI()
+  end)
+  drawingsCheck:SetPoint("TOPLEFT", autoFlyNote, "BOTTOMLEFT", -24, -16)
+  local drawingsNote = SettingNote(drawingsCheck, "The split's route as a line with rings on its stops, and the " ..
+      "rest of a trip under way. Off: only the tooltips and the panel beside the map.", 24)
+
   minimapCheck = ns.CreateCheck(settingsPanel, "Minimap button", function(checked)
     ns.SetMinimapButtonShown(checked)
+    ns.RefreshUI()
   end)
-  minimapCheck:SetPoint("TOPLEFT", autoFlyNote, "BOTTOMLEFT", -24, -16)
+  minimapCheck:SetPoint("TOPLEFT", drawingsNote, "BOTTOMLEFT", -24, -16)
   minimapCheck.note = SettingNote(minimapCheck, "Open this window from the minimap.", 24)
 
   debugCheck = ns.CreateCheck(settingsPanel, "Debug info", function(checked)
@@ -899,6 +908,7 @@ function ns.RefreshWindow()
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Suggest: Fastest" or "Suggest: Cheapest")
   debugCheck:SetChecked(cfg.debugMode and true or false)
   autoFlyCheck:SetChecked(cfg.autoFly and true or false)
+  drawingsCheck:SetChecked(cfg.mapDrawings and true or false)
   -- Only when LibDBIcon is loaded (it comes with the packaged release).
   local hasMinimap = ns.HasMinimapButton and ns.HasMinimapButton()
   minimapCheck:SetShown(hasMinimap and true or false)
