@@ -175,10 +175,12 @@ local function RefreshTaxiPanel()
       text = text .. "\n|cffaaaaaatoward " .. journey.finalDestination .. "|r"
     end
     hintLabel:SetText(text)
+    dropButton:SetText("Not continuing")
     dropButton:Show()
   elseif offer then
     hintLabel:SetText(OfferText(offer))
-    dropButton:Hide()
+    dropButton:SetText("Clear")
+    dropButton:Show()
   else
     hintLabel:SetText("|cffaaaaaaHover a destination to look for a cheaper split.|r")
     dropButton:Hide()
@@ -283,8 +285,13 @@ local function EnsureTaxiPanel()
     GameTooltip:Hide()
   end)
 
+  -- "Not continuing" during a trip at its stop; "Clear" for the split on the table.
   dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
-    ns.DropJourney()
+    if JourneyHere() then
+      ns.DropJourney()
+    else
+      offer = nil
+    end
     ns.RefreshUI()
   end)
   dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -138)

@@ -604,6 +604,13 @@ test("hovering a destination with no split clears the panel's split, except on i
   hover(6)
   eq(textShown("Split to |cffffffffIronforge|r"), nil, "cleared on a destination with no split")
   eq(textShown("Hover a destination") ~= nil, true, "back to the hint")
+  -- The Clear button empties the panel and the map by hand.
+  hover(2)
+  local clear = textShown("Clear")
+  eq(clear ~= nil and clear.shown, true, "Clear shown with a split on the table")
+  clear.scripts.OnClick(clear)
+  eq(textShown("Split to |cffffffffIronforge|r"), nil, "cleared")
+  eq(textShown("Hover a destination") ~= nil, true, "back to the hint")
   fire("TAXIMAP_CLOSED")
 end)
 

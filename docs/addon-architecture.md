@@ -170,7 +170,7 @@ that the real client behaves like the stubs.
   discount.
 - **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button; the next
   ticket of a trip under way with a "Not continuing" button, else the offer (destination, stops,
-  saving, time difference), else a hint to hover a destination; a **Go to <stop>** button that
+  saving, time difference; the same button reads "Clear" and drops the offer), else a hint to hover a destination; a **Go to <stop>** button that
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
   `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
   (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
