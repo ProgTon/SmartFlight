@@ -614,6 +614,42 @@ test("hovering a destination with no split clears the panel's split, except on i
   fire("TAXIMAP_CLOSED")
 end)
 
+test("Shift-click on a destination with a split takes the split, like Go", function()
+  SmartFlightCharDB.journey = nil
+  local shift = false
+  IsShiftKeyDown = function()
+    return shift
+  end
+  setMap({ { "Booty Bay", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 612 }, { "Stormwind", "REACHABLE", 567 },
+    { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  local before = #frames
+  local node = button(2)
+  node.IsMouseOver = function()
+    return true
+  end
+  tooltip = {}
+  hooks.TaxiNodeOnButtonEnter(node)
+  eq(tooltipHas("Shift-click: take the split (like Go)"), true, "hint in the tooltip")
+  eq(#frames, before, "no layer without Shift")
+  shift = true
+  fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+  local layer = frames[#frames]
+  eq(#frames, before + 1, "layer made")
+  eq(layer.shown, true, "layer over the node")
+  layer.scripts.OnClick(layer)
+  eq(layer.shown, false, "layer gone after the click")
+  fly(175)
+  eq(SmartFlightCharDB.journey and SmartFlightCharDB.journey.to, "Darkshire", "flew to the first stop")
+  eq(SmartFlightCharDB.journey.autoFly, true, "counts as Go: flies on at the stops")
+  shift = false
+  fire("MODIFIER_STATE_CHANGED", "LSHIFT", 0)
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  IsShiftKeyDown = nil
+end)
+
 test("the split on the table: side panel, map route and Go button", function()
   SmartFlightCharDB.journey = nil
   local drawn

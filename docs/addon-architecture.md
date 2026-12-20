@@ -181,6 +181,14 @@ that the real client behaves like the stubs.
   Shift was held).
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
   Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
+- **Shift-click a split destination** (= Go): the game buys the direct ticket on any click of a
+  node (it calls `TakeTaxiNode` itself), so it can't be caught after the fact. While Shift is
+  held (`MODIFIER_STATE_CHANGED`, or already held on hover) over the node whose destination is
+  the panel's split, a SmartFlight button (`FULLSCREEN` strata, `SetAllPoints` on the node) covers
+  it and takes the click: it buys the offer's first ticket through `BuyWhenPriced`, as Go does
+  (so Fly on at stops applies). Its `OnEnter` calls `TaxiNodeOnButtonEnter(node)` to show the
+  node's tooltip again; releasing Shift or leaving hides it. The split tooltip says
+  "Shift-click: take the split (like Go)".
 - **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
   (within the trip window) whose ticket was bought with the **Go** button (`journey.autoFly`), and
   Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the

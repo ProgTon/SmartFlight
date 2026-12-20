@@ -11,6 +11,7 @@ frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 
 local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
@@ -561,6 +562,49 @@ local function AddSplitLines(mode, best, saved, timeDiff)
   end
 end
 
+-- Shift-click on a destination with a split takes the split, as Go does. The game buys the direct
+-- ticket as soon as a node is clicked, so while Shift is held over such a node, SmartFlight puts
+-- its own button on top of it to take that click.
+local shiftLayer -- the button over the node
+local splitNode -- the node button under the mouse whose destination has the panel's split
+
+local function HideShiftLayer()
+  if shiftLayer then
+    shiftLayer:Hide()
+  end
+end
+
+local function ShowShiftLayer()
+  if not splitNode or not offer or offer.finalDestination ~= nodeNames[splitNode:GetID()] then
+    return
+  end
+  if not shiftLayer then
+    shiftLayer = CreateFrame("Button", nil, TaxiFrame)
+    shiftLayer:SetFrameStrata("FULLSCREEN")
+    shiftLayer:SetScript("OnClick", function(self)
+      self:Hide()
+      local target = offer and offer.path[1] == currentOrigin and offer.path[2]
+      if target and reachable[target] then
+        ns.BuyWhenPriced(currentOrigin, target, 0)
+      end
+    end)
+    -- The node lost the mouse to this button: show its tooltip again (our hook adds our lines).
+    shiftLayer:SetScript("OnEnter", function(self)
+      if self.node and TaxiNodeOnButtonEnter then
+        TaxiNodeOnButtonEnter(self.node)
+      end
+    end)
+    shiftLayer:SetScript("OnLeave", function(self)
+      GameTooltip:Hide()
+      self:Hide()
+    end)
+  end
+  shiftLayer.node = splitNode
+  shiftLayer:ClearAllPoints()
+  shiftLayer:SetAllPoints(splitNode)
+  shiftLayer:Show()
+end
+
 local function IsOnPath(list, name)
   for _, v in ipairs(list) do
     if v == name then
@@ -576,6 +620,7 @@ local function OnTaxiNodeEnter(button)
   end
   local index = button:GetID()
   nodeButtons[index] = button
+  splitNode = nil
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -635,6 +680,13 @@ local function OnTaxiNodeEnter(button)
       RefreshTaxiPanel()
     end
     AddSplitLines(mode, best, saved, timeDiff)
+    if offer and offer.finalDestination == dest then
+      GameTooltip:AddLine("  |cffaaaaaaShift-click: take the split (like Go)|r")
+      splitNode = button
+      if IsShiftKeyDown and IsShiftKeyDown() then
+        ShowShiftLayer()
+      end
+    end
   elseif offer and not IsOnPath(offer.path, dest) then
     -- No split to this destination: the panel stops offering the last one, unless this is one of
     -- its own stops (the player may be on the way to click its first stop).
@@ -745,7 +797,7 @@ end
 -- Events and hooks
 -------------------------------------------------------------------------------
 
-frame:SetScript("OnEvent", function(_, event, arg1)
+frame:SetScript("OnEvent", function(_, event, arg1, arg2)
   if event == "ADDON_LOADED" and arg1 == addonName then
     local migrated = ns.InitDB()
     if ns.InitBroker then
@@ -764,8 +816,18 @@ frame:SetScript("OnEvent", function(_, event, arg1)
   elseif event == "TAXIMAP_CLOSED" then
     mapOpen = false
     offer = nil
+    splitNode = nil
+    HideShiftLayer()
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
+    end
+  elseif event == "MODIFIER_STATE_CHANGED" then
+    if arg1 == "LSHIFT" or arg1 == "RSHIFT" then
+      if arg2 == 1 and mapOpen and splitNode and splitNode.IsMouseOver and splitNode:IsMouseOver() then
+        ShowShiftLayer()
+      elseif arg2 == 0 then
+        HideShiftLayer()
+      end
     end
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
     if SmartFlightDB and ns.FlyOnJourney(time()) then
