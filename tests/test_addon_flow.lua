@@ -304,8 +304,9 @@ end)
 test("real prices: splits through flight masters never visited (seen in game 2026-12-16)", function()
   -- Built-in segment prices from SmartFlight_Prices.lua; live prices as the game showed them
   -- (10% discount). Thelsamar and Ironforge maps were never opened in this test.
-  local routes, discounts = SmartFlightDB.routes, SmartFlightCharDB.discounts -- restored at the end
-  SmartFlightDB.routes = {}
+  local routes, discounts, listPrices = SmartFlightDB.routes, SmartFlightCharDB.discounts,
+    SmartFlightCharDB.listPrices -- restored at the end
+  SmartFlightDB.routes, SmartFlightCharDB.listPrices = {}, {}
   SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
   setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Darkshire", "REACHABLE", 639 }, { "Thelsamar", "REACHABLE", 99 },
     { "Ironforge", "REACHABLE", 297 }, { "Stormwind", "REACHABLE", 342 }, { "Southshore", "REACHABLE", 297 } })
@@ -322,7 +323,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
   hover(2)
   eq(tooltipHas("Stop at: |cffffffffIronforge|r"), true, "Thelsamar > Southshore via Ironforge")
   eq(tooltipHas("(save 1s 98c)"), true, "the saving seen in game")
-  SmartFlightDB.routes, SmartFlightCharDB.discounts = routes, discounts
+  SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
 
 test("minimap button and display-addon data", function()

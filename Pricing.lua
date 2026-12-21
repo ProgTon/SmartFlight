@@ -75,11 +75,33 @@ local function Median(values)
   return (values[n / 2] + values[n / 2 + 1]) / 2
 end
 
--- Median of the discounts this character has seen at other flight masters, or nil.
+-- Flight masters at places both factions fly to (Booty Bay, Gadgetzan, Everlook, Cenarion Hold,
+-- ...): both sides have a flight path there in the built-in prices. Their discount can come from
+-- another faction than the faction cities' (which one is unknown), so discounts are only
+-- borrowed within the same group.
+local sharedNodes = nil
+
+function ns.IsSharedNode(node)
+  if not sharedNodes then
+    sharedNodes = {}
+    local a = ns.SegmentPrices and ns.SegmentPrices.Alliance or {}
+    local h = ns.SegmentPrices and ns.SegmentPrices.Horde or {}
+    for name in pairs(a) do
+      if h[name] then
+        sharedNodes[name] = true
+      end
+    end
+  end
+  return sharedNodes[node] or false
+end
+
+-- Median of the discounts this character has seen at other flight masters of the same group
+-- (shared or faction flight masters), or nil.
 local function SeenElsewhere(node)
+  local shared = ns.IsSharedNode(node)
   local values = {}
   for other, factor in pairs(SmartFlightCharDB and SmartFlightCharDB.discounts or {}) do
-    if other ~= node and type(factor) == "number" and factor > 0 then
+    if other ~= node and type(factor) == "number" and factor > 0 and ns.IsSharedNode(other) == shared then
       values[#values + 1] = factor
     end
   end
@@ -89,7 +111,8 @@ end
 -- Reputation price factor at flight master `node`, and where it came from:
 -- "seen" (measured at this flight master), "calibrated" / "builtin" (from the flight master's
 -- faction and the character's standing), "elsewhere" (median of the discounts this character
--- has seen at other flight masters), or "none" (no discount assumed).
+-- has seen at other flight masters of the same group, see ns.IsSharedNode), or "none" (no
+-- discount assumed).
 function ns.ReputationFactor(side, node)
   local seen = SmartFlightCharDB and SmartFlightCharDB.discounts and SmartFlightCharDB.discounts[node]
   if seen then

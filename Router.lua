@@ -90,4 +90,20 @@ function ns.FindRoute(start, goal, opts)
   }
 end
 
+-- Money a split-ticket route saves over the direct ticket, or nil when it saves nothing real.
+-- The game rounds each ticket to whole copper, and SmartFlight rounds its estimates the same way
+-- (or the game rounds down: unverified), so each ticket can be off by under 1c. A route of N tickets
+-- can then look up to N - 1 copper cheaper than the direct ticket when it isn't: only savings of
+-- at least N copper count.
+function ns.SplitSaving(directPrice, route)
+  if not directPrice or not route or route.priceUnknown or #route.path < 3 then
+    return nil
+  end
+  local saved = directPrice - route.totalPrice
+  if saved >= #route.path - 1 then
+    return saved
+  end
+  return nil
+end
+
 return ns

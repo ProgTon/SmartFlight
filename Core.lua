@@ -353,7 +353,7 @@ local function OnTaxiNodeEnter(button)
   local best, isBetter = FindBestRoute(side, dest, mode), false
   if best and #best.path > 2 then
     if mode == "cheapest" then
-      isBetter = directPrice ~= nil and not best.priceUnknown and best.totalPrice < directPrice
+      isBetter = ns.SplitSaving(directPrice, best) ~= nil
     else
       isBetter = directTime ~= nil and not best.timeUnknown and best.totalTime < directTime
     end

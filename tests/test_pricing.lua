@@ -224,6 +224,43 @@ test("a known faction standing wins over discounts seen elsewhere", function()
   eq(src, "builtin", "source")
 end)
 
+test("discounts are only borrowed within the same group (shared or faction flight masters)", function()
+  fresh()
+  -- Booty Bay has a flight path for both factions: a shared flight master.
+  ns.SegmentPrices.Alliance["Booty Bay"] = { Stormwind = 630 }
+  ns.SegmentPrices.Horde["Booty Bay"] = { Orgrimmar = 630 }
+  ns.SegmentPrices.Horde.Gadgetzan = { Orgrimmar = 730 }
+  ns.SegmentPrices.Alliance.Gadgetzan = { Ironforge = 730 }
+  eq(ns.IsSharedNode("Booty Bay"), true, "Booty Bay shared")
+  eq(ns.IsSharedNode("Stormwind"), false, "Stormwind not shared")
+  SmartFlightCharDB.discounts = { Stormwind = 0.9, Darkshire = 0.9, ["Booty Bay"] = 0.8 }
+  local rep, src = ns.ReputationFactor("Alliance", "Ironforge")
+  eq(rep, 0.9, "faction flight master: faction discounts only")
+  eq(src, "elsewhere", "source")
+  rep, src = ns.ReputationFactor("Alliance", "Gadgetzan")
+  eq(rep, 0.8, "shared flight master: shared discounts only")
+  eq(src, "elsewhere", "source")
+  SmartFlightCharDB.discounts = { Stormwind = 0.9 }
+  rep, src = ns.ReputationFactor("Alliance", "Gadgetzan")
+  eq(rep, 1, "no shared discount seen: full price")
+  eq(src, "none", "source")
+end)
+
+test("multi-path list prices belong to the character who saw them", function()
+  fresh()
+  ns.ObserveDiscount("Alliance", "Stormwind", { Ironforge = 45, Darkshire = 297, ["Menethil Harbor"] = 342 })
+  eq(ns.GetListPrice("Alliance", "Stormwind", "Menethil Harbor"), 380, "seen by this character")
+  eq(SmartFlightDB.routes.Alliance.Stormwind["Menethil Harbor"].listPrice, 380, "also kept account-wide")
+  -- Another character: single flight paths are shared, multi-path prices aren't.
+  SmartFlightCharDB = nil
+  ns.InitDB()
+  eq(ns.GetListPrice("Alliance", "Stormwind", "Menethil Harbor"), nil, "not used by another character")
+  eq(ns.GetListPrice("Alliance", "Stormwind", "Darkshire"), 330, "single path shared")
+  local price, info = ns.LegPrice("Alliance", "Stormwind", "Menethil Harbor", "Ironforge", {})
+  eq(price, nil, "unknown for this character")
+  eq(info.source, "unknown", "source")
+end)
+
 test("destinations combine built-in times, segments and saved routes", function()
   fresh()
   ns.RecordListPrice("Alliance", "Stormwind", "Booty Bay", 600)

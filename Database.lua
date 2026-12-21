@@ -9,7 +9,8 @@
 --   standingDiscount[reaction] = price factor seen for that reputation standing.
 -- Per character (SmartFlightCharDB):
 --   knownNodes[name] = true, discounts[node] = reputation price factor seen there, journey (Trips.lua),
---   flight (the flight being timed).
+--   flight (the flight being timed), listPrices[from][to] = list price seen by this character for
+--   a ticket over more than one flight path (the game's route depends on the flight masters known).
 local _, ns = ...
 
 ns.SCHEMA_VERSION = 2
@@ -93,16 +94,33 @@ function ns.RecordTime(side, from, to, actualSeconds, speedFactor)
   return stored
 end
 
--- List price (copper, without discounts) seen earlier for from -> to.
+-- List price (copper, without discounts) seen earlier for from -> to. A ticket over several flight
+-- paths costs the sum along the route the game flies, and that route only goes through flight
+-- masters the character knows, so such prices are only used by the character who saw them.
+-- Single flight paths cost the same for everyone and are shared account-wide.
 function ns.GetListPrice(side, from, to)
-  local saved = SavedRoute(side, from, to, false)
+  local price
+  if ns.GetSegmentPrice(side, from, to) then
+    local saved = SavedRoute(side, from, to, false)
+    price = saved and saved.listPrice
+  else
+    local mine = SmartFlightCharDB and SmartFlightCharDB.listPrices and SmartFlightCharDB.listPrices[from]
+    price = mine and mine[to]
+  end
   -- A 0 may have been stored before prices of 0 were known to mean "not loaded yet".
-  return saved and saved.listPrice and saved.listPrice > 0 and saved.listPrice or nil
+  return type(price) == "number" and price > 0 and price or nil
 end
 
+-- Stored account-wide for every route (tools/check_prices.lua reads them), and for this
+-- character too when from -> to is more than one flight path.
 function ns.RecordListPrice(side, from, to, listPrice)
   if side and from and to and listPrice and listPrice > 0 then
     SavedRoute(side, from, to, true).listPrice = listPrice
+    if not ns.GetSegmentPrice(side, from, to) and SmartFlightCharDB and SmartFlightCharDB.listPrices then
+      local mine = SmartFlightCharDB.listPrices
+      mine[from] = mine[from] or {}
+      mine[from][to] = listPrice
+    end
   end
 end
 
@@ -234,6 +252,9 @@ function ns.InitDB()
   end
   if type(c.discounts) ~= "table" then
     c.discounts = {}
+  end
+  if type(c.listPrices) ~= "table" then
+    c.listPrices = {}
   end
   c.activeTrip = nil -- replaced by `journey` (Trips.lua) after 0.7.0
   if c.journey and (type(c.journey.path) ~= "table" or type(c.journey.flown) ~= "table") then
