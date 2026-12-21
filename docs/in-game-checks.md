@@ -37,7 +37,7 @@ are copied here so they survive the merge.
 
 | Change | Check | Result |
 |---|---|---|
-| Go tooltip, flight master tooltip and setting note: "To talk to the flight master at a stop without flying on, hold Shift while you talk."; the setting is now "Fly On at stops" | The texts read well | open |
+| Go tooltip, flight master tooltip and setting note: "To talk to the flight master at a stop without flying on, hold Shift while you talk."; the setting is now "Fly On at stops" | The texts read well | OK (2026-12-21) |
 | Logo left of the title | Looked stuck on (Anton's screenshot): replaced, see next row | fail |
-| The emblem (cut out, no dark square) at full strength at the bottom of the window's left parchment, under the Trip box | It looks part of the window and doesn't overlap the Trip box | open |
-| Hover each setting in the flight map side panel (and Cheapest/Fastest) | Its description shows as a tooltip, the same text as in the window's Settings tab; hovering or clicking the label works like the box | open |
+| The emblem (cut out, no dark square) at full strength at the bottom of the window's left parchment, under the Trip box | It looks part of the window and doesn't overlap the Trip box | OK (2026-12-21) |
+| Hover each setting in the flight map side panel (and Cheapest/Fastest) | Its description shows as a tooltip, the same text as in the window's Settings tab; hovering or clicking the label works like the box | OK (2026-12-21) |
