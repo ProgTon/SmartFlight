@@ -27,8 +27,8 @@ are copied here so they survive the merge.
 |---|---|---|
 | #22 | Hover a destination with no split: the panel and map clear, except on the split's own stops | open |
 | #22 | The Go tooltip's new wording | open |
-| #22 | **Clear:** hover a split, the button under Go reads "Clear"; click it: the hint is back and the map line is gone | open |
-| #22 | **Shift-click = Go:** the split tooltip ends "Shift-click: take the split (like Go)"; Shift-click flies to the first stop and flies on there; a plain click flies direct | open |
+| #22 | **Clear:** hover a split, the button under Go reads "Clear"; click it: the hint is back and the map line is gone | OK (2026-12-21, 0.9.0 quick test) |
+| #22 | **Shift-click = Go:** the split tooltip ends "Shift-click: take the split (like Go)"; Shift-click flies to the first stop and flies on there; a plain click flies direct | OK (2026-12-21, 0.9.0 quick test) |
 | #23 | Text on the parchment is readable (dark bands, no faded logo) | open |
-| #23 | "Draw routes on the flight map" off clears the map drawings; tooltips and panel stay | open |
-| #23 | Every setting is also in the flight map side panel, and both places stay in step | open |
+| #23 | "Draw routes on the flight map" off clears the map drawings; tooltips and panel stay | OK (2026-12-21, 0.9.0 quick test) |
+| #23 | Every setting is also in the flight map side panel, and both places stay in step | OK (2026-12-21, 0.9.0 quick test) |
