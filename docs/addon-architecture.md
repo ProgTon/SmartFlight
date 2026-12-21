@@ -272,15 +272,14 @@ Sensitive areas first; check these before changing related code.
    final landing is missed is counted only if the player opens the map there.
 6. **Templates not in the reference:** checked at runtime with `DoesTemplateExist`; the plain
    fallbacks look basic. Needs an in-game look.
-7. **Which map is hooked:** only `TaxiFrame`. The panel and hover tooltips work in game (0.8.0),
-   so Forever flight masters use it; `Blizzard_FlightMap` is in the client but not seen in use.
+7. **Which map is hooked:** only `TaxiFrame`. Confirmed in game (2026-12-19, build 71542):
+   `FlightMapFrame` is nil at a flight master (kit `findings.md`).
 8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes.
-10. **Map overlay and Go button need in-game checks:** that the node buttons are named
-    `TaxiButton<index>` (nodes not hovered yet), that `Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`
-    exists, and that an addon button may call `TakeTaxiNode` (not protected; players use it in
-    macros), also right at `TAXIMAP_OPENED` for "Fly on at stops", and that Shift is still
-    down then when held while talking to the flight master. A long offer (4+ lines) can
-    overlap the Go button.
+10. **Map overlay:** confirmed in game (2026-12-19, build 71542): the node buttons are
+    `TaxiButton<index>`, an addon button may call `TakeTaxiNode` (also right at `TAXIMAP_OPENED`
+    for "Fly on at stops"), and Shift held while talking to the flight master is still seen.
+    Still open: how the rings (`Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`), line and numbers
+    look (`docs/in-game-checks.md`). A long offer (4+ lines) can overlap the Go button.

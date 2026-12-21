@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-19 (review: answered questions closed, status after 0.8.0, superseded decisions marked).
+question is answered. Last updated: 2026-12-21 (stack #21–#25 merged; in-game results moved to `docs/in-game-checks.md`).
 
 ## Goal
 
@@ -27,10 +27,11 @@ much time it costs.
 | 2026-12-16 | **Remove the "Split tickets" checkbox and `/sf split`.** Meant to switch off stops along the game's own route, which never save money; it had become an off switch for the main feature. |
 | 2026-12-16 | **At a flight master never visited, estimate the discount from those seen elsewhere** (marked est.) instead of assuming full price. |
 | 2026-12-17 | **Accuracy fixes, no new features** (Anton): ignore split savings under 1c per ticket (rounding); unvisited shared flight masters (both factions fly there) borrow discounts only from other shared ones; multi-stop list prices are per character, single flight paths stay account-wide. Next candidates from the same review: check in game whether reputation and Frequent Flier multiply and how the game rounds (open question 4). Caching the route search was dropped: 0.33 ms per hover, measured offline the same day. |
-| 2026-12-17 | **The split on the table** (Anton): the last split hovered is shown in the flight map panel with a **Go to <stop>** button and drawn on the map (line, numbered stops, gold destination). One offer per map; hovering its first stop keeps it. Replaces remembering routes per first stop. |
+| 2026-12-17 | **The split on the table** (Anton): the last split hovered is shown in the flight map panel with a **Go to <stop>** button and drawn on the map (line, numbered stops, gold destination). One offer per map; ~~hovering its first stop keeps it~~ hovering a destination with no split clears it, except the offer's own stops (Anton, 2026-12-19). Replaces remembering routes per first stop. |
 | 2026-12-17 | **Fly on at stops** (Anton, like RestedXP's auto-flight): at a stop of a split trip, opening the map buys the next ticket. Setting `autoFly`, on by default; holding Shift while talking to the flight master skips it. Only for trips whose ticket was bought with the **Go** button (review 2026-12-17: a click on the first stop can be a plain flight there, and flying on bought a ticket the player didn't want). |
 | 2026-12-17 | **Keep every flight, and redesign the window** (Anton: "see all flights ever taken, but not in a long list rendered from the start"). Compact log without a practical limit (cap 50,000); window in the Countless/Achievements look with tabs Overview / History / Settings; History draws reused rows over the whole log, by month, with filters, character and search; split trips open to their legs. Proposal: https://claude.ai/artifact/JGHvaHUbffPKjozXLVSVGg |
 | 2026-12-19 | **Option to hide SmartFlight's drawings on the flight map** (Anton, from the Ideas list). A setting turns off the route line, numbered stops, gold destination and "Next"; the tooltip and the side panel offer stay. |
+| 2026-12-20 | **Clear button and Shift-click = Go** (Anton): the button under Go reads "Clear" and drops the offer; Shift-clicking a split destination takes the split like Go (the tooltip says so). A plain click still flies direct. Built in #22. |
 | 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: Cheapest/Fastest, Fly on at stops, Minimap button, Debug info and the drawings option. |
 
 ## Open questions
@@ -100,10 +101,12 @@ The debug tooltip shows which step was used for each leg.
 
 - **0.8.0 released 2026-12-16** with the price and time models above (the former phase 7 stack,
   PRs #6–#12, #16, #19).
-- **Open stack, needs in-game testing:** #21 (split accuracy) → #22 (split on the map, Go button,
-  fly on at stops) → #23 (keep every flight, window with tabs). The checks run through the kit's
-  KitProbe addon (`/probe`, kit PR #25).
-- **Next:** open question 4 (how discounts combine, and how the game rounds), in game.
+- **Merged to `main` 2026-12-21, not released yet** (`CHANGELOG.md` `[Unreleased]`): #21 (split
+  accuracy), #22 (split on the map, Go and Clear, fly on at stops), #23 (every flight kept, window
+  with tabs), #25 (ideas list). Tested in game 2026-12-19 (build 71542) except the checks still
+  open in `docs/in-game-checks.md`; `/probe` lists them (kit #28).
+- **Next:** the open checks, then release 0.9.0 (`docs/release-workflow.md`). After that, open
+  question 4 (how discounts combine, and how the game rounds), in game.
 
 Flight master factions (`tools/node_factions.csv`) **can't be generated from client data**: the
 Forever client's `Creature`/`CreatureDifficulty` tables (wago.tools) only hold a few hundred
