@@ -849,7 +849,7 @@ test("map drawings can be switched off, from the panel or the window, in step", 
   eq(panelCheck.checked, true, "the panel's checkbox follows the window")
   eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "drawn again")
   -- Every setting is in the panel.
-  for _, label in ipairs({ "Fly on at stops", "Debug info" }) do
+  for _, label in ipairs({ "Fly On at stops", "Debug info" }) do
     eq(textShown(label) ~= nil, true, label .. " in the panel")
   end
   fire("TAXIMAP_CLOSED")
@@ -966,8 +966,9 @@ test("at a stop the next ticket is bought automatically, unless Shift is held or
   go.scripts.OnEnter(go)
   eq(tooltipHas("Fly to Darkshire"), true, "Go: where it flies")
   eq(tooltipHas("Then on to Ironforge via Sentinel Hill > Stormwind, a new ticket at each stop."), true, "Go: the rest")
-  eq(tooltipHas("Fly on at stops is on"), true, "Go: the setting")
-  eq(tooltipHas("To stay at a stop, hold Shift while you talk to the flight master."), true, "Go: how to stay")
+  eq(tooltipHas("Fly On at stops: on"), true, "Go: the setting")
+  eq(tooltipHas("To talk to the flight master at a stop without flying on, hold Shift while you talk."), true,
+    "Go: how to stay")
   fire("TAXIMAP_CLOSED")
   UnitGUID = nil
 

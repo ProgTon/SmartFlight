@@ -633,13 +633,14 @@ local function CreateSettings()
   local modeNote = SettingNote(modeButton, "What split-ticket suggestions on the flight map aim for: the " ..
       "cheapest way to your destination, or the fastest. Right-click the minimap button to switch too.")
 
-  autoFlyCheck = ns.CreateCheck(settingsPanel, "Fly on at stops", function(checked)
+  autoFlyCheck = ns.CreateCheck(settingsPanel, "Fly On at stops", function(checked)
     SmartFlightDB.settings.autoFly = checked
     ns.RefreshUI()
   end)
   autoFlyCheck:SetPoint("TOPLEFT", modeNote, "BOTTOMLEFT", 0, -16)
   local autoFlyNote = SettingNote(autoFlyCheck, "On a split-ticket trip started with the Go button, buy the " ..
-      "next ticket as soon as you talk to the flight master at a stop. Hold Shift while talking to skip it.", 24)
+      "next ticket as soon as you talk to the flight master at a stop. To talk without flying on, " ..
+      "hold Shift while you talk.", 24)
 
   drawingsCheck = ns.CreateCheck(settingsPanel, "Draw routes on the flight map", function(checked)
     SmartFlightDB.settings.mapDrawings = checked
@@ -803,6 +804,10 @@ local function CreateWindow()
   local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("CENTER", banner, "CENTER", 0, 0)
   title:SetText("SmartFlight")
+  local logo = window:CreateTexture(nil, "OVERLAY")
+  logo:SetTexture("Interface\\AddOns\\SmartFlight\\logo")
+  logo:SetSize(36, 36)
+  logo:SetPoint("RIGHT", title, "LEFT", -6, 0)
 
   local closeTemplate = ns.Template("UIPanelCloseButton")
   local close

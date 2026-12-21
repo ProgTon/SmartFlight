@@ -13,22 +13,29 @@ are copied here so they survive the merge.
 | PR | Check | Result |
 |---|---|---|
 | #21 | 1. Stormwind → Menethil Harbor map, hover Darkshire: the Thelsamar split, about 99c saved | OK ("save 99c est.") |
-| #21 | 2. With Frequent Flier: no split saves just 1c | open |
+| #21 | 2. With Frequent Flier: no split saves just 1c | later (Anton doesn't have the perk yet) |
 | #21 | 3. `/sf debug` at an unvisited shared flight master stop: discount source `elsewhere` only if one was seen at another shared flight master, else `none` | open |
 | #21 | 4. On an alt: a multi-stop onward ticket only the main has opened shows no seen price (`unknown`/`segment`) until the alt opens that map | open |
 | #22 | 1–5 and 4b: offer in the panel and on the map, Go takes off, fly on at stops, clicking the first stop doesn't fly on, Shift skips | OK |
 | #22 | Fly-on warning in the Go tooltip and the stop's flight master tooltip | OK |
-| #22 | 6. The look: rings (`UI-Taxi-Icon-Highlight`), line and numbers on the right nodes, also on the session's first map open | open |
+| #22 | 6. The look: rings (`UI-Taxi-Icon-Highlight`), line and numbers on the right nodes, also on the session's first map open | OK (2026-12-21) |
 | #23 | The window's look, the scroll slider, search, the character button's right-click, row tooltips, the 20 old flights under History after `/reload` | OK |
 
 ## Changed after that run (need a check)
 
 | PR | Check | Result |
 |---|---|---|
-| #22 | Hover a destination with no split: the panel and map clear, except on the split's own stops | open |
-| #22 | The Go tooltip's new wording | open |
-| #22 | **Clear:** hover a split, the button under Go reads "Clear"; click it: the hint is back and the map line is gone | OK (2026-12-21, 0.9.0 quick test) |
-| #22 | **Shift-click = Go:** the split tooltip ends "Shift-click: take the split (like Go)"; Shift-click flies to the first stop and flies on there; a plain click flies direct | OK (2026-12-21, 0.9.0 quick test) |
-| #23 | Text on the parchment is readable (dark bands, no faded logo) | open |
-| #23 | "Draw routes on the flight map" off clears the map drawings; tooltips and panel stay | OK (2026-12-21, 0.9.0 quick test) |
-| #23 | Every setting is also in the flight map side panel, and both places stay in step | OK (2026-12-21, 0.9.0 quick test) |
+| #22 | Hover a destination with no split: the panel and map clear, except on the split's own stops | OK (2026-12-21) |
+| #22 | The Go tooltip's new wording | OK (2026-12-21); Anton asked for a clearer Shift line and "Fly On": changed, see below |
+| #22 | **Clear:** hover a split, the button under Go reads "Clear"; click it: the hint is back and the map line is gone | OK (2026-12-21) |
+| #22 | **Shift-click = Go:** the split tooltip ends "Shift-click: take the split (like Go)"; Shift-click flies to the first stop and flies on there; a plain click flies direct | OK (2026-12-21) |
+| #23 | Text on the parchment is readable (dark bands, no faded logo) | OK (2026-12-21); Anton wants the logo back, more visible: changed, see below |
+| #23 | "Draw routes on the flight map" off clears the map drawings; tooltips and panel stay | OK (2026-12-21) |
+| #23 | Every setting is also in the flight map side panel, and both places stay in step | OK (2026-12-21) |
+
+## Changed on 2026-12-21 (0.9.0, after the quick test)
+
+| Change | Check | Result |
+|---|---|---|
+| Go tooltip, flight master tooltip and setting note: "To talk to the flight master at a stop without flying on, hold Shift while you talk."; the setting is now "Fly On at stops" | The texts read well | open |
+| Logo at full strength left of "SmartFlight" in the window's title banner | It is visible and doesn't cover the banner text or the tabs | open |

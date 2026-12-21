@@ -244,10 +244,11 @@ local function ShowGoTooltip(button)
         ", a new ticket at each stop.", 1, 1, 1, true)
     GameTooltip:AddLine(" ")
     if SmartFlightDB.settings.autoFly then
-      GameTooltip:AddLine("Fly on at stops is on", 0.2, 1, 0.4)
+      GameTooltip:AddLine("Fly On at stops: on", 0.2, 1, 0.4)
       GameTooltip:AddLine("When you talk to the flight master at a stop, SmartFlight buys the next ticket " ..
           "and you take off.", 1, 1, 1, true)
-      GameTooltip:AddLine("To stay at a stop, hold Shift while you talk to the flight master.", 1, 0.82, 0, true)
+      GameTooltip:AddLine("To talk to the flight master at a stop without flying on, " ..
+          "hold Shift while you talk.", 1, 0.82, 0, true)
     else
       GameTooltip:AddLine("At each stop, talk to the flight master and click Go again.", 1, 1, 1, true)
     end
@@ -322,7 +323,7 @@ local function EnsureTaxiPanel()
     check:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, y)
     panelChecks[key] = check
   end
-  Setting("autoFly", "Fly on at stops", -184)
+  Setting("autoFly", "Fly On at stops", -184)
   Setting("mapDrawings", "Draw routes on the map", -204)
   Setting("minimap", "Minimap button", -224, function(checked)
     ns.SetMinimapButtonShown(checked)
@@ -384,11 +385,11 @@ local function ReadLivePrices()
   return changed
 end
 
--- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly on at stops do, once its
+-- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly On at stops do, once its
 -- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
-local buyingWithGo = false -- set while the Go button (not Fly on at stops) calls TakeTaxiNode
+local buyingWithGo = false -- set while the Go button (not Fly On at stops) calls TakeTaxiNode
 local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
 local function BuyWhenPriced(origin, target, waited, auto, token)
   if not token then
@@ -447,7 +448,7 @@ local function AddFlyOnWarning()
   end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine(FLY_ON_COLOR .. "[SmartFlight]|r Talking to this flight master flies you on to " ..
-      tostring(ns.NextStop(journey)) .. ". Hold Shift while you talk to stay.", 1, 1, 1, true)
+      tostring(ns.NextStop(journey)) .. ". To talk without flying on, hold Shift while you talk.", 1, 1, 1, true)
   GameTooltip:Show()
 end
 
@@ -753,7 +754,7 @@ local function OnTakeoff(ticket)
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
   if (result == "started" or result == "continued") and ticket.withGo then
-    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly on at stops applies
+    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly On at stops applies
   end
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
