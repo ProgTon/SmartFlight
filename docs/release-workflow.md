@@ -23,16 +23,18 @@ a pushed tag needs the owner's explicit approval (see `../wow-addon-kit/AGENTS.m
 
 ## Release steps
 
-An agent may prepare steps 1–4 and suggest the version; the owner does 5–7.
+An agent may prepare steps 1–5 and suggest the version; the owner does 6–8.
 
 1. Move `## [Unreleased]` entries in `CHANGELOG.md` to `## [x.y.z] - YYYY-MM-DD`.
 2. Replace the contents of `RELEASE_NOTES.md` with that version's section, under the heading
    `# SmartFlight x.y.z`. If this is skipped, CurseForge shows the previous version's notes.
 3. Set `## Version: x.y.z` in `SmartFlight.toc`.
-4. Run `../wow-addon-kit/scripts/check.sh`; test the deployed build in game.
-5. Commit: `chore: release vx.y.z`, merge to `main`.
-6. Tag and push: `git tag vx.y.z && git push origin vx.y.z`. **This publishes.**
-7. On CurseForge: check the new file (type, game version, changelog), download it, and confirm
+4. Update the status in `docs/roadmap.md` ("x.y.z released YYYY-MM-DD") and the kit's
+   `PLAN.md` phase row (kit PR), so nothing still says "not released".
+5. Run `../wow-addon-kit/scripts/check.sh`; test the deployed build in game.
+6. Commit: `chore: release vx.y.z`, merge to `main`.
+7. Tag and push: `git tag vx.y.z && git push origin vx.y.z`. **This publishes.**
+8. On CurseForge: check the new file (type, game version, changelog), download it, and confirm
    the ZIP holds one `SmartFlight/` folder with only `SmartFlight.toc`, `*.lua`, `logo.tga`, `logo-emblem.tga`,
    `CHANGELOG.md`, `RELEASE_NOTES.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and `libs/` (the four
    libraries from `.pkgmeta` externals).
