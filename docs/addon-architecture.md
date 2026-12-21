@@ -274,7 +274,8 @@ Sensitive areas first; check these before changing related code.
 5. **Trips need landing detection or a map visit** at each stop and at the end; a trip whose
    final landing is missed is counted only if the player opens the map there.
 6. **Templates not in the reference:** checked at runtime with `DoesTemplateExist`; the plain
-   fallbacks look basic. Needs an in-game look.
+   fallbacks look basic. The window, its slider and search box looked right in game (2026-12-19,
+   `docs/in-game-checks.md`); which of them used the real template wasn't recorded.
 7. **Which map is hooked:** only `TaxiFrame`. Confirmed in game (2026-12-19, build 71542):
    `FlightMapFrame` is nil at a flight master (kit `findings.md`).
 8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
@@ -284,5 +285,5 @@ Sensitive areas first; check these before changing related code.
 10. **Map overlay:** confirmed in game (2026-12-19, build 71542): the node buttons are
     `TaxiButton<index>`, an addon button may call `TakeTaxiNode` (also right at `TAXIMAP_OPENED`
     for "Fly On at stops"), and Shift held while talking to the flight master is still seen.
-    Still open: how the rings (`Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`), line and numbers
-    look (`docs/in-game-checks.md`). A long offer (4+ lines) can overlap the Go button.
+    The rings (`Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`), line and numbers look right
+    (2026-12-21). A long offer (4+ lines) can overlap the Go button.
