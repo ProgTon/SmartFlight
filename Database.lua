@@ -214,6 +214,7 @@ function ns.InitDB()
     s.optimizeFor = "cheapest"
   end
   Default(s, "debugMode", false)
+  Default(s, "mapDrawings", true) -- draw the split's route on the flight map (MapOverlay.lua)
   Default(s, "autoFly", true) -- buy the next ticket of a split trip when the map opens at a stop
   if type(s.minimap) ~= "table" then
     s.minimap = {} -- LibDBIcon-1.0 keeps the button's position and `hide` here
@@ -226,11 +227,8 @@ function ns.InitDB()
     s.listFilter = "all"
   end
 
-  if type(db.recentTrips) ~= "table" then
-    db.recentTrips = {}
-  end
-  if type(db.recentFlights) ~= "table" then
-    db.recentFlights = {}
+  if s.windowTab ~= "overview" and s.windowTab ~= "settings" then
+    s.windowTab = "history" -- the window's open tab
   end
 
   if type(db.stats) ~= "table" then
@@ -240,6 +238,7 @@ function ns.InitDB()
     "copperSpent", "airTime", "splitFlights", "splitCopperSpent", "splitAirTime" }) do
     Default(db.stats, key, 0)
   end
+  ns.InitHistory(db) -- the flight log (History.lua); moves the old recent lists into it
 
   local migrated = 0
   if (db.version or 0) < ns.SCHEMA_VERSION then

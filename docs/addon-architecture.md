@@ -29,12 +29,13 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `SmartFlight_Prices.lua` | **Generated** by `tools/generate_prices.py`: base price per direct flight path, flight master factions | `SegmentPrices`, `NodeFactions` |
 | `Database.lua` | SavedVariables setup and migration, time and list-price storage | `InitDB`, `GetTime`, `RecordTime`, `GetListPrice`, `RecordListPrice`, `GetSegmentPrice`, `Destinations`, `PlayerSide`, `CountSaved` |
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
-| `Trips.lua` | Split-ticket trip detection, the flight log and the recent-trips log. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `RecordFlight`, `ListEntries`, `PendingJourney`, `NextStop`, `DropJourney` |
+| `Trips.lua` | Split-ticket trip detection and flight totals. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `RecordFlight`, `PendingJourney`, `NextStop`, `DropJourney` |
+| `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap` |
 | `Core.lua` | Events, hooks, map scan, tooltip, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI` |
-| `Window.lua` | The SmartFlight window: the flight or split trip under way (any flight, with its expected landing time), flights (filter All / Split tickets / Direct flights, totals, recent list), settings | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `EntryText` |
+| `Window.lua` | The SmartFlight window in the Achievements/Statistics look (as Countless): tabs Overview / History / Settings on the left with the flight or trip under way below them; the History and Overview lists draw a fixed set of reused rows | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `RowText`, `OverviewRows` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
 `tools/` (not shipped, see `.pkgmeta`) holds the downloaded client tables (`tools/data/`), the
@@ -63,15 +64,14 @@ overwrite measured data.
 | `SmartFlightDB.routes[side][from][to]` | account | `time` (measured, without Frequent Flier) and `listPrice` (seen, without discounts; route search uses it only for single flight paths) |
 | `SmartFlightDB.flightMasters[npcID]` | account | flight master node name, learned from `UnitGUID("npc")` when its map opens (for the fly-on warning on its tooltip) |
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
-| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `listFilter` (`"all"`/`"split"`/`"direct"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
+| `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `mapDrawings` (default on: the map overlay), `listFilter` (`"all"`/`"split"`/`"direct"`), `windowTab` (`"overview"`/`"history"`/`"settings"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
 | `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
 | `SmartFlightCharDB.journey` | character | a possible split trip under way (see `Trips.lua`): route, direct price/time, nodes flown, money paid, tickets, where it's at, `autoFly` (a ticket was bought with the Go button) |
-| `SmartFlightDB.recentTrips` | account | last 20 completed split trips, newest first: `time`, `character`, `path`, `saved`, `timeDiff` |
-| `SmartFlightDB.recentFlights` | account | last 20 direct flights, newest first: `time` (landing), `character`, `from`, `to`, `price` (paid; nil if unknown), `duration` (nil if the landing wasn't seen), `journey` (startTime of the split journey it was a leg of) |
+| `SmartFlightDB.history` | account | the flight log since 0.9.0, kept for good (safety cap `MAX_HISTORY` = 50,000 flights, oldest dropped first): `nodes` and `chars` (names stored once), `flights` (oldest first, one string each: `"time|from|to|price|duration|char|tag"`, indexes into `nodes`/`chars`, empty price/duration when unknown; tag `j<startTime>` = leg of a journey under way or given up, `t<id>` = leg of trip `id`), `trips` (`[id] = "time|char|saved|timeDiff|n1>n2>…"`), `nextTrip`. About 36 bytes a flight. Replaces `recentFlights`/`recentTrips` (last 20 each), which `InitHistory` moves in once (old trips without legs) |
 
 **Migration** (`InitDB`, when `version < 2`): v0.7.0's flat `edges[from][to]` keeps only
 measured flight times (`isEstimated == false`, mode flight) where the side is unambiguous from
@@ -129,18 +129,26 @@ player didn't mean:
    continues it. Any other ticket, landing elsewhere, or waiting longer drops it.
 5. Landing at the final destination with at least two tickets bought → `"arrived"`: saved =
    direct price seen at the start − prices paid; time difference = actual door-to-door time −
-   direct flight time. Added to `stats` (also when negative) and `recentTrips`.
+   direct flight time. Added to `stats` (also when negative) and the flight log.
 
 **Flight log.** Every landing (`OnFlightEnded`), and every flight whose landing was missed
-(`PLAYER_ENTERING_WORLD`), is added to `recentFlights` and the flight totals before the trip
+(`PLAYER_ENTERING_WORLD`), is added to the flight log and the flight totals before the trip
 check. A flight is logged without a time (shown as "tracking interrupted") when its landing was
 missed, or when the player logged in mid-air (`PLAYER_ENTERING_WORLD` with `isInitialLogin`
 while `UnitOnTaxi`; a `/reload` keeps the measurement). Either also marks the journey
 `interrupted`, so a split trip gets no time difference. A flight on a journey's current leg is tagged with the journey.
-When the journey becomes a trip, its tagged legs leave `recentFlights` and are counted as split
-legs: the trip's line stands for them. Legs of a journey that is dropped stay direct flights.
-The window's list merges `recentFlights` and `recentTrips` by time for "All" and shows the newest
-5, two lines each: the route, then date, character, cost and time.
+When the journey becomes a trip, its tagged legs (same character, since the journey started) are
+tied to the trip (`t<id>`) and counted as split legs: the trip's row stands for them and opens to
+show them. Legs of a journey that is dropped stay direct flights.
+
+**History list.** `HistoryItems` decodes the log once per change (cached by a revision counter):
+direct flights and trips (with their legs), newest first. `HistoryRows` turns them into rows for
+the filter, character and search: a month header (flights and gold that month; the newest month
+open, others closed, all open while searching), then flights and trips; an open trip adds its
+legs. The window keeps the rows in a table and draws `visibleRows` reused row frames from an
+offset (mouse wheel: 3 rows, slider), so 10,000 flights cost the same frames as 10. Offline
+timing on 10,000 flights: decode about 30 ms (once per change), rows about 11 ms, overview about
+18 ms.
 
 ## Route search
 
@@ -174,8 +182,11 @@ that the real client behaves like the stubs.
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
   `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
   (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
-  price); total saved, "More" (opens the window), logo.
-- **Map overlay** (`MapOverlay.lua`): the rest of the trip under way, else the offer, as a green
+  price); every setting as checkboxes (Fly on at stops, Draw routes on the map, Minimap button
+  when LibDBIcon is loaded, Debug info), the same ones as the window's Settings tab: each click
+  calls `ns.RefreshUI()`, which refreshes both; total saved, "More" (opens the window), logo.
+- **Map overlay** (`MapOverlay.lua`), unless `mapDrawings` is off (then `RefreshMapRoute` clears
+  it; tooltips and the panel are unchanged): the rest of the trip under way, else the offer, as a green
   line from node to node, numbered rings on the stops and a gold ring on the destination. During
   a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly on at stops is off or
   Shift was held).
@@ -204,8 +215,16 @@ that the real client behaves like the stubs.
   each flight master from `UnitGUID("npc")` when its map opens, so a flight master never visited
   with SmartFlight gets no line (the Go tooltip still warned). Secret GUIDs are skipped.
 - **Window** (`SmartFlightWindow`, `/sf`): movable (position saved), closes with Escape
-  (`UISpecialFrames`). Shows the flight or trip under way (with "Not continuing"), the flight list
-  with its filter and totals (newest 5), and settings (mode, debug, minimap button). Refreshed by `ns.RefreshUI()` whenever
+  (`UISpecialFrames`). Achievements-window art (wood border, parchment, Statistics background,
+  banners, striped rows, by texture path as in Countless). Text on the parchment (trip status, History totals,
+  setting descriptions) sits on dark bands (black, 60%): grey or white text straight on parchment
+  was hard to read in game (2026-12-19). Left: tab buttons Overview / History /
+  Settings (`windowTab`), then the flight or trip under way (with "Not continuing"). History:
+  filter buttons, a character button (click: next, right-click: previous), a search box
+  (`SearchBoxTemplate` if the client has it), the all-time totals for the filter, and the list
+  (row tooltip: full names, price, time, landing date, character). Overview: all-time totals,
+  this and last month, top 5 routes and landings, per character, first logged flight. Settings:
+  suggestion mode, Fly on at stops, minimap button, debug info, each with a line on what it does. Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
 - **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
   `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the

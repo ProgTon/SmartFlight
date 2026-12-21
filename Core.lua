@@ -40,6 +40,7 @@ local AUTO_FLY_TIMEOUT = 2
 local mapOpen = false
 
 local taxiPanel, modeButton, statsLabel, hintLabel, goButton, dropButton
+local panelChecks = {} -- the settings checkboxes in the flight map panel, by setting
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -141,6 +142,10 @@ local function RefreshMapRoute()
   if not ns.ShowRouteOnMap then
     return
   end
+  if not SmartFlightDB.settings.mapDrawings then
+    ns.ClearRouteOnMap()
+    return
+  end
   local journey = JourneyHere()
   if journey then
     local route, from = {}, nil
@@ -167,6 +172,14 @@ local function RefreshTaxiPanel()
   local cfg = SmartFlightDB.settings
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
+  panelChecks.autoFly:SetChecked(cfg.autoFly and true or false)
+  panelChecks.mapDrawings:SetChecked(cfg.mapDrawings and true or false)
+  panelChecks.debugMode:SetChecked(cfg.debugMode and true or false)
+  local hasMinimap = ns.HasMinimapButton and ns.HasMinimapButton()
+  panelChecks.minimap:SetShown(hasMinimap and true or false)
+  if hasMinimap then
+    panelChecks.minimap:SetChecked(not cfg.minimap.hide)
+  end
 
   local journey = JourneyHere()
   if journey then
@@ -253,7 +266,7 @@ local function EnsureTaxiPanel()
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(190)
-  taxiPanel:SetHeight(196)
+  taxiPanel:SetHeight(290)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -296,6 +309,26 @@ local function EnsureTaxiPanel()
     ns.RefreshUI()
   end)
   dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -138)
+
+  -- The same settings as the window's Settings tab; each refreshes both.
+  local settingsTitle = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  settingsTitle:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -170)
+  settingsTitle:SetText("Settings")
+  local function Setting(key, label, y, onClick)
+    local check = ns.CreateCheck(taxiPanel, label, onClick or function(checked)
+      SmartFlightDB.settings[key] = checked
+      ns.RefreshUI()
+    end)
+    check:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, y)
+    panelChecks[key] = check
+  end
+  Setting("autoFly", "Fly on at stops", -184)
+  Setting("mapDrawings", "Draw routes on the map", -204)
+  Setting("minimap", "Minimap button", -224, function(checked)
+    ns.SetMinimapButtonShown(checked)
+    ns.RefreshUI()
+  end)
+  Setting("debugMode", "Debug info", -244)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
