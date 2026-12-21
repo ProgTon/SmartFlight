@@ -259,8 +259,7 @@ Sensitive areas first; check these before changing related code.
    assumed (only from the same group: shared or faction flight masters), which can overstate a
    saving if that flight master's faction gives less. Moonglade has a flight master per faction
    under one name, so it counts as shared. The game only shows live prices where the player stands.
-2. **Unverified price rules:** that a multi-stop ticket costs the sum of its segments (roadmap
-   open question 2), the reputation percentages, whether the discount comes from the flight
+2. **Unverified price rules:** the reputation percentages, whether the discount comes from the flight
    master's faction, and whether reputation and Frequent Flier discounts multiply (question 4).
    `ObserveDiscount` assumes they multiply.
 3. **Few flight master factions are known** (`tools/node_factions.csv`: the six capitals), so
@@ -273,8 +272,8 @@ Sensitive areas first; check these before changing related code.
    final landing is missed is counted only if the player opens the map there.
 6. **Templates not in the reference:** checked at runtime with `DoesTemplateExist`; the plain
    fallbacks look basic. Needs an in-game look.
-7. **Which map is hooked:** only `TaxiFrame`. Confirm in game that Forever flight masters don't
-   open `FlightMapFrame` instead (the client has `Blizzard_FlightMap`).
+7. **Which map is hooked:** only `TaxiFrame`. The panel and hover tooltips work in game (0.8.0),
+   so Forever flight masters use it; `Blizzard_FlightMap` is in the client but not seen in use.
 8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's

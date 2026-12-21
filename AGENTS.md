@@ -33,8 +33,9 @@ Don't work around a missing kit by guessing its rules.
 Decisions, open questions and the next work are in `docs/roadmap.md`. Read it before
 starting any task, and update it when a decision is made.
 
-Finish the original feature: on hover, show the cheaper split-ticket route, money saved and
-time lost.
+The original feature (on hover, show the cheaper split-ticket route, money saved and time lost)
+shipped in 0.8.0. Now: make the existing features work their best; no new features unless the
+owner asks.
 
 Decided:
 - **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections are to be
