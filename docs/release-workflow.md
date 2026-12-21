@@ -33,7 +33,7 @@ An agent may prepare steps 1–4 and suggest the version; the owner does 5–7.
 5. Commit: `chore: release vx.y.z`, merge to `main`.
 6. Tag and push: `git tag vx.y.z && git push origin vx.y.z`. **This publishes.**
 7. On CurseForge: check the new file (type, game version, changelog), download it, and confirm
-   the ZIP holds one `SmartFlight/` folder with only `SmartFlight.toc`, `*.lua`, `logo.tga`,
+   the ZIP holds one `SmartFlight/` folder with only `SmartFlight.toc`, `*.lua`, `logo.tga`, `logo-emblem.tga`,
    `CHANGELOG.md`, `RELEASE_NOTES.md`, `LICENSE`, `THIRD-PARTY-NOTICES.md` and `libs/` (the four
    libraries from `.pkgmeta` externals).
 

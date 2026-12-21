@@ -182,13 +182,14 @@ that the real client behaves like the stubs.
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
   `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
   (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
-  price); every setting as checkboxes (Fly on at stops, Draw routes on the map, Minimap button
+  price); every setting as checkboxes, each with its description as a tooltip
+  (`ns.SETTING_NOTES`, the same text as under it in the window) (Fly On at stops, Draw routes on the map, Minimap button
   when LibDBIcon is loaded, Debug info), the same ones as the window's Settings tab: each click
   calls `ns.RefreshUI()`, which refreshes both; total saved, "More" (opens the window), logo.
 - **Map overlay** (`MapOverlay.lua`), unless `mapDrawings` is off (then `RefreshMapRoute` clears
   it; tooltips and the panel are unchanged): the rest of the trip under way, else the offer, as a green
   line from node to node, numbered rings on the stops and a gold ring on the destination. During
-  a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly on at stops is off or
+  a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly On at stops is off or
   Shift was held).
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
   Redrawn one frame after `TAXIMAP_OPENED`, since Blizzard may place its buttons after that event.
@@ -197,10 +198,10 @@ that the real client behaves like the stubs.
   held (`MODIFIER_STATE_CHANGED`, or already held on hover) over the node whose destination is
   the panel's split, a SmartFlight button (`FULLSCREEN` strata, `SetAllPoints` on the node) covers
   it and takes the click: it buys the offer's first ticket through `BuyWhenPriced`, as Go does
-  (so Fly on at stops applies). Its `OnEnter` calls `TaxiNodeOnButtonEnter(node)` to show the
+  (so Fly On at stops applies). Its `OnEnter` calls `TaxiNodeOnButtonEnter(node)` to show the
   node's tooltip again; releasing Shift or leaving hides it. The split tooltip says
   "Shift-click: take the split (like Go)".
-- **Fly on at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
+- **Fly On at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
   (within the trip window) whose ticket was bought with the **Go** button (`journey.autoFly`), and
   Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
   Go button does. It waits (0.25 s steps, up to 2 s) for that ticket's price to load, so the
@@ -218,13 +219,15 @@ that the real client behaves like the stubs.
   (`UISpecialFrames`). Achievements-window art (wood border, parchment, Statistics background,
   banners, striped rows, by texture path as in Countless). Text on the parchment (trip status, History totals,
   setting descriptions) sits on dark bands (black, 60%): grey or white text straight on parchment
-  was hard to read in game (2026-12-19). Left: tab buttons Overview / History /
+  was hard to read in game (2026-12-19). The SmartFlight emblem (`logo-emblem.tga`: `logo.tga`
+  without its dark square) sits at full strength at the bottom of the left parchment (Anton,
+  2026-12-21: the faint logo was too faint, and the square one beside the title looked stuck on). Left: tab buttons Overview / History /
   Settings (`windowTab`), then the flight or trip under way (with "Not continuing"). History:
   filter buttons, a character button (click: next, right-click: previous), a search box
   (`SearchBoxTemplate` if the client has it), the all-time totals for the filter, and the list
   (row tooltip: full names, price, time, landing date, character). Overview: all-time totals,
   this and last month, top 5 routes and landings, per character, first logged flight. Settings:
-  suggestion mode, Fly on at stops, minimap button, debug info, each with a line on what it does. Refreshed by `ns.RefreshUI()` whenever
+  suggestion mode, Fly On at stops, minimap button, debug info, each with a line on what it does. Refreshed by `ns.RefreshUI()` whenever
   trips, settings or the map change.
 - **Minimap button** (LibDBIcon) and **data broker** `SmartFlight` (LibDataBroker, type
   `data source`, text "Saved …"), shown by Titan Panel and similar addons. Left-click opens the
@@ -280,6 +283,6 @@ Sensitive areas first; check these before changing related code.
    authors knew; characters who know fewer may get longer game routes.
 10. **Map overlay:** confirmed in game (2026-12-19, build 71542): the node buttons are
     `TaxiButton<index>`, an addon button may call `TakeTaxiNode` (also right at `TAXIMAP_OPENED`
-    for "Fly on at stops"), and Shift held while talking to the flight master is still seen.
+    for "Fly On at stops"), and Shift held while talking to the flight master is still seen.
     Still open: how the rings (`Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight`), line and numbers
     look (`docs/in-game-checks.md`). A long offer (4+ lines) can overlap the Go button.
