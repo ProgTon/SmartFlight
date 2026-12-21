@@ -630,39 +630,35 @@ local function CreateSettings()
     ns.RefreshUI()
   end)
   modeButton:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 0, 0)
-  local modeNote = SettingNote(modeButton, "What split-ticket suggestions on the flight map aim for: the " ..
-      "cheapest way to your destination, or the fastest. Right-click the minimap button to switch too.")
+  local modeNote = SettingNote(modeButton, ns.SETTING_NOTES.optimizeFor)
 
   autoFlyCheck = ns.CreateCheck(settingsPanel, "Fly On at stops", function(checked)
     SmartFlightDB.settings.autoFly = checked
     ns.RefreshUI()
   end)
   autoFlyCheck:SetPoint("TOPLEFT", modeNote, "BOTTOMLEFT", 0, -16)
-  local autoFlyNote = SettingNote(autoFlyCheck, "On a split-ticket trip started with the Go button, buy the " ..
-      "next ticket as soon as you talk to the flight master at a stop. To talk without flying on, " ..
-      "hold Shift while you talk.", 24)
+  local autoFlyNote = SettingNote(autoFlyCheck, ns.SETTING_NOTES.autoFly, 24)
 
   drawingsCheck = ns.CreateCheck(settingsPanel, "Draw routes on the flight map", function(checked)
     SmartFlightDB.settings.mapDrawings = checked
     ns.RefreshUI()
   end)
   drawingsCheck:SetPoint("TOPLEFT", autoFlyNote, "BOTTOMLEFT", -24, -16)
-  local drawingsNote = SettingNote(drawingsCheck, "The split's route as a line with rings on its stops, and the " ..
-      "rest of a trip under way. Off: only the tooltips and the panel beside the map.", 24)
+  local drawingsNote = SettingNote(drawingsCheck, ns.SETTING_NOTES.mapDrawings, 24)
 
   minimapCheck = ns.CreateCheck(settingsPanel, "Minimap button", function(checked)
     ns.SetMinimapButtonShown(checked)
     ns.RefreshUI()
   end)
   minimapCheck:SetPoint("TOPLEFT", drawingsNote, "BOTTOMLEFT", -24, -16)
-  minimapCheck.note = SettingNote(minimapCheck, "Open this window from the minimap.", 24)
+  minimapCheck.note = SettingNote(minimapCheck, ns.SETTING_NOTES.minimap, 24)
 
   debugCheck = ns.CreateCheck(settingsPanel, "Debug info", function(checked)
     SmartFlightDB.settings.debugMode = checked
     ns.RefreshUI()
   end)
   debugCheck:SetPoint("TOPLEFT", minimapCheck.note, "BOTTOMLEFT", -24, -16)
-  SettingNote(debugCheck, "Extra details in chat and in the flight map tooltips, for finding problems.", 24)
+  SettingNote(debugCheck, ns.SETTING_NOTES.debugMode, 24)
 end
 
 -- The window -------------------------------------------------------------------------------
@@ -735,6 +731,12 @@ local function DecorateWindow()
   parchment:SetWidth(LEFT_WIDTH)
   parchment:SetPoint("TOPLEFT", window, "TOPLEFT", INSET, -TOP)
   parchment:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", INSET, INSET)
+  -- The SmartFlight emblem at full strength under the trip box (logo-emblem.tga: the logo
+  -- without its dark square, so the parchment shows around it).
+  local logo = window:CreateTexture(nil, "ARTWORK", nil, 1)
+  logo:SetTexture("Interface\\AddOns\\SmartFlight\\logo-emblem")
+  logo:SetSize(140, 140)
+  logo:SetPoint("BOTTOM", parchment, "BOTTOM", 0, 14)
 
   local stats = Art(window, "ARTWORK", "StatsBackground")
   stats:SetPoint("TOPLEFT", window, "TOPLEFT", RIGHT_X, -TOP)
@@ -804,10 +806,6 @@ local function CreateWindow()
   local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   title:SetPoint("CENTER", banner, "CENTER", 0, 0)
   title:SetText("SmartFlight")
-  local logo = window:CreateTexture(nil, "OVERLAY")
-  logo:SetTexture("Interface\\AddOns\\SmartFlight\\logo")
-  logo:SetSize(36, 36)
-  logo:SetPoint("RIGHT", title, "LEFT", -6, 0)
 
   local closeTemplate = ns.Template("UIPanelCloseButton")
   local close

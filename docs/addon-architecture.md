@@ -182,7 +182,8 @@ that the real client behaves like the stubs.
   calls `TakeTaxiNode` for the next ticket of the trip or the offer's first ticket (the
   `TakeTaxiNode` hook then tracks it like a map click) once that ticket's price has loaded
   (`BuyWhenPriced`: 0.25 s steps; after 2 s it buys anyway, and the flight is logged without a
-  price); every setting as checkboxes (Fly On at stops, Draw routes on the map, Minimap button
+  price); every setting as checkboxes, each with its description as a tooltip
+  (`ns.SETTING_NOTES`, the same text as under it in the window) (Fly On at stops, Draw routes on the map, Minimap button
   when LibDBIcon is loaded, Debug info), the same ones as the window's Settings tab: each click
   calls `ns.RefreshUI()`, which refreshes both; total saved, "More" (opens the window), logo.
 - **Map overlay** (`MapOverlay.lua`), unless `mapDrawings` is off (then `RefreshMapRoute` clears
@@ -218,8 +219,9 @@ that the real client behaves like the stubs.
   (`UISpecialFrames`). Achievements-window art (wood border, parchment, Statistics background,
   banners, striped rows, by texture path as in Countless). Text on the parchment (trip status, History totals,
   setting descriptions) sits on dark bands (black, 60%): grey or white text straight on parchment
-  was hard to read in game (2026-12-19). The logo sits at full strength left of the title
-  (Anton, 2026-12-21: the faint one was too faint, but he wants it). Left: tab buttons Overview / History /
+  was hard to read in game (2026-12-19). The SmartFlight emblem (`logo-emblem.tga`: `logo.tga`
+  without its dark square) sits at full strength at the bottom of the left parchment (Anton,
+  2026-12-21: the faint logo was too faint, and the square one beside the title looked stuck on). Left: tab buttons Overview / History /
   Settings (`windowTab`), then the flight or trip under way (with "Not continuing"). History:
   filter buttons, a character button (click: next, right-click: previous), a search box
   (`SearchBoxTemplate` if the client has it), the all-time totals for the filter, and the list

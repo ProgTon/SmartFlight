@@ -281,6 +281,7 @@ local function EnsureTaxiPanel()
     ns.RefreshUI()
   end)
   modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
+  ns.AddSettingTooltip(modeButton, "Cheapest or fastest", "optimizeFor")
 
   hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -54)
@@ -321,6 +322,7 @@ local function EnsureTaxiPanel()
       ns.RefreshUI()
     end)
     check:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, y)
+    ns.AddSettingTooltip(check, label, key)
     panelChecks[key] = check
   end
   Setting("autoFly", "Fly On at stops", -184)

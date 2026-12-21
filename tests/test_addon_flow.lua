@@ -852,6 +852,13 @@ test("map drawings can be switched off, from the panel or the window, in step", 
   for _, label in ipairs({ "Fly On at stops", "Debug info" }) do
     eq(textShown(label) ~= nil, true, label .. " in the panel")
   end
+  -- Hovering a panel setting shows the description the window shows under it.
+  for k in pairs(tooltip) do
+    tooltip[k] = nil
+  end
+  panelCheck.hooked.OnEnter(panelCheck)
+  eq(tooltipHas(ns.SETTING_NOTES.mapDrawings), true, "the panel setting's description on hover")
+  eq(textShown(ns.SETTING_NOTES.mapDrawings) ~= nil, true, "the same text in the window")
   fire("TAXIMAP_CLOSED")
   ns.ShowRouteOnMap, ns.ClearRouteOnMap = show, clear
 end)
