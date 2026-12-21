@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-21 (stack #21–#25 merged; in-game results moved to `docs/in-game-checks.md`).
+question is answered. Last updated: 2026-12-21 (0.9.0 released; in-game results in `docs/in-game-checks.md`).
 
 ## Goal
 
@@ -101,12 +101,11 @@ The debug tooltip shows which step was used for each leg.
 
 - **0.8.0 released 2026-12-16** with the price and time models above (the former phase 7 stack,
   PRs #6–#12, #16, #19).
-- **Merged to `main` 2026-12-21, not released yet** (`CHANGELOG.md` `[Unreleased]`): #21 (split
-  accuracy), #22 (split on the map, Go and Clear, Fly On at stops), #23 (every flight kept, window
-  with tabs), #25 (ideas list). Tested in game 2026-12-19 (build 71542) except the checks still
-  open in `docs/in-game-checks.md`; `/probe` lists them (kit #28).
-- **Next:** the open checks, then release 0.9.0 (`docs/release-workflow.md`). After that, open
-  question 4 (how discounts combine, and how the game rounds), in game.
+- **0.9.0 released 2026-12-21** (PR #27, tag `v0.9.0`): #21 (split accuracy), #22 (split on the
+  map, Go and Clear, Fly On at stops), #23 (every flight kept, window with tabs). Tested in game
+  2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
+- **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
+  rounds), in game.
 
 Flight master factions (`tools/node_factions.csv`) **can't be generated from client data**: the
 Forever client's `Creature`/`CreatureDifficulty` tables (wago.tools) only hold a few hundred
@@ -127,5 +126,5 @@ Decisions when Anton asks for it to be built.
 Machine setup (VS Code, `deploy.conf`, the API download, the plugin) is in the kit's `PLAN.md`
 checklist, not repeated here.
 
-- [ ] After the next release tag: check the CurseForge ZIP contents and changelog, and that the
+- [ ] 0.9.0 (tagged 2026-12-21): check the CurseForge ZIP contents and changelog, and that the
       GitHub release was created.
