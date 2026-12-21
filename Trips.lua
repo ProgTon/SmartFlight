@@ -12,6 +12,8 @@
 --   at, landedAt            the stop the player landed at, and when (nil while in the air)
 --   startTime               time() of the first ticket
 --   interrupted             a leg wasn't timed: no time difference for the trip
+--   autoFly                 a ticket was bought with the Go button: Fly on at stops may buy the next
+--                           (set by Core.lua)
 -- SmartFlightDB.recentTrips: newest first, at most ns.MAX_RECENT_TRIPS entries of
 --   { time, character, path, saved, timeDiff }.
 --
@@ -49,6 +51,28 @@ end
 function ns.NextStop(j)
   local pos = j.at and IndexOf(j.path, j.at)
   return pos and j.path[pos + 1] or nil
+end
+
+-- The NPC ID in a creature's GUID ("Creature-0-1-2-3-<npcID>-<spawn>"), or nil.
+function ns.NpcID(guid)
+  if type(guid) ~= "string" then
+    return nil
+  end
+  local kind, id = string.match(guid, "^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+  if kind == "Creature" then
+    return tonumber(id)
+  end
+  return nil
+end
+
+-- The journey that flies on by itself when the map opens at its stop (Fly on at stops is on and
+-- the trip was started or continued with Go), while the player is at that stop; else nil.
+function ns.FlyOnJourney(now)
+  local j = ns.PendingJourney(now)
+  if j and j.autoFly and SmartFlightDB.settings.autoFly then
+    return j
+  end
+  return nil
 end
 
 function ns.DropJourney()

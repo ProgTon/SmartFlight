@@ -199,6 +199,9 @@ function ns.InitDB()
   if type(db.routes) ~= "table" then
     db.routes = {}
   end
+  if type(db.flightMasters) ~= "table" then
+    db.flightMasters = {} -- [NPC ID] = flight master node name, seen when its map opened
+  end
   if type(db.standingDiscount) ~= "table" then
     db.standingDiscount = {}
   end
@@ -211,6 +214,7 @@ function ns.InitDB()
     s.optimizeFor = "cheapest"
   end
   Default(s, "debugMode", false)
+  Default(s, "autoFly", true) -- buy the next ticket of a split trip when the map opens at a stop
   if type(s.minimap) ~= "table" then
     s.minimap = {} -- LibDBIcon-1.0 keeps the button's position and `hide` here
   end

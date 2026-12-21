@@ -7,14 +7,22 @@ local PREFIX = "|cff00ff00[SmartFlight]|r "
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("TAXIMAP_OPENED")
+frame:RegisterEvent("TAXIMAP_CLOSED")
 frame:RegisterEvent("PLAYER_CONTROL_GAINED")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
+frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
+frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 
 local currentOrigin = nil -- flight master the open map belongs to
 local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
 local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
-local hoveredRoutes = {} -- [first stop] = split-ticket route shown in the tooltip (for Trips.lua)
+local currentIndex = nil -- map index of the flight master the open map belongs to
+local nodeButtons = {} -- [map index] = the map's button, as passed to the hover hook
+-- The split-ticket route on the table: the last one shown in a tooltip on this map. Shown in the
+-- side panel and on the map; buying its first ticket starts tracking the trip (Trips.lua).
+-- { finalDestination, path, directPrice, directTime, totalPrice, saved, timeDiff, estimated, mode }
+local offer = nil
 local pendingTicket = nil -- ticket clicked, take-off not seen yet
 
 -- Buying a ticket can fail (not enough money, interrupted), and take-off isn't immediate. Like
@@ -25,8 +33,13 @@ local TAKEOFF_TIMEOUT = 5 -- give up after this long
 -- 71427), so the landing is confirmed with checks like the take-off.
 local LANDING_CHECK = 0.5
 local LANDING_TIMEOUT = 5
+-- Flying on automatically at a stop waits for the onward ticket's price (0 until loaded), so the
+-- trip's saving uses what was really paid.
+local AUTO_FLY_CHECK = 0.25
+local AUTO_FLY_TIMEOUT = 2
+local mapOpen = false
 
-local taxiPanel, modeButton, statsLabel, hintLabel, dropButton
+local taxiPanel, modeButton, statsLabel, hintLabel, goButton, dropButton
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -71,6 +84,82 @@ end
 -- Side panel
 -------------------------------------------------------------------------------
 
+-- The map's button for a node, or nil: the one seen by the hover hook, else Blizzard's
+-- TaxiButton<index> (the classic TaxiFrame's name; needs in-game verification).
+local function NodeButton(name)
+  local index = (name == currentOrigin) and currentIndex or reachable[name]
+  if not index then
+    return nil
+  end
+  return nodeButtons[index] or _G["TaxiButton" .. index]
+end
+
+-- The journey waiting for its next ticket at this flight master, or nil.
+local function JourneyHere()
+  local journey = ns.PendingJourney(time())
+  if journey and currentOrigin and journey.at == currentOrigin then
+    return journey
+  end
+  return nil
+end
+
+-- What the Go button buys: the next ticket of the trip under way, else the offer's first ticket.
+local function GoTarget()
+  local journey = JourneyHere()
+  if journey then
+    return ns.NextStop(journey)
+  end
+  return offer and offer.path[1] == currentOrigin and offer.path[2] or nil
+end
+
+local function OfferText(o)
+  local stops = {}
+  for i = 2, #o.path - 1 do
+    stops[#stops + 1] = o.path[i]
+  end
+  local text = "Split to |cffffffff" .. o.finalDestination .. "|r\n|cffaaaaaavia " .. table.concat(stops, " > ") .. "|r"
+  local parts = {}
+  local est = o.estimated and " (est.)" or ""
+  if o.saved and o.saved > 0 then
+    parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. est .. "|r"
+  elseif o.saved and o.saved < 0 then
+    parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. est .. "|r"
+  end
+  if o.timeDiff and o.timeDiff > 0 then
+    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. "|r"
+  elseif o.timeDiff and o.timeDiff < 0 then
+    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. "|r"
+  end
+  if #parts > 0 then
+    text = text .. "\n" .. table.concat(parts, ", ")
+  end
+  return text
+end
+
+-- Draws the route the panel is about on the map: the rest of the trip under way, else the offer.
+local function RefreshMapRoute()
+  if not ns.ShowRouteOnMap then
+    return
+  end
+  local journey = JourneyHere()
+  if journey then
+    local route, from = {}, nil
+    for i, node in ipairs(journey.path) do
+      if node == journey.at then
+        from = i
+      end
+      if from then
+        route[#route + 1] = node
+      end
+    end
+    ns.ShowRouteOnMap(route, NodeButton, "Next")
+  elseif offer then
+    ns.ShowRouteOnMap(offer.path, NodeButton)
+  else
+    ns.ClearRouteOnMap()
+  end
+end
+
 local function RefreshTaxiPanel()
   if not taxiPanel or not SmartFlightDB then
     return
@@ -79,19 +168,32 @@ local function RefreshTaxiPanel()
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
 
-  local journey = ns.PendingJourney(time())
-  if journey and journey.at == currentOrigin then
+  local journey = JourneyHere()
+  if journey then
     local nextStop = ns.NextStop(journey)
     local text = "Next ticket: |cff00ff00" .. tostring(nextStop) .. "|r"
     if nextStop ~= journey.finalDestination then
       text = text .. "\n|cffaaaaaatoward " .. journey.finalDestination .. "|r"
     end
     hintLabel:SetText(text)
+    dropButton:SetText("Not continuing")
+    dropButton:Show()
+  elseif offer then
+    hintLabel:SetText(OfferText(offer))
+    dropButton:SetText("Clear")
     dropButton:Show()
   else
-    hintLabel:SetText("")
+    hintLabel:SetText("|cffaaaaaaHover a destination to look for a cheaper split.|r")
     dropButton:Hide()
   end
+  local target = GoTarget()
+  if target and reachable[target] then
+    goButton:SetText("Go to " .. target)
+    goButton:Show()
+  else
+    goButton:Hide()
+  end
+  RefreshMapRoute()
 end
 
 -- Refreshes everything SmartFlight shows (flight map panel and window).
@@ -105,6 +207,41 @@ function ns.RefreshUI()
   end
 end
 
+-- The Go button's tooltip: what it buys, and whether the trip will fly on by itself at its stops.
+local function ShowGoTooltip(button)
+  local target = GoTarget()
+  if not target then
+    return
+  end
+  local journey = JourneyHere()
+  local path = journey and journey.path or (offer and offer.path) or {}
+  local final = path[#path]
+  -- The stops after the one this ticket goes to.
+  local later, after = {}, false
+  for i = 1, #path - 1 do
+    if after then
+      later[#later + 1] = path[i]
+    end
+    after = after or path[i] == target
+  end
+  GameTooltip:SetOwner(button, "ANCHOR_RIGHT")
+  GameTooltip:AddLine("Fly to " .. target)
+  if target ~= final and final then
+    GameTooltip:AddLine("Then on to " .. final .. (#later > 0 and (" via " .. table.concat(later, " > ")) or "") ..
+        ", a new ticket at each stop.", 1, 1, 1, true)
+    GameTooltip:AddLine(" ")
+    if SmartFlightDB.settings.autoFly then
+      GameTooltip:AddLine("Fly on at stops is on", 0.2, 1, 0.4)
+      GameTooltip:AddLine("When you talk to the flight master at a stop, SmartFlight buys the next ticket " ..
+          "and you take off.", 1, 1, 1, true)
+      GameTooltip:AddLine("To stay at a stop, hold Shift while you talk to the flight master.", 1, 0.82, 0, true)
+    else
+      GameTooltip:AddLine("At each stop, talk to the flight master and click Go again.", 1, 1, 1, true)
+    end
+  end
+  GameTooltip:Show()
+end
+
 local function EnsureTaxiPanel()
   if taxiPanel then
     RefreshTaxiPanel()
@@ -115,8 +252,8 @@ local function EnsureTaxiPanel()
   end
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
-  taxiPanel:SetWidth(165)
-  taxiPanel:SetHeight(141)
+  taxiPanel:SetWidth(190)
+  taxiPanel:SetHeight(196)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -126,6 +263,7 @@ local function EnsureTaxiPanel()
   modeButton = ns.CreateButton(taxiPanel, 140, "", function()
     local cfg = SmartFlightDB.settings
     cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
+    offer = nil -- found in the other mode
     ns.RefreshUI()
   end)
   modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
@@ -133,12 +271,31 @@ local function EnsureTaxiPanel()
   hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -54)
   hintLabel:SetJustifyH("LEFT")
+  hintLabel:SetWidth(166)
 
-  dropButton = ns.CreateButton(taxiPanel, 140, "Not continuing", function()
-    ns.DropJourney()
+  -- Buys the ticket like a click on the map; the TakeTaxiNode hook then tracks the trip.
+  goButton = ns.CreateButton(taxiPanel, 166, "Go", function()
+    local target = GoTarget()
+    if target and reachable[target] then
+      ns.BuyWhenPriced(currentOrigin, target, 0)
+    end
+  end)
+  goButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -112)
+  goButton:SetScript("OnEnter", ShowGoTooltip)
+  goButton:SetScript("OnLeave", function()
+    GameTooltip:Hide()
+  end)
+
+  -- "Not continuing" during a trip at its stop; "Clear" for the split on the table.
+  dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
+    if JourneyHere() then
+      ns.DropJourney()
+    else
+      offer = nil
+    end
     ns.RefreshUI()
   end)
-  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -82)
+  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -138)
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
@@ -194,15 +351,92 @@ local function ReadLivePrices()
   return changed
 end
 
+-- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly on at stops do, once its
+-- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
+-- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
+-- The TakeTaxiNode hook then tracks the ticket like a click on the map.
+local buyingWithGo = false -- set while the Go button (not Fly on at stops) calls TakeTaxiNode
+local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
+local function BuyWhenPriced(origin, target, waited, auto, token)
+  if not token then
+    token = {}
+    buying = token
+  end
+  if buying ~= token or not mapOpen or currentOrigin ~= origin then
+    return -- replaced by a newer purchase, map closed or another one opened
+  end
+  local index = reachable[target]
+  if not index then
+    return
+  end
+  ReadLivePrices()
+  if livePrices[target] or (not auto and waited >= AUTO_FLY_TIMEOUT) then
+    if auto then
+      Debug("Flying on to " .. target .. " (hold Shift when you talk to the flight master to stay).")
+    else
+      buyingWithGo = true
+    end
+    buying = nil
+    TakeTaxiNode(index)
+    buyingWithGo = false
+  elseif waited < AUTO_FLY_TIMEOUT then
+    C_Timer.After(AUTO_FLY_CHECK, function()
+      BuyWhenPriced(origin, target, waited + AUTO_FLY_CHECK, auto, token)
+    end)
+  else
+    Debug("No price for " .. target .. " yet: not flying on automatically.")
+  end
+end
+ns.BuyWhenPriced = BuyWhenPriced
+
+-- A unit's GUID, or nil if there is none or it's a secret value (restricted in instances/combat).
+local function SafeGUID(unit)
+  local guid = UnitGUID and UnitGUID(unit)
+  if guid == nil or (issecretvalue and issecretvalue(guid)) then
+    return nil
+  end
+  return guid
+end
+
+local FLY_ON_COLOR = "|cffffd100"
+
+-- The fly-on warning on a flight master's tooltip: at a stop of a split trip that flies on by
+-- itself, the stop's flight master (recognised from an earlier visit) gets a line saying so.
+-- Called a frame after UPDATE_MOUSEOVER_UNIT, once the game has filled the unit tooltip.
+local function AddFlyOnWarning()
+  local journey = ns.FlyOnJourney(time())
+  if not journey or not GameTooltip:IsShown() then
+    return
+  end
+  local npc = ns.NpcID(SafeGUID("mouseover"))
+  if not npc or SmartFlightDB.flightMasters[npc] ~= journey.at then
+    return
+  end
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine(FLY_ON_COLOR .. "[SmartFlight]|r Talking to this flight master flies you on to " ..
+      tostring(ns.NextStop(journey)) .. ". Hold Shift while you talk to stay.", 1, 1, 1, true)
+  GameTooltip:Show()
+end
+
+-- At a stop of a split trip started with the Go button: buy the next ticket. A trip started with a
+-- click on the map may only be a flight to the stop itself, so it never flies on by itself.
+local function AutoFly(origin)
+  local journey = JourneyHere()
+  if journey and journey.autoFly then
+    BuyWhenPriced(origin, ns.NextStop(journey), 0, true)
+  end
+end
+
 local function ScanTaxiMap()
   EnsureTaxiPanel()
   ns.RefreshFrequentFlier()
 
-  currentOrigin = nil
+  currentOrigin, currentIndex = nil, nil
   livePrices = {}
   reachable = {}
   nodeNames = {}
-  hoveredRoutes = {}
+  nodeButtons = {}
+  offer = nil
 
   local side = ns.PlayerSide()
   for i = 1, NumTaxiNodes() do
@@ -212,7 +446,7 @@ local function ScanTaxiMap()
       SmartFlightCharDB.knownNodes[name] = true
       local nodeType = TaxiNodeGetType(i)
       if nodeType == "CURRENT" then
-        currentOrigin = name
+        currentOrigin, currentIndex = name, i
       elseif nodeType == "REACHABLE" then
         reachable[name] = i
       end
@@ -224,11 +458,25 @@ local function ScanTaxiMap()
     return
   end
 
+  -- Remember who this flight master is, to recognise them before their map opens (fly-on warning).
+  local npc = ns.NpcID(SafeGUID("npc"))
+  if npc then
+    SmartFlightDB.flightMasters[npc] = currentOrigin
+  end
+
   local factor = ns.ObserveDiscount(side, currentOrigin, livePrices)
   Debug(string.format("Map at %s: reputation factor %s, Frequent Flier %s", currentOrigin, tostring(factor),
       tostring(ns.HasFrequentFlier())))
 
   ArrivedAt(currentOrigin)
+  if SmartFlightDB.settings.autoFly and JourneyHere() and not (IsShiftKeyDown and IsShiftKeyDown()) then
+    local origin = currentOrigin
+    C_Timer.After(0, function()
+      AutoFly(origin)
+    end)
+  end
+  -- Blizzard may place the map's node buttons after this event: draw the route again next frame.
+  C_Timer.After(0, RefreshMapRoute)
 end
 
 local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
@@ -314,11 +562,65 @@ local function AddSplitLines(mode, best, saved, timeDiff)
   end
 end
 
+-- Shift-click on a destination with a split takes the split, as Go does. The game buys the direct
+-- ticket as soon as a node is clicked, so while Shift is held over such a node, SmartFlight puts
+-- its own button on top of it to take that click.
+local shiftLayer -- the button over the node
+local splitNode -- the node button under the mouse whose destination has the panel's split
+
+local function HideShiftLayer()
+  if shiftLayer then
+    shiftLayer:Hide()
+  end
+end
+
+local function ShowShiftLayer()
+  if not splitNode or not offer or offer.finalDestination ~= nodeNames[splitNode:GetID()] then
+    return
+  end
+  if not shiftLayer then
+    shiftLayer = CreateFrame("Button", nil, TaxiFrame)
+    shiftLayer:SetFrameStrata("FULLSCREEN")
+    shiftLayer:SetScript("OnClick", function(self)
+      self:Hide()
+      local target = offer and offer.path[1] == currentOrigin and offer.path[2]
+      if target and reachable[target] then
+        ns.BuyWhenPriced(currentOrigin, target, 0)
+      end
+    end)
+    -- The node lost the mouse to this button: show its tooltip again (our hook adds our lines).
+    shiftLayer:SetScript("OnEnter", function(self)
+      if self.node and TaxiNodeOnButtonEnter then
+        TaxiNodeOnButtonEnter(self.node)
+      end
+    end)
+    shiftLayer:SetScript("OnLeave", function(self)
+      GameTooltip:Hide()
+      self:Hide()
+    end)
+  end
+  shiftLayer.node = splitNode
+  shiftLayer:ClearAllPoints()
+  shiftLayer:SetAllPoints(splitNode)
+  shiftLayer:Show()
+end
+
+local function IsOnPath(list, name)
+  for _, v in ipairs(list) do
+    if v == name then
+      return true
+    end
+  end
+  return false
+end
+
 local function OnTaxiNodeEnter(button)
   if not button or not button.GetID or not currentOrigin or not SmartFlightDB then
     return
   end
   local index = button:GetID()
+  nodeButtons[index] = button
+  splitNode = nil
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -362,13 +664,34 @@ local function OnTaxiNodeEnter(button)
   if isBetter then
     local saved = (directPrice and not best.priceUnknown) and (directPrice - best.totalPrice) or nil
     local timeDiff = (directTime and not best.timeUnknown) and (best.totalTime - directTime) or nil
-    hoveredRoutes[best.path[2]] = {
-      finalDestination = dest,
-      path = best.path,
-      directPrice = directPrice,
-      directTime = directTime,
-    }
+    -- Hovering the offer's first stop (to click it) keeps the offer.
+    if not (offer and offer.path[2] == dest) then
+      offer = {
+        finalDestination = dest,
+        path = best.path,
+        directPrice = directPrice,
+        directTime = directTime,
+        totalPrice = best.totalPrice,
+        saved = saved,
+        timeDiff = timeDiff,
+        estimated = best.priceEstimated,
+        mode = mode,
+      }
+      RefreshTaxiPanel()
+    end
     AddSplitLines(mode, best, saved, timeDiff)
+    if offer and offer.finalDestination == dest then
+      GameTooltip:AddLine("  |cffaaaaaaShift-click: take the split (like Go)|r")
+      splitNode = button
+      if IsShiftKeyDown and IsShiftKeyDown() then
+        ShowShiftLayer()
+      end
+    end
+  elseif offer and not IsOnPath(offer.path, dest) then
+    -- No split to this destination: the panel stops offering the last one, unless this is one of
+    -- its own stops (the player may be on the way to click its first stop).
+    offer = nil
+    RefreshTaxiPanel()
   end
 
   if cfg.debugMode then
@@ -396,6 +719,9 @@ local function OnTakeoff(ticket)
   end
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
+  if (result == "started" or result == "continued") and ticket.withGo then
+    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly on at stops applies
+  end
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
   end
@@ -425,7 +751,9 @@ local function OnTakeTaxiNode(index)
     return
   end
   ReadLivePrices()
-  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = hoveredRoutes[dest] }
+  local suggestion = (offer and offer.path[1] == currentOrigin and offer.path[2] == dest) and offer or nil
+  pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion,
+    withGo = buyingWithGo }
   WatchTakeoff(pendingTicket, 0)
 end
 
@@ -469,7 +797,7 @@ end
 -- Events and hooks
 -------------------------------------------------------------------------------
 
-frame:SetScript("OnEvent", function(_, event, arg1)
+frame:SetScript("OnEvent", function(_, event, arg1, arg2)
   if event == "ADDON_LOADED" and arg1 == addonName then
     local migrated = ns.InitDB()
     if ns.InitBroker then
@@ -483,7 +811,28 @@ frame:SetScript("OnEvent", function(_, event, arg1)
       Print("Kept " .. migrated .. " measured flight times from the previous version.")
     end
   elseif event == "TAXIMAP_OPENED" then
+    mapOpen = true
     ScanTaxiMap()
+  elseif event == "TAXIMAP_CLOSED" then
+    mapOpen = false
+    offer = nil
+    splitNode = nil
+    HideShiftLayer()
+    if ns.ClearRouteOnMap then
+      ns.ClearRouteOnMap()
+    end
+  elseif event == "MODIFIER_STATE_CHANGED" then
+    if arg1 == "LSHIFT" or arg1 == "RSHIFT" then
+      if arg2 == 1 and mapOpen and splitNode and splitNode.IsMouseOver and splitNode:IsMouseOver() then
+        ShowShiftLayer()
+      elseif arg2 == 0 then
+        HideShiftLayer()
+      end
+    end
+  elseif event == "UPDATE_MOUSEOVER_UNIT" then
+    if SmartFlightDB and ns.FlyOnJourney(time()) then
+      C_Timer.After(0, AddFlyOnWarning)
+    end
   elseif event == "PLAYER_CONTROL_GAINED" then
     if SmartFlightCharDB and SmartFlightCharDB.flight then
       WatchLanding(0)
