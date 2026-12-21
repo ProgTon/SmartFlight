@@ -56,3 +56,4 @@ lua5.1 tests/test_router.lua           # route-search tests only
 ```
 
 `Router.lua` is pure logic: change it with tests. `Core.lua` needs in-game testing.
+In-game results and open checks: `docs/in-game-checks.md`.

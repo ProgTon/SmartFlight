@@ -1,0 +1,34 @@
+# In-game checks
+
+The record of what was tested in game, and what is still open. Before asking for a test, check
+here: a passed check is only asked again when something related changed (owner, 2026-12-19).
+Open checks are also listed in the kit's KitProbe window (`/probe`); change them there in the
+same change.
+
+Until 2026-12-21 the results were kept in the pull request descriptions (#21, #22, #23); they
+are copied here so they survive the merge.
+
+## Results, 2026-12-19 (build 71542, KitProbe run)
+
+| PR | Check | Result |
+|---|---|---|
+| #21 | 1. Stormwind → Menethil Harbor map, hover Darkshire: the Thelsamar split, about 99c saved | OK ("save 99c est.") |
+| #21 | 2. With Frequent Flier: no split saves just 1c | open |
+| #21 | 3. `/sf debug` at an unvisited shared flight master stop: discount source `elsewhere` only if one was seen at another shared flight master, else `none` | open |
+| #21 | 4. On an alt: a multi-stop onward ticket only the main has opened shows no seen price (`unknown`/`segment`) until the alt opens that map | open |
+| #22 | 1–5 and 4b: offer in the panel and on the map, Go takes off, fly on at stops, clicking the first stop doesn't fly on, Shift skips | OK |
+| #22 | Fly-on warning in the Go tooltip and the stop's flight master tooltip | OK |
+| #22 | 6. The look: rings (`UI-Taxi-Icon-Highlight`), line and numbers on the right nodes, also on the session's first map open | open |
+| #23 | The window's look, the scroll slider, search, the character button's right-click, row tooltips, the 20 old flights under History after `/reload` | OK |
+
+## Changed after that run (need a check)
+
+| PR | Check | Result |
+|---|---|---|
+| #22 | Hover a destination with no split: the panel and map clear, except on the split's own stops | open |
+| #22 | The Go tooltip's new wording | open |
+| #22 | **Clear:** hover a split, the button under Go reads "Clear"; click it: the hint is back and the map line is gone | open |
+| #22 | **Shift-click = Go:** the split tooltip ends "Shift-click: take the split (like Go)"; Shift-click flies to the first stop and flies on there; a plain click flies direct | open |
+| #23 | Text on the parchment is readable (dark bands, no faded logo) | open |
+| #23 | "Draw routes on the flight map" off clears the map drawings; tooltips and panel stay | open |
+| #23 | Every setting is also in the flight map side panel, and both places stay in step | open |
