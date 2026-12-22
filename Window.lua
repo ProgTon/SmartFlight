@@ -47,7 +47,7 @@ local FILTERS = {
 
 local window, tripText, dropButton, tabButtons, filterButtons, charButton, searchBox, totalsText
 local historyBar, listFrame, slider, settingsPanel, emptyText
-local modeButton, debugCheck, minimapCheck, autoFlyCheck, drawingsCheck
+local debugCheck, minimapCheck, autoFlyCheck, drawingsCheck
 local lines = {} -- the reused list rows
 local visibleRows = 1 -- how many rows fit in the list (set when it's laid out)
 local rows = {} -- what the list shows: rows from ns.HistoryRows or OverviewRows
@@ -147,7 +147,6 @@ function ns.OverviewRows(stats, summary)
     out[#out + 1] = { kind = "line", label = label, value = value, light = light }
     light = not light
   end
-  local saved, extra = stats.totalTimeSaved or 0, stats.totalExtraTime or 0
 
   Header("All time")
   Line("Flights", WHITE .. (stats.flightsCount or 0) .. "|r")
@@ -155,8 +154,7 @@ function ns.OverviewRows(stats, summary)
   Line("Time in the air", Time(stats.airTime or 0))
   Line("Split-ticket trips", WHITE .. (stats.tripsCount or 0) .. "|r")
   Line("Saved with split tickets", FormatMoney(stats.totalCopperSaved or 0))
-  Line("Time won or lost on split trips",
-      saved >= extra and (Time(saved - extra) .. " won") or (Time(extra - saved) .. " lost"))
+  Line("Time won or lost on split trips", ns.NetTimeText(stats))
 
   for _, m in ipairs({ { "This month", summary.thisMonth }, { "Last month", summary.lastMonth } }) do
     Header(m[1])
@@ -624,19 +622,11 @@ local function CreateSettings()
   settingsPanel:SetPoint("TOPLEFT", window, "TOPLEFT", RIGHT_X + 12, -TOP - 12)
   settingsPanel:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -INSET - 8, INSET + 8)
 
-  modeButton = ns.CreateButton(settingsPanel, 160, "", function()
-    local cfg = SmartFlightDB.settings
-    cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
-    ns.RefreshUI()
-  end)
-  modeButton:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 0, 0)
-  local modeNote = SettingNote(modeButton, ns.SETTING_NOTES.optimizeFor)
-
   autoFlyCheck = ns.CreateCheck(settingsPanel, "Fly On at stops", function(checked)
     SmartFlightDB.settings.autoFly = checked
     ns.RefreshUI()
   end)
-  autoFlyCheck:SetPoint("TOPLEFT", modeNote, "BOTTOMLEFT", 0, -16)
+  autoFlyCheck:SetPoint("TOPLEFT", settingsPanel, "TOPLEFT", 0, 0)
   local autoFlyNote = SettingNote(autoFlyCheck, ns.SETTING_NOTES.autoFly, 24)
 
   drawingsCheck = ns.CreateCheck(settingsPanel, "Draw routes on the flight map", function(checked)
@@ -919,7 +909,6 @@ function ns.RefreshWindow()
   end
   emptyText:SetText(empty ~= "" and (DARK .. empty .. "|r") or "")
 
-  modeButton:SetText(cfg.optimizeFor == "fastest" and "Suggest: Fastest" or "Suggest: Cheapest")
   debugCheck:SetChecked(cfg.debugMode and true or false)
   autoFlyCheck:SetChecked(cfg.autoFly and true or false)
   drawingsCheck:SetChecked(cfg.mapDrawings and true or false)

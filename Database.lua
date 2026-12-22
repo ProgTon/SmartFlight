@@ -210,9 +210,6 @@ function ns.InitDB()
     db.settings = {}
   end
   local s = db.settings
-  if s.optimizeFor ~= "fastest" then
-    s.optimizeFor = "cheapest"
-  end
   Default(s, "debugMode", false)
   Default(s, "mapDrawings", true) -- draw the split's route on the flight map (MapOverlay.lua)
   Default(s, "autoFly", true) -- buy the next ticket of a split trip when the map opens at a stop
@@ -222,6 +219,7 @@ function ns.InitDB()
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
   s.showSplitSuggestions = nil -- removed: suggestions are always on
+  s.optimizeFor = nil -- removed: the cheapest and the fastest split are both shown
 
   if s.listFilter ~= "split" and s.listFilter ~= "direct" then
     s.listFilter = "all"

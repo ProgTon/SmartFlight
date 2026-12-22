@@ -123,6 +123,9 @@ local tooltip = {}
 GameTooltip.AddLine = function(_, l)
   tooltip[#tooltip + 1] = l
 end
+GameTooltip.AddDoubleLine = function(_, l, r)
+  tooltip[#tooltip + 1] = l .. "    " .. r
+end
 local chat = {}
 DEFAULT_CHAT_FRAME = {
   AddMessage = function(_, m)
@@ -274,7 +277,8 @@ test("load, open the window, settings via /sf", function()
   SlashCmdList.SMARTFLIGHT("")
   eq(SmartFlightWindow:IsShown(), true, "window shown")
   SlashCmdList.SMARTFLIGHT("fastest")
-  eq(SmartFlightDB.settings.optimizeFor, "fastest", "fastest")
+  eq(chat[#chat]:find("SmartFlight now shows both. Shift-click takes the cheapest, Ctrl-click the fastest.", 1,
+      true) ~= nil, true, "/sf fastest reply")
   SlashCmdList.SMARTFLIGHT("cheapest")
   SlashCmdList.SMARTFLIGHT("help")
 end)
@@ -285,7 +289,7 @@ test("a split trip from the tooltip suggestion to arrival", function()
     { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Cheaper with split tickets"), true, "suggestion shown")
+  eq(tooltipHas("Cheapest|r: "), true, "suggestion shown")
   eq(tooltipHas("Darkshire > Sentinel Hill > Stormwind"), true, "stops")
   take(5)
   fly(175)
@@ -348,7 +352,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
     { "Menethil Harbor", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Stop at: |cffffffffIronforge|r"), true, "Thelsamar > Southshore via Ironforge")
+  eq(tooltipHas("Stopover: Ironforge"), true, "Thelsamar > Southshore via Ironforge")
   eq(tooltipHas("(save 1s 98c)"), true, "the saving seen in game")
   SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
@@ -366,9 +370,9 @@ test("minimap button and display-addon data", function()
   SmartFlightWindow:Hide()
   obj.OnClick(nil, "LeftButton")
   eq(SmartFlightWindow:IsShown(), true, "left-click opens the window")
+  SmartFlightWindow:Hide()
   obj.OnClick(nil, "RightButton")
-  eq(SmartFlightDB.settings.optimizeFor, "fastest", "right-click switches mode")
-  obj.OnClick(nil, "RightButton")
+  eq(SmartFlightWindow:IsShown(), true, "right-click opens the window too")
   local lines = {}
   obj.OnTooltipShow({ AddLine = function(_, l) lines[#lines + 1] = l end })
   eq(#lines >= 3, true, "tooltip lines")
@@ -761,7 +765,7 @@ test("Shift-click on a destination with a split takes the split, like Go", funct
   end
   tooltip = {}
   hooks.TaxiNodeOnButtonEnter(node)
-  eq(tooltipHas("Shift-click: take the split (like Go)"), true, "hint in the tooltip")
+  eq(tooltipHas("Shift-click|r"), true, "hint in the tooltip")
   eq(#frames, before, "no layer without Shift")
   shift = true
   fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
@@ -795,7 +799,7 @@ test("the split on the table: side panel, map route and Go button", function()
   eq(textShown("Hover a destination") ~= nil, true, "empty panel hint")
   hover(2)
   eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer in the panel")
-  eq(textShown("via Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
+  eq(textShown("Stopovers: Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
   eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "route drawn on the map")
   -- Hovering the first stop to click it keeps the offer.
   hover(5)
@@ -841,7 +845,7 @@ test("map drawings can be switched off, from the panel or the window, in step", 
   hover(2)
   eq(drawn, nil, "nothing drawn while off")
   eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "the panel still shows the split")
-  eq(tooltipHas("Cheaper with split tickets"), true, "the tooltip still shows it")
+  eq(tooltipHas("Cheapest|r: "), true, "the tooltip still shows it")
   local windowCheck = textShown("Draw routes on the flight map").parent
   eq(windowCheck.checked, false, "the window's checkbox follows")
   windowCheck.checked = true
@@ -1019,6 +1023,221 @@ test("the Go button waits for the ticket's price before buying", function()
   fire("TAXIMAP_CLOSED")
   SmartFlightCharDB.journey = nil
   SmartFlightDB.settings.autoFly = true
+end)
+
+-- Made-up flight masters, so each case is exact: direct 1000c / 200 s from Alpha to Omega; Beta is
+-- the cheap stop, Gamma the fast one.
+local function madeUp(extra)
+  local function leg(from, to, price, secs)
+    ns.DefaultTimes.Alliance[from] = ns.DefaultTimes.Alliance[from] or {}
+    ns.DefaultTimes.Alliance[from][to] = { cost = 0, time = secs }
+    ns.SegmentPrices.Alliance[from] = ns.SegmentPrices.Alliance[from] or {}
+    ns.SegmentPrices.Alliance[from][to] = price
+  end
+  for _, from in ipairs({ "Alpha", "Beta", "Gamma", "Hub", "Slow" }) do
+    ns.DefaultTimes.Alliance[from], ns.SegmentPrices.Alliance[from] = nil, nil
+  end
+  leg("Alpha", "Omega", nil, 200)
+  leg("Alpha", "Beta", 100, 150)
+  leg("Alpha", "Gamma", 900, 60)
+  leg("Beta", "Omega", 200, 100)
+  leg("Gamma", "Omega", 500, 50)
+  for _, l in ipairs(extra or {}) do
+    leg(l[1], l[2], l[3], l[4])
+  end
+  SmartFlightCharDB.discounts, SmartFlightDB.standingDiscount = {}, {}
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  SmartFlightDB.routes = {}
+  SmartFlightCharDB.knownNodes.Slow = true -- a stop that isn't on the made-up map
+  -- Omega 1000 direct; the stops as the open map prices them.
+  local m = { { "Alpha", "CURRENT", 0 }, { "Omega", "REACHABLE", 1000 }, { "Beta", "REACHABLE", 100 },
+    { "Gamma", "REACHABLE", 900 }, { "Hub", "REACHABLE", 100 } }
+  fire("TAXIMAP_CLOSED")
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  return m
+end
+
+local shiftDown, ctrlDown = false, false
+local function keys(shift, ctrl, key)
+  shiftDown, ctrlDown = shift, ctrl
+  fire("MODIFIER_STATE_CHANGED", key, (shift or ctrl) and 1 or 0)
+end
+local function hoverOver(i)
+  local node = button(i)
+  node.IsMouseOver = function()
+    return true
+  end
+  tooltip = {}
+  hooks.TaxiNodeOnButtonEnter(node)
+end
+-- The cover button over a node, if one is up.
+local function cover()
+  for _, f in ipairs(frames) do
+    if f.node and f.split then
+      return f.shown and f or nil
+    end
+  end
+  return nil
+end
+local function goButtons()
+  local out = {}
+  for _, f in ipairs(frames) do
+    if f.shown and f.split and not f.node then
+      out[#out + 1] = f
+    end
+  end
+  return out
+end
+
+test("tooltip and panel: two different splits, cheapest only, fastest only, both, none", function()
+  madeUp()
+  hover(2)
+  local est = " |cffaaaaaa(est.)|r, "
+  eq(tooltipHas("Cheapest|r: 3s 0c |cff33ff66(save 7s 0c)|r" .. est .. "4m 25s |cffffaa00(+1m 5s)|r"), true,
+    "cheapest line")
+  eq(tooltipHas("Fastest|r: 14s 0c |cffffaa00(+4s 0c)|r" .. est .. "2m 5s |cff33ff66(-1m 15s)|r"), true,
+    "fastest line")
+  eq(tooltipHas("Stopover: Beta|r    |cffaaaaaaShift-click|r"), true, "cheapest hint")
+  eq(tooltipHas("Stopover: Gamma|r    |cffaaaaaaCtrl-click|r"), true, "fastest hint")
+  local go = goButtons()
+  eq(#go, 2, "two Go buttons")
+  eq(go[1].text .. ", " .. go[2].text, "Go to Beta, Go to Gamma", "one each")
+
+  madeUp({ { "Gamma", "Omega", 500, 300 } }) -- Gamma is slow now
+  hover(2)
+  eq(tooltipHas("Cheapest|r: "), true, "cheapest only")
+  eq(tooltipHas("Fastest|r"), false, "no fastest block")
+  eq(#goButtons(), 1, "one Go button")
+
+  madeUp({ { "Beta", "Omega", 2000, 100 } }) -- Beta costs more than direct now
+  hover(2)
+  eq(tooltipHas("Cheapest|r"), false, "no cheapest block")
+  eq(tooltipHas("Fastest|r: "), true, "fastest only")
+
+  madeUp({ { "Gamma", "Omega", nil, 50 } })
+  hover(2)
+  eq(tooltipHas("Fastest|r: |cffaaaaaaunknown price|r, 2m 5s"), true, "fastest with an unknown price")
+
+  madeUp({ { "Alpha", "Beta", 100, 40 }, { "Beta", "Omega", 200, 40 } })
+  hover(2)
+  eq(tooltipHas("Cheapest and fastest|r: "), true, "one block")
+  eq(tooltipHas("Shift-click or Ctrl-click"), true, "both keys")
+  eq(tooltipHas("Fastest|r: "), false, "not listed twice")
+  eq(#goButtons(), 1, "one button")
+
+  local m = madeUp({ { "Alpha", "Gamma", 2000, 300 } })
+  m[3][3], m[4][3] = 2000, 2000
+  hover(2)
+  eq(tooltipHas("Direct is the cheapest and fastest known way."), true, "no split")
+  eq(#goButtons(), 0, "no Go")
+  eq(textShown("Hover a destination to compare flights.") ~= nil, true, "panel hint")
+end)
+
+test("Shift-click takes the cheapest, Ctrl-click the fastest, even with the same first stop", function()
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  IsControlKeyDown = function()
+    return ctrlDown
+  end
+  local sameFirst = { { "Alpha", "Hub", 100, 20 }, { "Hub", "Omega", 600, 20 }, { "Hub", "Slow", 10, 200 },
+    { "Slow", "Omega", 10, 200 } }
+  local function click(shift, ctrl, key)
+    madeUp(sameFirst)
+    hoverOver(2)
+    keys(shift, ctrl, key)
+    local layer = cover()
+    eq(layer ~= nil, true, "cover button")
+    layer.scripts.OnClick(layer)
+    fly(20)
+    keys(false, false, key)
+    return table.concat(SmartFlightCharDB.journey.path, ">")
+  end
+  eq(click(true, false, "LSHIFT"), "Alpha>Hub>Slow>Omega", "Shift")
+  eq(click(false, true, "RCTRL"), "Alpha>Hub>Omega", "Ctrl")
+  eq(click(true, true, "LSHIFT"), "Alpha>Hub>Slow>Omega", "both held: Shift wins")
+
+  -- No faster split: Ctrl leaves the click to the game, and the key change swaps or hides the cover.
+  madeUp({ { "Gamma", "Omega", 500, 300 } })
+  hoverOver(2)
+  keys(false, true, "LCTRL")
+  eq(cover(), nil, "no cover button for Ctrl")
+  keys(true, false, "LSHIFT")
+  eq(cover() ~= nil, true, "Shift covers")
+  keys(false, false, "LSHIFT")
+  eq(cover(), nil, "released")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  IsShiftKeyDown, IsControlKeyDown = nil, nil
+end)
+
+test("both Go buttons buy their own split, and a hover during the price wait doesn't change it", function()
+  for n, path in ipairs({ "Alpha>Beta>Omega", "Alpha>Gamma>Omega" }) do
+    local m = madeUp()
+    hover(2)
+    local go = goButtons()[n]
+    tooltip = {}
+    go.scripts.OnEnter(go)
+    eq(tooltipHas("Fly to " .. (n == 1 and "Beta" or "Gamma")), true, "Go tooltip is its own split's")
+    m[3][3], m[4][3] = 0, 0 -- the prices not loaded yet
+    fire("TAXIMAP_CLOSED")
+    fire("TAXIMAP_OPENED")
+    runTimers()
+    hover(2)
+    go = goButtons()[n]
+    go.scripts.OnClick(go)
+    eq(SmartFlightCharDB.journey, nil, "waiting for the price")
+    hover(5) -- another destination: the offer goes
+    m[3][3], m[4][3] = 100, 900
+    onTaxi = true
+    runTimers()
+    eq(table.concat(SmartFlightCharDB.journey.path, ">"), path, "the chosen split")
+    onTaxi = false
+    SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  end
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("two routes on the map: a ring per stop, one for a shared stop", function()
+  for i = 1, 5 do
+    _G["TaxiButton" .. i] = button(i)
+  end
+  madeUp()
+  local first = #created
+  hover(2)
+  local path = { "A", "B", "D" }
+  local function at(name)
+    return _G["TaxiButton" .. ({ A = 1, B = 2, C = 3, D = 4 })[name]]
+  end
+  eq(ns.ShowRouteOnMap(path, at, nil, "cheapest", { "A", "C", "D" }), 3, "two stops and the destination")
+  eq(ns.ShowRouteOnMap(path, at, nil, "cheapest", { "A", "B", "C", "D" }), 3, "a shared stop counted once")
+  eq(textShown("|cff33ff661|r / ") == nil, true, "same number on both: no pair")
+  ns.ShowRouteOnMap({ "A", "C", "B", "D" }, at, nil, "cheapest", { "A", "B", "D" })
+  eq(textShown("|cff33ff662|r / |cff66ccff1|r") ~= nil, true, "both numbers on a shared stop")
+  eq(#created > first, true, "drawn")
+  ns.ClearRouteOnMap()
+  fire("TAXIMAP_CLOSED")
+  for i = 1, 5 do
+    _G["TaxiButton" .. i] = nil
+  end
+end)
+
+test("Clear drops both splits", function()
+  madeUp()
+  hover(2)
+  local clear = textShown("Clear")
+  clear.scripts.OnClick(clear)
+  eq(#goButtons(), 0, "no Go buttons")
+  eq(textShown("Stopover: "), nil, "no blocks")
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("the old mode setting is removed", function()
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  ns.InitDB()
+  eq(SmartFlightDB.settings.optimizeFor, nil, "optimizeFor")
 end)
 
 print(string.format("%d passed, %d failed", passed, failed))

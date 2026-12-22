@@ -41,3 +41,18 @@ are copied here so they survive the merge.
 | Logo left of the title | Looked stuck on (Anton's screenshot): replaced, see next row | fail |
 | The emblem (cut out, no dark square) at full strength at the bottom of the window's left parchment, under the Trip box | It looks part of the window and doesn't overlap the Trip box | OK (2026-12-21) |
 | Hover each setting in the flight map side panel (and Cheapest/Fastest) | Its description shows as a tooltip, the same text as in the window's Settings tab; hovering or clicking the label works like the box | OK (2026-12-21) |
+
+## Cheapest and fastest together (2026-12-22, not released yet)
+
+In `/probe`, "SmartFlight: cheapest and fastest". Shift-click and Clear passed on 2026-12-21 and
+are asked again because the code under them changed.
+
+| # | Check | Result |
+|---|---|---|
+| B1 | Hover a destination with a cheaper split: the Cheapest block in the tooltip and panel; Shift-click flies to its first stopover | open |
+| B2 | Hover one with a faster split (built-in data suggests Gadgetzan → Everlook via Valormok for Horde, Lakeshire → Menethil Harbor via Thorium Point for Alliance; depends on the flight masters the character knows): the Fastest block; Ctrl-click flies to its first stopover and flies on there | open |
+| B3 | Hover one with two different splits: a green and a blue line, two Go buttons, nothing overlaps | open |
+| B4 | Hover one with no split: "Direct is the cheapest and fastest known way."; Shift-click and Ctrl-click buy the direct ticket | open |
+| B5 | A plain click still flies direct | open |
+| B6 | Panel at its tallest (two splits, long stopover lists): settings and buttons don't overlap; Clear empties both | open |
+| B7 | Settings tab and minimap button: no mode left; right-click opens the window | open |

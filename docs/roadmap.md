@@ -1,20 +1,20 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-21 (0.9.0 released; in-game results in `docs/in-game-checks.md`).
+question is answered. Last updated: 2026-12-22 (cheapest and fastest shown together, not released yet; in-game results in `docs/in-game-checks.md`).
 
 ## Goal
 
 On the flight master map, hovering a destination shows whether a **split ticket** (fly to a
-stop, buy a new ticket onward) is cheaper than the direct flight, how much it saves, and how
-much time it costs.
+stop, buy a new ticket onward) is cheaper or faster than the direct flight, and how its price
+and time compare.
 
 ## Decisions
 
 | Date | Decision |
 |---|---|
 | 2026-12-13 | **Flights only.** Remove boats, zeppelins, Deeprun Tram and walks (data, settings, toggles, `/sf` commands, panel checkboxes). |
-| 2026-12-13 | **Fastest mode stays.** Confirmed by open question 3 (2026-12-14): it finds faster routes. |
+| 2026-12-13 | ~~**Fastest mode stays.** Confirmed by open question 3 (2026-12-14): it finds faster routes.~~ Replaced on 2026-12-22: both are shown, no mode. |
 | 2026-12-14 | **Built-in flight times come from InFlight** (MIT, https://github.com/LudiusMaximus/InFlight). Ship its copyright notice and license text in `THIRD-PARTY-NOTICES.md`. |
 | 2026-12-14 | **Measured times always win.** Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
@@ -32,7 +32,8 @@ much time it costs.
 | 2026-12-17 | **Keep every flight, and redesign the window** (Anton: "see all flights ever taken, but not in a long list rendered from the start"). Compact log without a practical limit (cap 50,000); window in the Countless/Achievements look with tabs Overview / History / Settings; History draws reused rows over the whole log, by month, with filters, character and search; split trips open to their legs. Proposal: https://claude.ai/artifact/JGHvaHUbffPKjozXLVSVGg |
 | 2026-12-19 | **Option to hide SmartFlight's drawings on the flight map** (Anton, from the Ideas list). A setting turns off the route line, numbered stops, gold destination and "Next"; the tooltip and the side panel offer stay. |
 | 2026-12-20 | **Clear button and Shift-click = Go** (Anton): the button under Go reads "Clear" and drops the offer; Shift-clicking a split destination takes the split like Go (the tooltip says so). A plain click still flies direct. Built in #22. |
-| 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: Cheapest/Fastest, Fly On at stops, Minimap button, Debug info and the drawings option. |
+| 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: ~~Cheapest/Fastest,~~ Fly On at stops, Minimap button, Debug info and the drawings option. |
+| 2026-12-22 | **No cheapest/fastest mode: show both** (Anton), in the tooltip and the side panel. Shift-click takes the cheapest, Ctrl-click the fastest. A faster split is shown only when it saves at least 15 seconds (Anton chose 15, not 30). The mode setting, its buttons, the minimap right-click and `/sf cheapest`/`fastest` go. |
 
 ## Open questions
 
@@ -47,7 +48,8 @@ much time it costs.
 3. **Does fastest mode ever find anything?** ✅ Answered 2026-12-14: yes. With the InFlight times
    and 15 s per stop, a stop beats the game's route for 36/479 Horde and 46/450 Alliance routes
    (e.g. Astranaar → Talrendis Point → Ratchet saves 10 min). Some wins may exist only because the
-   times were recorded by characters who didn't know a newer flight master. Fastest mode stays.
+   times were recorded by characters who didn't know a newer flight master. ~~Fastest mode stays.~~
+   (2026-12-22: the fastest split is now always shown, no mode.)
 4. **How do reputation and Frequent Flier discounts combine** (multiply or add), and is the
    reputation discount from the flight master's faction? Check with the debug tooltip.
 

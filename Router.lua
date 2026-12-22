@@ -106,4 +106,44 @@ function ns.SplitSaving(directPrice, route)
   return nil
 end
 
+ns.MIN_TIME_SAVING = 15 -- seconds a faster split must save to be worth showing
+
+-- Seconds a split-ticket route saves over the direct flight, or nil unless the direct time and the
+-- route's time are known and it saves at least ns.MIN_TIME_SAVING. route.totalTime already counts
+-- the layover at each stop.
+function ns.SplitTimeSaving(directTime, route)
+  if not directTime or not route or route.timeUnknown or #route.path < 3 then
+    return nil
+  end
+  local saved = directTime - route.totalTime
+  if saved >= ns.MIN_TIME_SAVING then
+    return saved
+  end
+  return nil
+end
+
+local function SamePath(a, b)
+  if #a.path ~= #b.path then
+    return false
+  end
+  for i, node in ipairs(a.path) do
+    if b.path[i] ~= node then
+      return false
+    end
+  end
+  return true
+end
+
+-- Which of the two searches' routes are worth offering: the cheapest route if it saves money, the
+-- fastest if it saves time. Returns cheapest, fastest (each a route or nil); one route that is
+-- both is returned as the same table twice.
+function ns.PickSplits(directPrice, directTime, cheapRoute, fastRoute)
+  local cheapest = ns.SplitSaving(directPrice, cheapRoute) and cheapRoute or nil
+  local fastest = ns.SplitTimeSaving(directTime, fastRoute) and fastRoute or nil
+  if cheapest and fastest and SamePath(cheapest, fastest) then
+    fastest = cheapest
+  end
+  return cheapest, fastest
+end
+
 return ns
