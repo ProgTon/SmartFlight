@@ -14,6 +14,8 @@ All notable changes to **SmartFlight** are documented in this file.
 ### Fixed
 
 - Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
+- Shift-click did nothing special on a destination that was also the first stop of the split in the panel: it bought the direct ticket even when the tooltip showed a split. It now takes that destination's own split.
+- A split taken before the direct ticket's price had loaded wasn't tracked as a trip, so Fly On at stops didn't work for it.
 
 ## [0.9.0] - 2026-12-21
 

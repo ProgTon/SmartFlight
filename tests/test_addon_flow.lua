@@ -1250,6 +1250,55 @@ test("a split picked at a stop of another trip replaces that trip", function()
   fire("TAXIMAP_CLOSED")
 end)
 
+test("Shift-click takes the hovered destination's split while the panel keeps another", function()
+  madeUp({ { "Beta", "Omega", 200, 100 }, { "Hub", "Beta", 10, 30 } })
+  map[3][3] = 400 -- Beta: 400 direct, 110 through Hub
+  hover(2)
+  SmartFlightCharDB.knownNodes.Hub = true
+  ns.SegmentPrices.Alliance.Alpha.Beta = 100
+  local before = SmartFlightCharDB.journey
+  eq(before, nil, "no trip yet")
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  hoverOver(3)
+  eq(tooltipHas("Stopover: Hub|r    |cffaaaaaaShift-click|r"), true, "Beta's own split, with its key")
+  keys(true, false, "LSHIFT")
+  local layer = cover()
+  eq(layer ~= nil, true, "cover button")
+  layer.scripts.OnClick(layer)
+  fly(50)
+  keys(false, false, "LSHIFT")
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Alpha>Hub>Beta", "Beta's split")
+  IsShiftKeyDown = nil
+  SmartFlightCharDB.journey = nil
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("a direct price that loads after the hover still gives a trip that flies on", function()
+  IsControlKeyDown = function()
+    return ctrlDown
+  end
+  local m = madeUp()
+  m[2][3], m[4][3] = 0, 0
+  fire("TAXIMAP_CLOSED")
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hoverOver(2)
+  eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "not loaded yet")
+  m[2][3], m[4][3] = 1000, 900
+  keys(false, true, "LCTRL")
+  local layer = cover()
+  layer.scripts.OnClick(layer)
+  fly(60)
+  keys(false, false, "LCTRL")
+  eq(SmartFlightCharDB.journey.directPrice, 1000, "the price loaded by the click")
+  eq(SmartFlightCharDB.journey.autoFly, true, "flies on")
+  IsControlKeyDown = nil
+  SmartFlightCharDB.journey = nil
+  fire("TAXIMAP_CLOSED")
+end)
+
 test("Clear drops both splits", function()
   madeUp()
   hover(2)

@@ -209,7 +209,8 @@ that the real client behaves like the stubs.
 - **Shift-click and Ctrl-click** (cheapest / fastest): the game buys the direct ticket on any
   click of a node (it calls `TakeTaxiNode` itself), so it can't be caught after the fact. While
   such a key is held (`MODIFIER_STATE_CHANGED`, or already held on hover; Shift wins over Ctrl)
-  over the node whose destination is the offer's and has that split, a SmartFlight button
+  over a node whose destination has that split (its own, also when the offer stays on another
+  destination), a SmartFlight button
   (`FULLSCREEN` strata, `SetAllPoints` on the node, left and right clicks) covers it and takes the
   click: it buys that split's first ticket through `BuyWhenPriced`, as Go does (so Fly On at
   stops applies). With no such split the click goes through: the direct ticket is the best known.

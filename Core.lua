@@ -713,11 +713,7 @@ local function AddSplitLines(entry, hint)
   local split = entry.split
   GameTooltip:AddLine(HEADINGS[entry.heading] .. ": " .. PriceText(split) .. ", " .. SplitTimeText(split))
   local stops = "  |cffffffff" .. StopoverText(split.path) .. "|r"
-  if hint then
-    GameTooltip:AddDoubleLine(stops, "|cffaaaaaa" .. hint .. "|r")
-  else
-    GameTooltip:AddLine(stops)
-  end
+  GameTooltip:AddDoubleLine(stops, "|cffaaaaaa" .. hint .. "|r")
 end
 
 local HINTS = { cheapest = "Shift-click", fastest = "Ctrl-click", both = "Shift-click or Ctrl-click" }
@@ -726,7 +722,8 @@ local HINTS = { cheapest = "Shift-click", fastest = "Ctrl-click", both = "Shift-
 -- do. The game buys the direct ticket as soon as a node is clicked, so while such a key is held
 -- over a node with that split, SmartFlight puts its own button on top of it to take that click.
 local modifierLayer -- the button over the node
-local splitNode -- the node button under the mouse whose destination has the panel's splits
+local splitNode -- the node button under the mouse, if its destination has a split
+local hoveredSplits -- that destination's splits, like `offer` (which may stay on another destination)
 
 local function HideModifierLayer()
   if modifierLayer then
@@ -736,14 +733,14 @@ end
 
 -- The split the keys held down stand for on the hovered node, or nil. Shift wins over Ctrl.
 local function ModifierSplit()
-  if not splitNode or not offer or offer.finalDestination ~= nodeNames[splitNode:GetID()] then
+  if not splitNode or not hoveredSplits then
     return nil
   end
   if IsShiftKeyDown and IsShiftKeyDown() then
-    return offer.cheapest
+    return hoveredSplits.cheapest
   end
   if IsControlKeyDown and IsControlKeyDown() then
-    return offer.fastest
+    return hoveredSplits.fastest
   end
   return nil
 end
@@ -822,7 +819,7 @@ local function OnTaxiNodeEnter(button)
   end
   local index = button:GetID()
   nodeButtons[index] = button
-  splitNode = nil
+  splitNode, hoveredSplits = nil, nil
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -873,14 +870,10 @@ local function OnTaxiNodeEnter(button)
       offer = found
       RefreshTaxiPanel()
     end
-    -- The keys only work while these splits are the ones on the table.
-    local onTable = offer and offer.finalDestination == dest
     for _, entry in ipairs(OfferedSplits(found)) do
-      AddSplitLines(entry, onTable and HINTS[entry.heading] or nil)
+      AddSplitLines(entry, HINTS[entry.heading])
     end
-    if onTable then
-      splitNode = button
-    end
+    splitNode, hoveredSplits = button, found
   else
     if directPrice and directTime then
       GameTooltip:AddLine("|cffaaaaaaNo split worth taking: fly direct.|r")
@@ -964,6 +957,10 @@ local function OnTakeTaxiNode(index)
       end
     end
   end
+  if suggestion and not suggestion.directPrice then
+    -- The direct price hadn't loaded when the split was found; without it the trip isn't tracked.
+    suggestion.directPrice = livePrices[suggestion.finalDestination]
+  end
   pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion,
     withGo = buyingWithGo, chosen = buyingSplit ~= nil }
   WatchTakeoff(pendingTicket, 0)
@@ -1028,7 +1025,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
   elseif event == "TAXIMAP_CLOSED" then
     mapOpen = false
     offer = nil
-    splitNode = nil
+    splitNode, hoveredSplits = nil, nil
     HideModifierLayer()
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
