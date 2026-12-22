@@ -44,6 +44,20 @@ local function suggestion()
   return { finalDestination = "D", path = { "A", "B", "D" }, directPrice = 500, directTime = 300 }
 end
 
+test("a chosen split replaces a trip that would go on another way", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  local rest = { finalDestination = "D", path = { "B", "D" }, directPrice = 300 }
+  eq(ns.OnTicketBought("B", "D", 250, 1130, rest, true), "continued", "the rest of the same route")
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  local other = { finalDestination = "E", path = { "B", "D", "E" }, directPrice = 900 }
+  eq(ns.OnTicketBought("B", "D", 250, 1130, other, true), "started", "another route")
+  eq(SmartFlightCharDB.journey.finalDestination, "E", "its destination")
+end)
+
 test("completed split trip is counted with the prices paid", function()
   fresh()
   eq(ns.OnTicketBought("A", "B", 200, 1000, suggestion()), "started", "first ticket")

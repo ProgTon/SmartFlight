@@ -1130,7 +1130,7 @@ test("tooltip and panel: two different splits, cheapest only, fastest only, both
   local m = madeUp({ { "Alpha", "Gamma", 2000, 300 } })
   m[3][3], m[4][3] = 2000, 2000
   hover(2)
-  eq(tooltipHas("Direct is the cheapest and fastest known way."), true, "no split")
+  eq(tooltipHas("No split worth taking: fly direct."), true, "no split")
   eq(#goButtons(), 0, "no Go")
   eq(textShown("Hover a destination to compare flights.") ~= nil, true, "panel hint")
 end)
@@ -1222,6 +1222,32 @@ test("two routes on the map: a ring per stop, one for a shared stop", function()
   for i = 1, 5 do
     _G["TaxiButton" .. i] = nil
   end
+end)
+
+test("a split picked at a stop of another trip replaces that trip", function()
+  madeUp({ { "Beta", "Slow", 10, 50 }, { "Slow", "Omega", 10, 50 }, { "Slow", "Hub", 10, 50 },
+    { "Beta", "Hub", 5000, 900 } })
+  hover(2)
+  take(3) -- a plain click on Beta, the first stop toward Omega
+  fly(150)
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Alpha>Beta>Slow>Omega", "first trip")
+  setMap({ { "Beta", "CURRENT", 0 }, { "Hub", "REACHABLE", 5000 }, { "Slow", "REACHABLE", 10 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  hoverOver(2)
+  keys(true, false, "LSHIFT")
+  local layer = cover()
+  layer.scripts.OnClick(layer) -- to Hub, also through Slow
+  keys(false, false, "LSHIFT")
+  fly(50)
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Beta>Slow>Hub", "the picked split")
+  eq(ns.NextStop(SmartFlightCharDB.journey), "Hub", "flies on to Hub, not Omega")
+  IsShiftKeyDown = nil
+  SmartFlightCharDB.journey = nil
+  fire("TAXIMAP_CLOSED")
 end)
 
 test("Clear drops both splits", function()

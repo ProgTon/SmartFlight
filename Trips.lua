@@ -82,12 +82,27 @@ function ns.InterruptJourney()
   end
 end
 
+-- True if `path` is exactly the rest of the journey's route, from the stop the player is at.
+local function IsRestOf(j, path)
+  local pos = IndexOf(j.path, j.at)
+  if not pos or #j.path - pos + 1 ~= #path then
+    return false
+  end
+  for i, node in ipairs(path) do
+    if j.path[pos + i - 1] ~= node then
+      return false
+    end
+  end
+  return true
+end
+
 -- A ticket from -> to was bought for `price`. `suggestion` is the split route shown in the
 -- tooltip whose first stop is `to` (or nil), with finalDestination, path, directPrice and
--- directTime. Returns "continued", "started" or nil.
-function ns.OnTicketBought(from, to, price, now, suggestion)
+-- directTime. `chosen`: the player picked that split itself (Go, Shift-click, Ctrl-click), so it
+-- replaces a trip under way that would go on another way. Returns "continued", "started" or nil.
+function ns.OnTicketBought(from, to, price, now, suggestion, chosen)
   local j = ns.PendingJourney(now)
-  if j and j.at == from then
+  if j and j.at == from and not (chosen and suggestion and not IsRestOf(j, suggestion.path)) then
     local pos = IndexOf(j.path, from)
     if pos and IndexOf(j.path, to, pos) then
       j.paid = j.paid + (price or 0)

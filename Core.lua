@@ -883,7 +883,7 @@ local function OnTaxiNodeEnter(button)
     end
   else
     if directPrice and directTime then
-      GameTooltip:AddLine("|cffaaaaaaDirect is the cheapest and fastest known way.|r")
+      GameTooltip:AddLine("|cffaaaaaaNo split worth taking: fly direct.|r")
     end
     if offer and not (IsOnPath(offer.cheapest, dest) or IsOnPath(offer.fastest, dest)) then
       -- No split to this destination: the panel stops offering the last one, unless this is one of
@@ -918,7 +918,8 @@ local function OnTakeoff(ticket)
     SmartFlightCharDB.flight.expectedExact = source == "measured"
   end
 
-  local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion)
+  local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion,
+      ticket.chosen)
   if (result == "started" or result == "continued") and ticket.withGo then
     SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly On at stops applies
   end
@@ -964,7 +965,7 @@ local function OnTakeTaxiNode(index)
     end
   end
   pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion,
-    withGo = buyingWithGo }
+    withGo = buyingWithGo, chosen = buyingSplit ~= nil }
   WatchTakeoff(pendingTicket, 0)
 end
 

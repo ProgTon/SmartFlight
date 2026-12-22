@@ -124,8 +124,8 @@ end
 -- What each setting does: shown under it in the window's Settings tab, and as the tooltip of
 -- the same setting in the panel beside the flight map.
 ns.SETTING_NOTES = {
-  autoFly = "On a split-ticket trip started with the Go button, buy the next ticket as soon as you talk " ..
-      "to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
+  autoFly = "On a split-ticket trip started with Go, Shift-click or Ctrl-click, buy the next ticket as soon " ..
+      "as you talk to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
   mapDrawings = "The split routes as lines with rings on their stops (cheapest green, fastest blue), and the " ..
       "rest of a trip under way. " ..
       "Off: only the tooltips and the panel beside the map.",

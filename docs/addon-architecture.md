@@ -97,7 +97,7 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    by under 1c from rounding), the fastest if `ns.SplitTimeSaving` (at least 15 s saved,
    `ns.MIN_TIME_SAVING`). The tooltip gets a block for each (one block when it is the same path),
    with stopovers, price against direct, time against direct and the key that takes it; with no
-   split, one grey "Direct is the cheapest and fastest known way." when the direct price and time
+   split, one grey "No split worth taking: fly direct." when the direct price and time
    are known. The splits become the **offer** (one per map, shown in the side panel and drawn on
    the map), unless the hovered node is the first stopover of one of the offer's splits (hovering
    it to click it keeps the offer). Also remembers the hovered button per node index, for the map
@@ -127,7 +127,8 @@ player didn't mean:
    live price), if the direct price is known. A Go button, Shift-click or Ctrl-click passes its
    own split along (`BuyWhenPriced`, held in `buyingSplit` only while it calls `TakeTaxiNode`,
    so a hover during the price wait can't change it). A plain click matches the offer's splits
-   by first stopover, the cheapest first.
+   by first stopover, the cheapest first. A split chosen that way at a stop of another trip
+   replaces that trip, unless it is the rest of the same route.
 3. Landing at the stop: `"stop"` → no chat message. The flight map panel shows "Next ticket: …"
    with a **Not continuing** button, the next ticket's tooltip gets a line, and the window shows
    "Continuing to D?".

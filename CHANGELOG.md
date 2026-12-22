@@ -6,10 +6,14 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Changed
 
-- The **Cheapest / Fastest** mode is gone: every destination now shows both. The tooltip and the panel next to the flight map list the cheapest split and the fastest one, each with its stopovers, price and time against the direct flight. A faster split is shown only when it saves at least 15 seconds. When there is no split, the tooltip says that flying direct is the best known way (when the direct price and time are known).
+- The **Cheapest / Fastest** mode is gone: every destination now shows both. The tooltip and the panel next to the flight map list the cheapest split and the fastest one, each with its stopovers, price and time against the direct flight. A faster split is shown only when it saves at least 15 seconds. When there is no split, the tooltip says so (when the direct price and time are known).
 - **Shift-click** a destination takes the cheapest split, **Ctrl-click** the fastest. Each has its own **Go to …** button in the panel, and both routes are drawn on the flight map (cheapest green, fastest blue).
 - The panel grows with its content, so long routes no longer overlap the buttons. Under **Saved** it also shows the time won or lost on your split trips.
 - Right-clicking the minimap button now opens the window, like a left click. `/sf cheapest` and `/sf fastest` only say that both are shown.
+
+### Fixed
+
+- Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
 
 ## [0.9.0] - 2026-12-21
 
