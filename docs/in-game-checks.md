@@ -44,8 +44,9 @@ are copied here so they survive the merge.
 
 ## Cheapest and fastest together (2026-12-22, not released yet)
 
-In `/probe`, "SmartFlight: cheapest and fastest". Shift-click and Clear passed on 2026-12-21 and
-are asked again because the code under them changed.
+In `/probe`, "SmartFlight: cheapest and fastest": B1, B2, B4 and B5 are recorded while you play; B3
+and B6 are one check you judge. Shift-click passed on 2026-12-21 and is asked again because the
+code under it changed.
 
 | # | Check | Result |
 |---|---|---|
@@ -54,5 +55,5 @@ are asked again because the code under them changed.
 | B3 | Hover one with two different splits: a green and a blue line, two Go buttons, nothing overlaps | open |
 | B4 | Hover one with no split: "No split worth taking: fly direct."; Shift-click and Ctrl-click buy the direct ticket | open |
 | B5 | A plain click still flies direct | open |
-| B6 | Panel at its tallest (two splits, long stopover lists): settings and buttons don't overlap; Clear empties both | open |
-| B7 | Settings tab and minimap button: no mode left; right-click opens the window | open |
+| B6 | Panel at its tallest (two splits, long stopover lists): settings and buttons don't overlap | open |
+| B7 | Settings tab and minimap button: no mode left; right-click opens the window; Clear empties both blocks | not asked: covered by the automated tests (the minimap button was tried with stand-in libraries, 2026-12-22) |
