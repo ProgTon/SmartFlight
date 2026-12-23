@@ -16,6 +16,10 @@ All notable changes to **SmartFlight** are documented in this file.
 - Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
 - Shift-click did nothing special on a destination that was also the first stop of the split in the panel: it bought the direct ticket even when the tooltip showed a split. It now takes that destination's own split.
 - A split taken before the direct ticket's price had loaded wasn't tracked as a trip, so Fly On at stops didn't work for it.
+- Splits no longer stop at flight masters your character hasn't discovered yet. SmartFlight counted every flight master listed on the map as known. This corrects itself the next time you open a flight map.
+- Flights that are free, such as Rut'theran Village to Auberdine, show 0c instead of "unknown price", and Fly On at stops works for them.
+- When you log out on the way to a stopover and land while away, Fly On at stops no longer buys the next ticket days later: you have 5 minutes after logging in, as after any landing.
+- **Not continuing**, or switching off Fly On at stops, now also stops a next ticket that is still waiting for its price.
 
 ## [0.9.0] - 2026-12-21
 

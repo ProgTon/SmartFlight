@@ -14,7 +14,7 @@ frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 
 local currentOrigin = nil -- flight master the open map belongs to
-local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
+local livePrices = {} -- [dest] = copper, from the open map (loaded prices only, see ReadLivePrices)
 local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local currentIndex = nil -- map index of the flight master the open map belongs to
@@ -97,7 +97,7 @@ end
 -------------------------------------------------------------------------------
 
 -- The map's button for a node, or nil: the one seen by the hover hook, else Blizzard's
--- TaxiButton<index> (the classic TaxiFrame's name; needs in-game verification).
+-- TaxiButton<index> (seen in game 2026-12-19, build 71542).
 local function NodeButton(name)
   local index = (name == currentOrigin) and currentIndex or reachable[name]
   if not index then
@@ -515,13 +515,16 @@ end
 -------------------------------------------------------------------------------
 
 -- Reads the open map's prices. TaxiNodeCost can return 0 right after the map opens, before the
--- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), and no flight is free,
--- so 0 means "not known yet". Returns true if a price was new or changed.
+-- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), so 0 means "not known yet",
+-- except on the few flight paths that are free in the game's data (Rut'theran Village - Auberdine).
+-- Returns true if a price was new or changed.
 local function ReadLivePrices()
   local changed = false
+  local side = ns.PlayerSide()
   for name, i in pairs(reachable) do
     local cost = TaxiNodeCost(i)
-    if cost and cost > 0 and livePrices[name] ~= cost then
+    local known = cost and (cost > 0 or ns.GetSegmentPrice(side, currentOrigin, name) == 0)
+    if known and livePrices[name] ~= cost then
       livePrices[name] = cost
       changed = true
     end
@@ -533,7 +536,7 @@ end
 -- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
-local buyingWithGo = false -- set while the Go button (not Fly On at stops) calls TakeTaxiNode
+local buyingWithGo = false -- set while a Go, Shift or Ctrl click (not Fly On) calls TakeTaxiNode
 local buyingSplit = nil -- the split a Go, Shift or Ctrl click chose, set while it calls TakeTaxiNode
 local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
 local function BuyWhenPriced(origin, target, split, waited, auto, token)
@@ -543,6 +546,9 @@ local function BuyWhenPriced(origin, target, split, waited, auto, token)
   end
   if buying ~= token or not mapOpen or currentOrigin ~= origin then
     return -- replaced by a newer purchase, map closed or another one opened
+  end
+  if auto and (GoTarget() ~= target or not SmartFlightDB.settings.autoFly) then
+    return -- "Not continuing" clicked, or the setting switched off, while waiting for the price
   end
   local index = reachable[target]
   if not index then
@@ -571,7 +577,7 @@ ns.BuyWhenPriced = BuyWhenPriced
 -- A unit's GUID, or nil if there is none or it's a secret value (restricted in instances/combat).
 local function SafeGUID(unit)
   local guid = UnitGUID and UnitGUID(unit)
-  if guid == nil or (issecretvalue and issecretvalue(guid)) then
+  if issecretvalue and issecretvalue(guid) then -- first: a secret value may not be compared
     return nil
   end
   return guid
@@ -597,8 +603,8 @@ local function AddFlyOnWarning()
   GameTooltip:Show()
 end
 
--- At a stop of a split trip started with the Go button: buy the next ticket. A trip started with a
--- click on the map may only be a flight to the stop itself, so it never flies on by itself.
+-- At a stop of a split trip taken with Go, Shift-click or Ctrl-click: buy the next ticket. A trip
+-- started with a plain click on the map may only be a flight to the stop itself, so it never flies on.
 local function AutoFly(origin)
   local journey = JourneyHere()
   if journey and journey.autoFly then
@@ -618,12 +624,25 @@ local function ScanTaxiMap()
   offer = nil
 
   local side = ns.PlayerSide()
+  local known = SmartFlightCharDB.knownNodes
+  -- The map also lists flight masters the character hasn't discovered, as "NONE" (Blizzard's
+  -- TaxiFrame hides those) or "DISTANT" (shown only while a route passes them). A split can't stop
+  -- there. Forget every listed name first: versions up to 0.9.0 saved them all as known, and one
+  -- name can be listed twice (Booty Bay, Moonglade).
+  for i = 1, NumTaxiNodes() do
+    local name = CleanNodeName(TaxiNodeName(i))
+    if name then
+      known[name] = nil
+    end
+  end
   for i = 1, NumTaxiNodes() do
     local name = CleanNodeName(TaxiNodeName(i))
     if name then
       nodeNames[i] = name
-      SmartFlightCharDB.knownNodes[name] = true
       local nodeType = TaxiNodeGetType(i)
+      if nodeType == "CURRENT" or nodeType == "REACHABLE" or nodeType == "UNREACHABLE" then
+        known[name] = true
+      end
       if nodeType == "CURRENT" then
         currentOrigin, currentIndex = name, i
       elseif nodeType == "REACHABLE" then
@@ -914,7 +933,7 @@ local function OnTakeoff(ticket)
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion,
       ticket.chosen)
   if (result == "started" or result == "continued") and ticket.withGo then
-    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly On at stops applies
+    SmartFlightCharDB.journey.autoFly = true -- the player chose the split itself: Fly On at stops applies
   end
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
@@ -1060,6 +1079,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
       SmartFlightCharDB.flight = nil
       ns.InterruptJourney()
       ns.RecordFlight(f.from, f.to, f.price, nil, time(), ns.CharacterName())
+      ns.LandingMissed(f.to, time())
       ns.RefreshUI()
     end
   end

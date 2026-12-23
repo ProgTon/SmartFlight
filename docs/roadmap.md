@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-22 (cheapest and fastest shown together, not released yet; in-game results in `docs/in-game-checks.md`).
+question is answered. Last updated: 2026-12-23 (review of the code and docs; cheapest and fastest together is in PR #30, not released yet; in-game results in `docs/in-game-checks.md`).
 
 ## Goal
 
@@ -52,6 +52,9 @@ and time compare.
    (2026-12-22: the fastest split is now always shown, no mode.)
 4. **How do reputation and Frequent Flier discounts combine** (multiply or add), and is the
    reputation discount from the flight master's faction? Check with the debug tooltip.
+5. **Support clients in other languages?** The built-in prices and times only match English flight
+   master names (architecture, known issue 11). Say so in the description, or match by node ID?
+   Waiting for Anton (2026-12-23).
 
 ## Price model (Phase 7)
 
@@ -106,6 +109,8 @@ The debug tooltip shows which step was used for each leg.
 - **0.9.0 released 2026-12-21** (PR #27, tag `v0.9.0`): #21 (split accuracy), #22 (split on the
   map, Go and Clear, Fly On at stops), #23 (every flight kept, window with tabs). Tested in game
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
+- **In progress:** cheapest and fastest together (PR #30) and the review fixes stacked on it; both wait
+  for the in-game checks (`docs/in-game-checks.md`).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.
 
@@ -128,5 +133,5 @@ Decisions when Anton asks for it to be built.
 Machine setup (VS Code, `deploy.conf`, the API download, the plugin) is in the kit's `PLAN.md`
 checklist, not repeated here.
 
-- [ ] 0.9.0 (tagged 2026-12-21): check the CurseForge ZIP contents and changelog, and that the
-      GitHub release was created.
+- [ ] 0.9.0 (tagged 2026-12-21): check the CurseForge ZIP contents. The file type (release), game
+      version, changelog and GitHub release were checked on 2026-12-23.

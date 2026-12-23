@@ -1315,6 +1315,115 @@ test("the old mode setting is removed", function()
   eq(SmartFlightDB.settings.optimizeFor, nil, "optimizeFor")
 end)
 
+test("a split never stops at a flight master the character hasn't discovered", function()
+  -- Hub makes the cheapest route (its price at Alpha was seen earlier), but isn't discovered: the map
+  -- lists it as "NONE", and versions up to 0.9.0 had saved it as known.
+  madeUp({ { "Beta", "Hub", 10, 20 }, { "Hub", "Omega", 10, 20 } })
+  SmartFlightCharDB.knownNodes.Hub, SmartFlightCharDB.knownNodes.Slow = true, nil
+  local m = { { "Alpha", "CURRENT", 0 }, { "Omega", "REACHABLE", 1000 }, { "Beta", "REACHABLE", 100 },
+    { "Hub", "NONE", 0 }, { "Gamma", "UNREACHABLE", 0 }, { "Beta", "NONE", 0 }, { "Far", "DISTANT", 0 } }
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hover(2)
+  eq(tooltipHas("Hub"), false, "no undiscovered stop")
+  eq(tooltipHas("Stopover: Beta"), true, "the best route through discovered ones")
+  local known = SmartFlightCharDB.knownNodes
+  eq(known.Hub, nil, "Hub forgotten")
+  eq(known.Far, nil, "a node only shown on a route's way isn't known")
+  eq(known.Gamma, true, "discovered but unreachable from here")
+  eq(known.Beta, true, "discovered, though its name is also listed as undiscovered")
+  m[4][2] = "REACHABLE"
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hover(2)
+  eq(tooltipHas("Stopover: Hub"), true, "used once discovered")
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("a flight that is free in the game's data shows 0c and is flown on to", function()
+  SmartFlightCharDB.journey = { path = { "Darkshire", "Rut'theran Village", "Auberdine" }, startTime = clock,
+    finalDestination = "Auberdine", directPrice = 500, flown = { "Darkshire", "Rut'theran Village" }, paid = 0,
+    tickets = 1, at = "Rut'theran Village", to = "Rut'theran Village", landedAt = clock, autoFly = true }
+  setMap({ { "Rut'theran Village", "CURRENT", 0 }, { "Auberdine", "REACHABLE", 0 }, { "Astranaar", "REACHABLE", 0 } })
+  fire("TAXIMAP_OPENED")
+  hover(2)
+  eq(tooltipHas("|cffffffff0c|r"), true, "Auberdine is free")
+  hover(3)
+  eq(tooltipHas("unknown price"), true, "any other 0 is a price not loaded yet")
+  onTaxi = true
+  runTimers()
+  eq(SmartFlightCharDB.journey.tickets, 2, "flew on")
+  onTaxi = false
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  fire("TAXIMAP_CLOSED")
+end)
+
+-- A trip at Beta that flies on to Omega as soon as its price loads.
+local function waitingAtBeta()
+  madeUp()
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = { path = { "Alpha", "Beta", "Omega" }, startTime = clock, finalDestination = "Omega",
+    directPrice = 1000, flown = { "Alpha", "Beta" }, paid = 100, tickets = 1, to = "Beta", at = "Beta",
+    landedAt = clock, autoFly = true }
+  local m = { { "Beta", "CURRENT", 0 }, { "Omega", "REACHABLE", 0 } }
+  setMap(m)
+  fire("TAXIMAP_OPENED")
+  table.remove(timers, 1)() -- Fly On starts waiting for the price
+  m[2][3] = 200
+end
+
+test("Not continuing, or switching Fly On off, stops a ticket waiting for its price", function()
+  local bought = 0
+  local realHook = hooks.TakeTaxiNode
+  hooks.TakeTaxiNode = function(i)
+    bought = bought + 1
+    realHook(i)
+  end
+  waitingAtBeta()
+  ns.DropJourney()
+  runTimers()
+  eq(bought, 0, "after Not continuing")
+  waitingAtBeta()
+  SmartFlightDB.settings.autoFly = false
+  runTimers()
+  eq(bought, 0, "after switching the setting off")
+  SmartFlightDB.settings.autoFly = true
+  waitingAtBeta()
+  runTimers()
+  eq(bought, 1, "otherwise it flies on")
+  hooks.TakeTaxiNode = realHook
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("a landing missed while logged out: the trip flies on only within the trip window", function()
+  local function missedLanding(waited)
+    waitingAtBeta()
+    ns.DropJourney()
+    fire("TAXIMAP_CLOSED")
+    runTimers()
+    SmartFlightCharDB.journey = { path = { "Alpha", "Beta", "Omega" }, startTime = clock, finalDestination = "Omega",
+      directPrice = 1000, flown = { "Alpha", "Beta" }, paid = 100, tickets = 1, to = "Beta", autoFly = true }
+    SmartFlightCharDB.flight = { from = "Alpha", to = "Beta", price = 100, startTime = clock, speedFactor = 1 }
+    onTaxi = false
+    clock = clock + 86400
+    fire("PLAYER_ENTERING_WORLD", true, false)
+    clock = clock + waited
+    setMap({ { "Beta", "CURRENT", 0 }, { "Omega", "REACHABLE", 200 } })
+    fire("TAXIMAP_OPENED")
+    onTaxi = true
+    runTimers()
+    onTaxi = false
+    fire("TAXIMAP_CLOSED")
+    return SmartFlightCharDB.flight ~= nil
+  end
+  eq(missedLanding(60), true, "a minute after logging in: flies on")
+  eq(missedLanding(86400), false, "a day later: no ticket bought")
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)
