@@ -15,7 +15,7 @@ are copied here so they survive the merge.
 | #21 | 1. Stormwind → Menethil Harbor map, hover Darkshire: the Thelsamar split, about 99c saved | OK ("save 99c est.") |
 | #21 | 2. With Frequent Flier: no split saves just 1c | later (Anton doesn't have the perk yet) |
 | #21 | 3. `/sf debug` at an unvisited shared flight master stop: discount source `elsewhere` only if one was seen at another shared flight master, else `none` | open |
-| #21 | 4. On an alt: a multi-stop onward ticket only the main has opened shows no seen price (`unknown`/`segment`) until the alt opens that map | open |
+| #21 | 4. On an alt: a multi-stop onward ticket only the main has opened shows no seen price (`unknown`/`segment`) until the alt opens that map | not needed in game (2026-12-22): `tests/test_pricing.lua` covers prices per character |
 | #22 | 1–5 and 4b: offer in the panel and on the map, Go takes off, fly on at stops, clicking the first stop doesn't fly on, Shift skips | OK |
 | #22 | Fly-on warning in the Go tooltip and the stop's flight master tooltip | OK |
 | #22 | 6. The look: rings (`UI-Taxi-Icon-Highlight`), line and numbers on the right nodes, also on the session's first map open | OK (2026-12-21) |
