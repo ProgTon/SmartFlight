@@ -66,7 +66,7 @@ overwrite measured data.
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
 | `SmartFlightDB.settings` | account | `optimizeFor` (`"cheapest"`/`"fastest"`), `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `mapDrawings` (default on: the map overlay), `listFilter` (`"all"`/`"split"`/`"direct"`), `windowTab` (`"overview"`/`"history"`/`"settings"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
-| `SmartFlightCharDB.knownNodes` | character | flight masters this character has discovered: node type `CURRENT`, `REACHABLE` or `UNREACHABLE` on a map. Corrected for every listed node each time a map opens (up to 0.9.0 undiscovered ones were saved too) |
+| `SmartFlightCharDB.knownNodes` | character | flight masters this character can use: node type `CURRENT` or `REACHABLE` on the last map that listed them (any stop of a split from a flight master is `REACHABLE` there, since the game sells tickets over several flight paths). Corrected for every listed node each time a map opens (up to 0.9.0 undiscovered ones were saved too) |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
@@ -83,13 +83,13 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 1. **`ADDON_LOADED`** → `ns.InitDB()`, then `hooksecurefunc` on `TaxiNodeOnButtonEnter` and
    `TakeTaxiNode`. Chat message only if times were migrated.
 2. **`TAXIMAP_OPENED`** → `ScanTaxiMap()`: creates the side panel once, re-reads Frequent Flier,
-   records the discovered nodes as known (the map also lists undiscovered ones, as `NONE`; Blizzard's
+   records the nodes a ticket can be bought to as known (the map also lists undiscovered ones, as `NONE`; Blizzard's
    `TaxiFrame.lua` hides them) and every node's map index → name, finds the current node and every
    `REACHABLE` node, reads their live prices, then `ns.ObserveDiscount` (reputation factor here
    from the one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing
    was missed). `TaxiNodeCost` can return 0 right after the map opens (seen in game: Darkshire 0
    at `TAXIMAP_OPENED`, 639 on hover), so a price of 0 means "not loaded yet" (except on a flight
-   path that is free in the built-in prices: Rut'theran Village ↔ Auberdine): it isn't used or
+   path that is free in the built-in prices, such as Rut'theran Village ↔ Auberdine): it isn't used or
    stored, and prices are read again on hover and when a ticket is bought.
 3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
    re-observes the discount if one changed), adds the direct price ("unknown price" if there is

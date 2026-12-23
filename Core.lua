@@ -376,7 +376,8 @@ end
 
 -- Reads the open map's prices. TaxiNodeCost can return 0 right after the map opens, before the
 -- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), so 0 means "not known yet",
--- except on the few flight paths that are free in the game's data (Rut'theran Village - Auberdine).
+-- except on the few flight paths that are free in the game's data (such as Rut'theran Village -
+-- Auberdine).
 -- Returns true if a price was new or changed.
 local function ReadLivePrices()
   local changed = false
@@ -491,9 +492,10 @@ local function ScanTaxiMap()
   local side = ns.PlayerSide()
   local known = SmartFlightCharDB.knownNodes
   -- The map also lists flight masters the character hasn't discovered, as "NONE" (Blizzard's
-  -- TaxiFrame hides those) or "DISTANT" (shown only while a route passes them). A split can't stop
-  -- there. Forget every listed name first: versions up to 0.9.0 saved them all as known, and one
-  -- name can be listed twice (Booty Bay, Moonglade).
+  -- TaxiFrame hides those). Only count the ones a ticket can be bought to from here: the game sells
+  -- tickets over several flight paths, so any stop of a split from here is among them, whatever
+  -- "UNREACHABLE" and "DISTANT" mean exactly. Forget every listed name first: versions up to 0.9.0
+  -- saved them all as known, and one name can be listed twice (Booty Bay, Moonglade).
   for i = 1, NumTaxiNodes() do
     local name = CleanNodeName(TaxiNodeName(i))
     if name then
@@ -505,7 +507,7 @@ local function ScanTaxiMap()
     if name then
       nodeNames[i] = name
       local nodeType = TaxiNodeGetType(i)
-      if nodeType == "CURRENT" or nodeType == "REACHABLE" or nodeType == "UNREACHABLE" then
+      if nodeType == "CURRENT" or nodeType == "REACHABLE" then
         known[name] = true
       end
       if nodeType == "CURRENT" then

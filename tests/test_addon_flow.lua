@@ -1147,7 +1147,7 @@ test("a split never stops at a flight master the character hasn't discovered", f
   local known = SmartFlightCharDB.knownNodes
   eq(known.Hub, nil, "Hub forgotten")
   eq(known.Far, nil, "a node only shown on a route's way isn't known")
-  eq(known.Gamma, true, "discovered but unreachable from here")
+  eq(known.Gamma, nil, "nor one that can't be flown to from here")
   eq(known.Beta, true, "discovered, though its name is also listed as undiscovered")
   m[4][2] = "REACHABLE"
   setMap(m)
@@ -1320,6 +1320,17 @@ test("a landing missed while logged out: the trip flies on only within the trip 
   eq(missedLanding(86400), false, "a day later: no ticket bought")
   eq(missedLanding(86400, true), false, "nor for a trip 0.9.0 left behind")
   SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+end)
+
+test("the last landing missed while logged out: the window doesn't say the trip is still flying", function()
+  SmartFlightCharDB.journey = { path = { "Alpha", "Beta", "Omega" }, startTime = clock, finalDestination = "Omega",
+    directPrice = 1000, flown = { "Alpha", "Beta", "Omega" }, paid = 300, tickets = 2, to = "Omega" }
+  SmartFlightCharDB.flight = { from = "Beta", to = "Omega", price = 200, startTime = clock, speedFactor = 1 }
+  clock = clock + 86400
+  fire("PLAYER_ENTERING_WORLD", true, false)
+  eq(ns.TripStatus():find("Not flying", 1, true) ~= nil, true, ns.TripStatus())
+  eq(SmartFlightCharDB.journey ~= nil, true, "still counted when a map is opened there")
+  SmartFlightCharDB.journey = nil
 end)
 
 test("times of an hour or more show hours", function()
