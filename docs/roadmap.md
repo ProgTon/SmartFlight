@@ -111,7 +111,8 @@ The debug tooltip shows which step was used for each leg.
 - **0.9.0 released 2026-12-21** (PR #27, tag `v0.9.0`): #21 (split accuracy), #22 (split on the
   map, Go and Clear, Fly On at stops), #23 (every flight kept, window with tabs). Tested in game
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
-- **In progress:** the review fixes of 2026-12-23 (`CHANGELOG.md` `[Unreleased]`), and PR #30 (open question 6).
+- **Merged 2026-12-23, not released yet:** the review fixes (PR #33, `CHANGELOG.md` `[Unreleased]`).
+- **On hold:** PR #30 (open question 6).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.
 
