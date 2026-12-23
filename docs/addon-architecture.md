@@ -102,8 +102,8 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    selected one (`SelectedSplit`) is marked `>` and the other dimmed, with "Scroll to switch,
    Shift-click to take" below; otherwise "Shift-click to take". With no
    split, one grey "No split worth taking: fly direct." when the direct price and time
-   are known. The splits become the **offer** (one per map, shown in the side panel and drawn on
-   the selected one on the map), unless the hovered node is the first stopover of one of the offer's splits (hovering
+   are known. The splits become the **offer** (one per map, both shown in the side panel, the
+   selected one drawn on the map), unless the hovered node is the first stopover of one of the offer's splits (hovering
    it to click it keeps the offer). Also remembers the hovered button per node index, for the map
    overlay. Debug mode lists both routes with per-ticket sources. Ends with `GameTooltip:Show()`.
    The offer is cleared when a map opens or closes (`TAXIMAP_CLOSED`).

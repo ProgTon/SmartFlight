@@ -36,7 +36,7 @@ and time compare.
 | 2026-12-22 | **No cheapest/fastest mode: show both** (Anton), in the tooltip and the side panel. ~~Shift-click takes the cheapest, Ctrl-click the fastest.~~ (see 2026-12-23) A faster split is shown only when it saves at least 15 seconds (Anton chose 15, not 30). The mode setting, its buttons and the minimap right-click go; ~~`/sf cheapest`/`fastest` too~~ (see 2026-12-23). |
 | 2026-12-23 | **The scroll wheel picks cheapest or fastest** (Anton), on a destination with two different splits; up is cheapest, down fastest. Shift-click takes the selected one and Ctrl-click goes away. SmartFlight remembers the last pick (`preferred`; `/sf cheapest`/`fastest` set it too), and the map draws only the selected route. |
 | 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
-| 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
+| 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode. ~~#30 stays open until Anton decides.~~ Decided the same evening: #30 goes ahead with the scroll wheel (row above), merged after the in-game checks. |
 
 ## Open questions
 
@@ -58,8 +58,8 @@ and time compare.
 5. **Support clients in other languages?** The built-in prices and times only match English flight
    master names (architecture, known issue 11). ✅ Answered 2026-12-23 (Anton): say so in the
    description now, support other languages later by matching node IDs. Planned, not started.
-6. **Show cheapest and fastest together, without a mode (PR #30)?** Built and reviewed, not merged.
-   Open: Anton isn't sure about it (2026-12-23).
+6. **Show cheapest and fastest together, without a mode (PR #30)?** ✅ Answered
+   2026-12-23 (Anton): yes, with the scroll wheel choice (see decisions).
 
 ## Price model (Phase 7)
 
@@ -115,7 +115,7 @@ The debug tooltip shows which step was used for each leg.
   map, Go and Clear, Fly On at stops), #23 (every flight kept, window with tabs). Tested in game
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
 - **Merged 2026-12-23, not released yet:** the review fixes (PR #33, `CHANGELOG.md` `[Unreleased]`).
-- **On hold:** cheapest and fastest together (PR #30, open question 6). It includes the review fixes since
+- **Waiting for the in-game checks, then merge:** cheapest and fastest together (PR #30). It includes the review fixes since
   2026-12-23; its in-game checks are open (`docs/in-game-checks.md`).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.
