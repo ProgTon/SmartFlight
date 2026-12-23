@@ -1424,6 +1424,12 @@ test("a landing missed while logged out: the trip flies on only within the trip 
   SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
 end)
 
+test("times of an hour or more show hours", function()
+  eq(ns.FormatTime(3599), "59m 59s", "just under an hour")
+  eq(ns.FormatTime(3599.6), "1h 0m", "rounds up to an hour")
+  eq(ns.FormatTime(1234 * 60 + 5), "20h 34m", "a long total")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)
