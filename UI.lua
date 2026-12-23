@@ -19,11 +19,15 @@ function ns.FormatMoney(copper)
   return str .. (copper % 100) .. "c"
 end
 
+-- "45s", "14m 5s", or "20h 34m" from an hour up (all-time totals).
 function ns.FormatTime(sec)
   if not sec or sec <= 0 then
     return "unknown"
   end
   sec = math.floor(sec + 0.5)
+  if sec >= 3600 then
+    return math.floor(sec / 3600) .. "h " .. math.floor(sec % 3600 / 60) .. "m"
+  end
   local m, s = math.floor(sec / 60), sec % 60
   if m > 0 then
     return m .. "m " .. s .. "s"

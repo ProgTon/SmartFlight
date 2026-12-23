@@ -42,4 +42,4 @@ An agent may prepare steps 1–5 and suggest the version; the owner does 6–8.
 ## History notes
 
 - Versions 0.1.0–0.6.0 appear in `CHANGELOG.md` but have no tags.
-- `.pkgmeta` was added after v0.7.0; the first tag after that is the first ZIP to check.
+- `.pkgmeta` was added after v0.7.0, so v0.8.0 is the first version packaged with it.

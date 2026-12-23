@@ -14,7 +14,7 @@ frame:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
 frame:RegisterEvent("MODIFIER_STATE_CHANGED")
 
 local currentOrigin = nil -- flight master the open map belongs to
-local livePrices = {} -- [dest] = copper, from the open map (only prices above 0)
+local livePrices = {} -- [dest] = copper, from the open map (loaded prices only, see ReadLivePrices)
 local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local currentIndex = nil -- map index of the flight master the open map belongs to
@@ -41,6 +41,7 @@ local LANDING_TIMEOUT = 5
 local AUTO_FLY_CHECK = 0.25
 local AUTO_FLY_TIMEOUT = 2
 local mapOpen = false
+local buying = nil -- the latest purchase waiting for its price (a token, see BuyWhenPriced)
 
 local taxiPanel, statsLabel, netLabel, hintLabel, goButton, dropButton, settingsTitle
 local blocks = {} -- [kind] = { label, button }: the panel's Cheapest and Fastest blocks
@@ -97,7 +98,7 @@ end
 -------------------------------------------------------------------------------
 
 -- The map's button for a node, or nil: the one seen by the hover hook, else Blizzard's
--- TaxiButton<index> (the classic TaxiFrame's name; needs in-game verification).
+-- TaxiButton<index> (seen in game 2026-12-19, build 71542).
 local function NodeButton(name)
   local index = (name == currentOrigin) and currentIndex or reachable[name]
   if not index then
@@ -447,6 +448,7 @@ local function EnsureTaxiPanel()
 
   -- "Not continuing" during a trip at its stop; "Clear" for the splits on the table.
   dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
+    ns.StopWaitingPurchase()
     if JourneyHere() then
       ns.DropJourney()
     else
@@ -515,13 +517,17 @@ end
 -------------------------------------------------------------------------------
 
 -- Reads the open map's prices. TaxiNodeCost can return 0 right after the map opens, before the
--- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), and no flight is free,
--- so 0 means "not known yet". Returns true if a price was new or changed.
+-- prices have arrived (seen in game: 0 at TAXIMAP_OPENED, 639 on hover), so 0 means "not known yet",
+-- except on the few flight paths that are free in the game's data (such as Rut'theran Village -
+-- Auberdine).
+-- Returns true if a price was new or changed.
 local function ReadLivePrices()
   local changed = false
+  local side = ns.PlayerSide()
   for name, i in pairs(reachable) do
     local cost = TaxiNodeCost(i)
-    if cost and cost > 0 and livePrices[name] ~= cost then
+    local known = cost and (cost > 0 or ns.GetSegmentPrice(side, currentOrigin, name) == 0)
+    if known and livePrices[name] ~= cost then
       livePrices[name] = cost
       changed = true
     end
@@ -532,17 +538,20 @@ end
 -- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly On at stops do, once its
 -- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
+-- A newer purchase, any ticket bought on the map, closing the map, and "Not continuing" or "Clear" stop it.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
-local buyingWithGo = false -- set while the Go button (not Fly On at stops) calls TakeTaxiNode
+local buyingWithGo = false -- set while a Go, Shift or Ctrl click (not Fly On) calls TakeTaxiNode
 local buyingSplit = nil -- the split a Go, Shift or Ctrl click chose, set while it calls TakeTaxiNode
-local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
 local function BuyWhenPriced(origin, target, split, waited, auto, token)
   if not token then
     token = {}
     buying = token
   end
   if buying ~= token or not mapOpen or currentOrigin ~= origin then
-    return -- replaced by a newer purchase, map closed or another one opened
+    return -- stopped or replaced, map closed or another one opened
+  end
+  if auto and (GoTarget() ~= target or not SmartFlightDB.settings.autoFly) then
+    return -- "Not continuing" clicked, or the setting switched off, while waiting for the price
   end
   local index = reachable[target]
   if not index then
@@ -568,10 +577,15 @@ local function BuyWhenPriced(origin, target, split, waited, auto, token)
 end
 ns.BuyWhenPriced = BuyWhenPriced
 
+-- For the "Not continuing" and "Clear" buttons (panel and window): forget a ticket still waiting.
+function ns.StopWaitingPurchase()
+  buying = nil
+end
+
 -- A unit's GUID, or nil if there is none or it's a secret value (restricted in instances/combat).
 local function SafeGUID(unit)
   local guid = UnitGUID and UnitGUID(unit)
-  if guid == nil or (issecretvalue and issecretvalue(guid)) then
+  if issecretvalue and issecretvalue(guid) then -- first: a secret value may not be compared
     return nil
   end
   return guid
@@ -597,8 +611,8 @@ local function AddFlyOnWarning()
   GameTooltip:Show()
 end
 
--- At a stop of a split trip started with the Go button: buy the next ticket. A trip started with a
--- click on the map may only be a flight to the stop itself, so it never flies on by itself.
+-- At a stop of a split trip taken with Go, Shift-click or Ctrl-click: buy the next ticket. A trip
+-- started with a plain click on the map may only be a flight to the stop itself, so it never flies on.
 local function AutoFly(origin)
   local journey = JourneyHere()
   if journey and journey.autoFly then
@@ -618,12 +632,26 @@ local function ScanTaxiMap()
   offer = nil
 
   local side = ns.PlayerSide()
+  local known = SmartFlightCharDB.knownNodes
+  -- The map also lists flight masters the character hasn't discovered, as "NONE" (Blizzard's
+  -- TaxiFrame hides those). Only count the ones a ticket can be bought to from here: the game sells
+  -- tickets over several flight paths, so any stop of a split from here is among them, whatever
+  -- "UNREACHABLE" and "DISTANT" mean exactly. Forget every listed name first: versions up to 0.9.0
+  -- saved them all as known, and one name can be listed twice (Booty Bay, Moonglade).
+  for i = 1, NumTaxiNodes() do
+    local name = CleanNodeName(TaxiNodeName(i))
+    if name then
+      known[name] = nil
+    end
+  end
   for i = 1, NumTaxiNodes() do
     local name = CleanNodeName(TaxiNodeName(i))
     if name then
       nodeNames[i] = name
-      SmartFlightCharDB.knownNodes[name] = true
       local nodeType = TaxiNodeGetType(i)
+      if nodeType == "CURRENT" or nodeType == "REACHABLE" then
+        known[name] = true
+      end
       if nodeType == "CURRENT" then
         currentOrigin, currentIndex = name, i
       elseif nodeType == "REACHABLE" then
@@ -914,7 +942,7 @@ local function OnTakeoff(ticket)
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion,
       ticket.chosen)
   if (result == "started" or result == "continued") and ticket.withGo then
-    SmartFlightCharDB.journey.autoFly = true -- the player chose the split with Go: Fly On at stops applies
+    SmartFlightCharDB.journey.autoFly = true -- the player chose the split itself: Fly On at stops applies
   end
   if result then
     Debug("Split-ticket trip: " .. result .. " (" .. ticket.from .. " -> " .. ticket.to .. ")")
@@ -940,6 +968,7 @@ local function WatchTakeoff(ticket, waited)
 end
 
 local function OnTakeTaxiNode(index)
+  buying = nil -- a ticket is bought: one still waiting for its price must not follow it
   local dest = nodeNames[index]
   if not currentOrigin or not dest then
     return
@@ -1024,6 +1053,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     ScanTaxiMap()
   elseif event == "TAXIMAP_CLOSED" then
     mapOpen = false
+    buying = nil
     offer = nil
     splitNode, hoveredSplits = nil, nil
     HideModifierLayer()
@@ -1054,12 +1084,17 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
       ns.InterruptJourney()
     end
     -- Landed during a loading screen or while logged out: the time can't be trusted.
-    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
+    local missed = SmartFlightCharDB and not UnitOnTaxi("player")
+    if missed and SmartFlightCharDB.flight then
       Debug("Dropped the flight time measurement: landed while not watching.")
       local f = SmartFlightCharDB.flight
       SmartFlightCharDB.flight = nil
       ns.InterruptJourney()
       ns.RecordFlight(f.from, f.to, f.price, nil, time(), ns.CharacterName())
+    end
+    -- Also without a stored flight: 0.9.0 dropped it but left its trip "in the air".
+    if missed then
+      ns.LandingMissed(time())
       ns.RefreshUI()
     end
   end

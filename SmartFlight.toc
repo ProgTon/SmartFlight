@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: SmartFlight
-## Notes: Shows when buying split flight tickets is cheaper (or faster) than the direct flight, and tracks what you saved.
+## Notes: Shows when buying split flight tickets is cheaper or faster than the direct flight, and tracks what you saved.
 ## Author: Anton Karlsson (Prixzy)
 ## Version: 0.9.0
 ## SavedVariables: SmartFlightDB

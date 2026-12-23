@@ -9,6 +9,7 @@ All notable changes to **SmartFlight** are documented in this file.
 - The **Cheapest / Fastest** mode is gone: every destination now shows both. The tooltip and the panel next to the flight map list the cheapest split and the fastest one, each with its stopovers, price and time against the direct flight. A faster split is shown only when it saves at least 15 seconds. When there is no split, the tooltip says so (when the direct price and time are known).
 - **Shift-click** a destination takes the cheapest split, **Ctrl-click** the fastest. Each has its own **Go to …** button in the panel, and both routes are drawn on the flight map (cheapest green, fastest blue).
 - The panel grows with its content, so long routes no longer overlap the buttons. Under **Saved** it also shows the time won or lost on your split trips.
+- Times of an hour or more show as hours and minutes ("20h 34m" instead of "1234m 5s"), such as your total time in the air.
 - Right-clicking the minimap button now opens the window, like a left click. `/sf cheapest` and `/sf fastest` only say that both are shown.
 
 ### Fixed
@@ -16,6 +17,11 @@ All notable changes to **SmartFlight** are documented in this file.
 - Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
 - Shift-click did nothing special on a destination that was also the first stop of the split in the panel: it bought the direct ticket even when the tooltip showed a split. It now takes that destination's own split.
 - A split taken before the direct ticket's price had loaded wasn't tracked as a trip, so Fly On at stops didn't work for it.
+- Splits no longer stop at flight masters your character hasn't discovered yet. SmartFlight counted every flight master listed on the map as known. This corrects itself the next time you open a flight map.
+- Flights that are free, such as Rut'theran Village to Auberdine, show 0c instead of "unknown price", and Fly On at stops works for them.
+- When you log out on the way to a stopover and land while away, Fly On at stops no longer buys the next ticket days later: you have 5 minutes after logging in, as after any landing.
+- After logging out on the last flight of a split trip and landing while away, the window said "On the way to" the place you had already reached.
+- **Not continuing**, or switching off Fly On at stops, now also stops a next ticket that is still waiting for its price. So do **Clear**, closing the flight map and clicking another destination: before, SmartFlight could still buy the old ticket up to 2 seconds later.
 
 ## [0.9.0] - 2026-12-21
 

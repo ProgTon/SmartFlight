@@ -57,3 +57,13 @@ code under it changed.
 | B5 | A plain click still flies direct | open |
 | B6 | Panel at its tallest (two splits, long stopover lists): settings and buttons don't overlap | open |
 | B7 | Settings tab and minimap button: no mode left; right-click opens the window; Clear empties both blocks | not asked: covered by the automated tests (the minimap button was tried with stand-in libraries, 2026-12-22) |
+
+## Review fixes (2026-12-23, not released yet)
+
+Nothing here needs a separate manual test: the automated tests cover the fixes, including those of the second review. What the client
+returns can be read from play that is recorded anyway.
+
+| # | Check | Result |
+|---|---|---|
+| R1 | Undiscovered flight masters are listed as `NONE`. Seen so far: 18 nodes on the Menethil Harbor map (2026-12-19) for a character that could fly to 7 places, and Blizzard's `TaxiFrame.lua` hides `NONE` nodes. With a map open, `/dump TaxiNodeName(1), TaxiNodeGetType(1)` shows one node. Splits only stop at `REACHABLE` nodes, so the fix does not depend on this | open, optional |
+| R2 | Rut'theran Village: hovering Auberdine shows "Direct: 0c" | open, only when a character is there |

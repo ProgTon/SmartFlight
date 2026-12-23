@@ -1,7 +1,7 @@
 # SmartFlight roadmap
 
 Decisions, open questions and next work. Update this file when a decision is made or a
-question is answered. Last updated: 2026-12-22 (cheapest and fastest shown together, not released yet; in-game results in `docs/in-game-checks.md`).
+question is answered. Last updated: 2026-12-23 (review of the code and docs; cheapest and fastest together is in PR #30, not released yet; in-game results in `docs/in-game-checks.md`).
 
 ## Goal
 
@@ -34,6 +34,8 @@ and time compare.
 | 2026-12-20 | **Clear button and Shift-click = Go** (Anton): the button under Go reads "Clear" and drops the offer; Shift-clicking a split destination takes the split like Go (the tooltip says so). A plain click still flies direct. Built in #22. |
 | 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: ~~Cheapest/Fastest,~~ Fly On at stops, Minimap button, Debug info and the drawings option. |
 | 2026-12-22 | **No cheapest/fastest mode: show both** (Anton), in the tooltip and the side panel. Shift-click takes the cheapest, Ctrl-click the fastest. A faster split is shown only when it saves at least 15 seconds (Anton chose 15, not 30). The mode setting, its buttons, the minimap right-click and `/sf cheapest`/`fastest` go. |
+| 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
+| 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
 
 ## Open questions
 
@@ -52,6 +54,11 @@ and time compare.
    (2026-12-22: the fastest split is now always shown, no mode.)
 4. **How do reputation and Frequent Flier discounts combine** (multiply or add), and is the
    reputation discount from the flight master's faction? Check with the debug tooltip.
+5. **Support clients in other languages?** The built-in prices and times only match English flight
+   master names (architecture, known issue 11). ✅ Answered 2026-12-23 (Anton): say so in the
+   description now, support other languages later by matching node IDs. Planned, not started.
+6. **Show cheapest and fastest together, without a mode (PR #30)?** Built and reviewed, not merged.
+   Open: Anton isn't sure about it (2026-12-23).
 
 ## Price model (Phase 7)
 
@@ -106,6 +113,9 @@ The debug tooltip shows which step was used for each leg.
 - **0.9.0 released 2026-12-21** (PR #27, tag `v0.9.0`): #21 (split accuracy), #22 (split on the
   map, Go and Clear, Fly On at stops), #23 (every flight kept, window with tabs). Tested in game
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
+- **Merged 2026-12-23, not released yet:** the review fixes (PR #33, `CHANGELOG.md` `[Unreleased]`).
+- **On hold:** cheapest and fastest together (PR #30, open question 6). It includes the review fixes since
+  2026-12-23; its in-game checks are open (`docs/in-game-checks.md`).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.
 
@@ -128,5 +138,5 @@ Decisions when Anton asks for it to be built.
 Machine setup (VS Code, `deploy.conf`, the API download, the plugin) is in the kit's `PLAN.md`
 checklist, not repeated here.
 
-- [ ] 0.9.0 (tagged 2026-12-21): check the CurseForge ZIP contents and changelog, and that the
-      GitHub release was created.
+- [ ] 0.9.0 (tagged 2026-12-21): check the CurseForge ZIP contents. The file type (release), game
+      version, changelog and GitHub release were checked on 2026-12-23.

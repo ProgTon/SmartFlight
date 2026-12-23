@@ -1,6 +1,6 @@
 # SmartFlight architecture
 
-Describes the code after 0.7.0 (the split-tickets-v2 stack, PRs #6–#19). Update it in the same
+Describes the code of the next version (0.9.0 plus `CHANGELOG.md` `[Unreleased]`). Update it in the same
 change as the code it describes. Price and time rules are explained in `docs/roadmap.md`
 ("Price model", "Time model").
 
@@ -29,7 +29,7 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `SmartFlight_Prices.lua` | **Generated** by `tools/generate_prices.py`: base price per direct flight path, flight master factions | `SegmentPrices`, `NodeFactions` |
 | `Database.lua` | SavedVariables setup and migration, time and list-price storage | `InitDB`, `GetTime`, `RecordTime`, `GetListPrice`, `RecordListPrice`, `GetSegmentPrice`, `Destinations`, `PlayerSide`, `CountSaved` |
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
-| `Trips.lua` | Split-ticket trip detection and flight totals. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `RecordFlight`, `PendingJourney`, `NextStop`, `DropJourney` |
+| `Trips.lua` | Split-ticket trip detection and flight totals. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `LandingMissed`, `RecordFlight`, `PendingJourney`, `FlyOnJourney`, `NextStop`, `NpcID`, `InterruptJourney`, `DropJourney` |
 | `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute`, `SplitSaving`, `SplitTimeSaving`, `PickSplits`, `MIN_TIME_SAVING` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
@@ -66,7 +66,7 @@ overwrite measured data.
 | `SmartFlightDB.standingDiscount[reaction]` | account | price factor seen for a reputation standing (calibrates the built-in table) |
 | `SmartFlightDB.settings` | account | `debugMode`, `autoFly` (default on: buy the next ticket of a split trip at a stop), `mapDrawings` (default on: the map overlay), `listFilter` (`"all"`/`"split"`/`"direct"`), `windowTab` (`"overview"`/`"history"`/`"settings"`), `window` (saved position), `minimap` (LibDBIcon: `hide`, `minimapPos`) |
 | `SmartFlightDB.stats` | account | split trips: `totalCopperSaved`, `totalTimeSaved`, `totalExtraTime`, `tripsCount`; every flight: `flightsCount`, `copperSpent`, `airTime`; legs of completed split trips: `splitFlights`, `splitCopperSpent`, `splitAirTime` (direct = every flight − split legs) |
-| `SmartFlightCharDB.knownNodes` | character | flight masters this character has seen on a map |
+| `SmartFlightCharDB.knownNodes` | character | flight masters this character can use: node type `CURRENT` or `REACHABLE` on the last map that listed them (any stop of a split from a flight master is `REACHABLE` there, since the game sells tickets over several flight paths). Corrected for every listed node each time a map opens (up to 0.9.0 undiscovered ones were saved too) |
 | `SmartFlightCharDB.discounts[node]` | character | reputation price factor seen at that flight master |
 | `SmartFlightCharDB.listPrices[from][to]` | character | list price seen for a ticket over more than one flight path (the game's route, and so the price, depends on the flight masters the character knows) |
 | `SmartFlightCharDB.flight` | character | the flight being timed: `from`, `to`, `price` (paid), `startTime` (`time()`), `speedFactor`, `expected` (flight time known at take-off) and `expectedExact` (it was measured by the player): the window counts down to an exact landing (a `C_Timer.After` chain once a second, only while the window is open) and shows "lands around" for a built-in one, `interrupted` (logged in mid-air: not timed); kept across sessions until the flight is listed |
@@ -83,11 +83,13 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
 1. **`ADDON_LOADED`** → `ns.InitDB()`, then `hooksecurefunc` on `TaxiNodeOnButtonEnter` and
    `TakeTaxiNode`. Chat message only if times were migrated.
 2. **`TAXIMAP_OPENED`** → `ScanTaxiMap()`: creates the side panel once, re-reads Frequent Flier,
-   records every node as known and its map index → name, finds the current node and every
+   records the nodes a ticket can be bought to as known (the map also lists undiscovered ones, as `NONE`; Blizzard's
+   `TaxiFrame.lua` hides them) and every node's map index → name, finds the current node and every
    `REACHABLE` node, reads their live prices, then `ns.ObserveDiscount` (reputation factor here
    from the one-segment destinations; stores list prices) and `ArrivedAt` (in case the landing
    was missed). `TaxiNodeCost` can return 0 right after the map opens (seen in game: Darkshire 0
-   at `TAXIMAP_OPENED`, 639 on hover), so a price of 0 means "not loaded yet": it isn't used or
+   at `TAXIMAP_OPENED`, 639 on hover), so a price of 0 means "not loaded yet" (except on a flight
+   path that is free in the built-in prices, such as Rut'theran Village ↔ Auberdine): it isn't used or
    stored, and prices are read again on hover and when a ticket is bought.
 3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
    re-observes the discount if one changed), adds the direct price ("unknown price" if there is
@@ -115,7 +117,10 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    landing: `ns.RecordTime`
    (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
-   happened during a loading screen or while logged out: the measurement is dropped.
+   happened during a loading screen or while logged out: the measurement is dropped, and the 5 minutes
+   to buy a split trip's next ticket start now (`ns.LandingMissed`; also for a trip that 0.9.0 left
+   without a stored flight).
+8. **`MODIFIER_STATE_CHANGED`** (Shift, Ctrl) and **`UPDATE_MOUSEOVER_UNIT`** (the fly-on warning): see "UI".
 
 ## Split-ticket trips
 
@@ -217,10 +222,12 @@ that the real client behaves like the stubs.
   Its `OnEnter` calls `TaxiNodeOnButtonEnter(node)` to show the node's tooltip again; releasing
   the key or leaving hides it.
 - **Fly On at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
-  (within the trip window) whose ticket was bought with the **Go** button (`journey.autoFly`), and
+  (within the trip window) whose ticket was bought with Go, Shift-click or Ctrl-click (`journey.autoFly`), and
   Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
   Go button does. It waits (0.25 s steps, up to 2 s) for that ticket's price to load, so the
-  trip's saving uses the real price, and gives up otherwise. A trip started with a click on the
+  trip's saving uses the real price, and gives up otherwise, or when the trip is dropped or the
+  setting switched off meanwhile. Every waiting purchase (Go, Shift-click and Ctrl-click too) also stops
+  when a ticket is bought on the map, the map closes, or "Not continuing" or "Clear" is clicked (`buying`). A trip started with a click on the
   map never flies on by itself: the player may only have wanted to go to the stop (hovering the
   offer's first stop keeps the offer, so the click looks the same as choosing the split).
   **Warnings:** the Go button's tooltip says the trip will fly on at its stops (or, with the
@@ -262,9 +269,11 @@ that the real client behaves like the stubs.
 `TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`, `C_Timer.After`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `IsShiftKeyDown`, `IsControlKeyDown`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
-`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`;
-templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`; events
-`ADDON_LOADED`, `TAXIMAP_OPENED`, `MODIFIER_STATE_CHANGED`, `PLAYER_CONTROL_GAINED`,
+`UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`,
+`UnitGUID`, `issecretvalue`, `C_Texture.GetAtlasInfo`;
+templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`, `SearchBoxTemplate`,
+`UIPanelCloseButton`; events `ADDON_LOADED`, `TAXIMAP_OPENED`, `TAXIMAP_CLOSED`, `UPDATE_MOUSEOVER_UNIT`,
+`MODIFIER_STATE_CHANGED`, `PLAYER_CONTROL_GAINED`,
 `PLAYER_ENTERING_WORLD`.
 Templates and `UISpecialFrames` are **not** in the ForeverAPI reference (it lists no XML
 templates); `DoesTemplateExist` is. The rest are in the reference.
@@ -305,3 +314,8 @@ Sensitive areas first; check these before changing related code.
     (2026-12-21). The second route (blue), Ctrl-click and the panel's new layout are not yet seen
     in game (`docs/in-game-checks.md`); in particular whether a client reports Ctrl-click as a
     right click.
+11. **English clients only for the built-in data:** the built-in prices and times are found by the
+    flight master's English name, and `TaxiNodeName` returns the client's language. On another client
+    nothing matches: no discount can be worked out, so no list prices are stored and the cheapest split
+    is never found; the fastest one only knows flights the player has timed. `C_TaxiMap.GetAllTaxiNodes`
+    (in the reference) lists node IDs, which could replace the names. Planned for later (roadmap, 2026-12-23).

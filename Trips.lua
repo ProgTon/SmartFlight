@@ -12,8 +12,8 @@
 --   at, landedAt            the stop the player landed at, and when (nil while in the air)
 --   startTime               time() of the first ticket
 --   interrupted             a leg wasn't timed: no time difference for the trip
---   autoFly                 a ticket was bought with the Go button: Fly On at stops may buy the next
---                           (set by Core.lua)
+--   autoFly                 a ticket was bought with Go, Shift-click or Ctrl-click: Fly On at stops may
+--                           buy the next (set by Core.lua)
 -- Every flight and completed trip goes into the flight log (History.lua). A flight flown as a
 -- leg of a journey under way carries the journey's startTime; when the journey becomes a trip,
 -- its legs are tied to the trip. stats.flightsCount/copperSpent/airTime count every flight;
@@ -60,7 +60,8 @@ function ns.NpcID(guid)
 end
 
 -- The journey that flies on by itself when the map opens at its stop (Fly On at stops is on and
--- the trip was started or continued with Go), while the player is at that stop; else nil.
+-- the trip was started or continued with Go, Shift-click or Ctrl-click), while the player is at that
+-- stop; else nil.
 function ns.FlyOnJourney(now)
   local j = ns.PendingJourney(now)
   if j and j.autoFly and SmartFlightDB.settings.autoFly then
@@ -79,6 +80,16 @@ function ns.InterruptJourney()
   local j = SmartFlightCharDB and SmartFlightCharDB.journey
   if j then
     j.interrupted = true
+  end
+end
+
+-- The landing of the current ticket wasn't seen (logged out, or a loading screen): the time to buy the
+-- onward ticket starts now, so the trip can't be continued, or flown on by itself, days later. The final
+-- landing is left to ns.OnArrived, when the map there is opened.
+function ns.LandingMissed(now)
+  local j = SmartFlightCharDB and SmartFlightCharDB.journey
+  if j and not j.at and j.to ~= j.finalDestination then
+    j.at, j.landedAt = j.to, now
   end
 end
 

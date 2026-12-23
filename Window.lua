@@ -218,9 +218,6 @@ function ns.TripStatus()
     end
     return text, false
   end
-  if j and not j.at then
-    return string.format("On the way to %s%s|r, then %s%s|r.", WHITE, j.to, WHITE, j.finalDestination), false
-  end
   return LIGHT .. "Not flying.|r", false
 end
 
@@ -830,6 +827,7 @@ local function CreateWindow()
   tripText:SetWidth(LEFT_WIDTH - 24)
   tripText:SetJustifyH("LEFT")
   dropButton = ns.CreateButton(window, 120, "Not continuing", function()
+    ns.StopWaitingPurchase()
     ns.DropJourney()
     ns.RefreshUI()
   end)
