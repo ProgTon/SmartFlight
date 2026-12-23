@@ -122,6 +122,23 @@ local function GoTarget()
   return journey and ns.NextStop(journey) or nil
 end
 
+local function TwoSplits(splits)
+  return splits.cheapest ~= nil and splits.fastest ~= nil and splits.cheapest ~= splits.fastest
+end
+
+-- The split Shift-click takes among a destination's splits, and its kind: of two different ones
+-- the preferred (scroll wheel), else the only one there is. One that is both counts as cheapest.
+local function SelectedSplit(splits)
+  if TwoSplits(splits) then
+    local kind = SmartFlightDB.settings.preferred
+    return splits[kind], kind
+  end
+  if splits.cheapest then
+    return splits.cheapest, "cheapest"
+  end
+  return splits.fastest, "fastest"
+end
+
 -- The offer's splits to show, in order: { { kind, split }, ... }. One that is both is listed once.
 local function OfferedSplits(o)
   local list = {}
@@ -200,14 +217,8 @@ local function RefreshMapRoute()
     end
     ns.ShowRouteOnMap(route, NodeButton, "Next")
   elseif offer then
-    local cheapest, fastest = offer.cheapest, offer.fastest
-    if cheapest and fastest and cheapest ~= fastest then
-      ns.ShowRouteOnMap(cheapest.path, NodeButton, nil, "cheapest", fastest.path)
-    elseif cheapest then
-      ns.ShowRouteOnMap(cheapest.path, NodeButton, nil, "cheapest")
-    else
-      ns.ShowRouteOnMap(fastest.path, NodeButton, nil, "fastest")
-    end
+    local split, kind = SelectedSplit(offer)
+    ns.ShowRouteOnMap(split.path, NodeButton, nil, kind)
   else
     ns.ClearRouteOnMap()
   end
@@ -310,12 +321,17 @@ local function RefreshTaxiPanel()
     dropButton:Hide()
   end
 
+  local selected
+  if offer and not journey and TwoSplits(offer) then
+    selected = select(2, SelectedSplit(offer))
+  end
   for _, kind in ipairs(KINDS) do
     local block, entry = blocks[kind], splits[kind]
     block.button.split = entry and entry.split or nil
     if entry then
       local split = entry.split
-      SetPanelText(block.label, HEADINGS[entry.heading] .. "\n|cffaaaaaa" .. StopoverText(split.path) .. "|r\n" ..
+      local heading = (kind == selected and "> " or "") .. HEADINGS[entry.heading]
+      SetPanelText(block.label, heading .. "\n|cffaaaaaa" .. StopoverText(split.path) .. "|r\n" ..
           PriceText(split) .. "\n" .. SplitTimeText(split))
     else
       SetPanelText(block.label, "")
@@ -540,8 +556,8 @@ end
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
 -- A newer purchase, any ticket bought on the map, closing the map, and "Not continuing" or "Clear" stop it.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
-local buyingWithGo = false -- set while a Go, Shift or Ctrl click (not Fly On) calls TakeTaxiNode
-local buyingSplit = nil -- the split a Go, Shift or Ctrl click chose, set while it calls TakeTaxiNode
+local buyingWithGo = false -- set while a Go or Shift click (not Fly On) calls TakeTaxiNode
+local buyingSplit = nil -- the split a Go or Shift click chose, set while it calls TakeTaxiNode
 local function BuyWhenPriced(origin, target, split, waited, auto, token)
   if not token then
     token = {}
@@ -611,7 +627,7 @@ local function AddFlyOnWarning()
   GameTooltip:Show()
 end
 
--- At a stop of a split trip taken with Go, Shift-click or Ctrl-click: buy the next ticket. A trip
+-- At a stop of a split trip taken with Go or Shift-click: buy the next ticket. A trip
 -- started with a plain click on the map may only be a flight to the stop itself, so it never flies on.
 local function AutoFly(origin)
   local journey = JourneyHere()
@@ -737,49 +753,64 @@ local function FindBestRoute(side, dest, mode)
   })
 end
 
-local function AddSplitLines(entry, hint)
-  local split = entry.split
-  GameTooltip:AddLine(HEADINGS[entry.heading] .. ": " .. PriceText(split) .. ", " .. SplitTimeText(split))
-  local stops = "  |cffffffff" .. StopoverText(split.path) .. "|r"
-  GameTooltip:AddDoubleLine(stops, "|cffaaaaaa" .. hint .. "|r")
+local function Plain(text)
+  return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
-local HINTS = { cheapest = "Shift-click", fastest = "Ctrl-click", both = "Shift-click or Ctrl-click" }
+-- The tooltip's split blocks. Of two, the selected one is marked and the other one dimmed.
+local function AddSplitLines(found)
+  local two = TwoSplits(found)
+  local selected = SelectedSplit(found)
+  for _, entry in ipairs(OfferedSplits(found)) do
+    local split = entry.split
+    local line = HEADINGS[entry.heading] .. ": " .. PriceText(split) .. ", " .. SplitTimeText(split)
+    local stops = StopoverText(split.path)
+    if two and split ~= selected then
+      GameTooltip:AddLine("|cff999999  " .. Plain(line) .. "|r")
+      GameTooltip:AddLine("|cff999999    " .. stops .. "|r")
+    else
+      GameTooltip:AddLine((two and "> " or "") .. line)
+      GameTooltip:AddLine((two and "    " or "  ") .. "|cffffffff" .. stops .. "|r")
+    end
+  end
+  GameTooltip:AddLine("|cffaaaaaa" .. (two and "Scroll to switch, Shift-click to take" or "Shift-click to take") ..
+      "|r")
+end
 
--- Shift-click on a destination takes its cheapest split, Ctrl-click its fastest, as the Go buttons
--- do. The game buys the direct ticket as soon as a node is clicked, so while such a key is held
--- over a node with that split, SmartFlight puts its own button on top of it to take that click.
-local modifierLayer -- the button over the node
+-- Shift-click on a destination takes its selected split, as the Go buttons do. The game buys the
+-- direct ticket as soon as a node is clicked, so while Shift is held over a node with a split,
+-- SmartFlight puts its own button on top of it to take that click.
+local shiftLayer -- the button over the node
+local wheelLayer -- over a node with two different splits: takes the scroll wheel, not the mouse
 local splitNode -- the node button under the mouse, if its destination has a split
 local hoveredSplits -- that destination's splits, like `offer` (which may stay on another destination)
 
-local function HideModifierLayer()
-  if modifierLayer then
-    modifierLayer:Hide()
+local function HideShiftLayer()
+  if shiftLayer then
+    shiftLayer:Hide()
   end
 end
 
--- The split the keys held down stand for on the hovered node, or nil. Shift wins over Ctrl.
-local function ModifierSplit()
-  if not splitNode or not hoveredSplits then
+local function HideWheelLayer()
+  if wheelLayer then
+    wheelLayer:Hide()
+  end
+end
+
+-- The split Shift-click would take on the hovered node right now, or nil.
+local function ShiftSplit()
+  if not splitNode or not hoveredSplits or not (IsShiftKeyDown and IsShiftKeyDown()) then
     return nil
   end
-  if IsShiftKeyDown and IsShiftKeyDown() then
-    return hoveredSplits.cheapest
-  end
-  if IsControlKeyDown and IsControlKeyDown() then
-    return hoveredSplits.fastest
-  end
-  return nil
+  return (SelectedSplit(hoveredSplits))
 end
 
-local function ShowModifierLayer(split)
-  if not modifierLayer then
-    modifierLayer = CreateFrame("Button", nil, TaxiFrame)
-    modifierLayer:SetFrameStrata("FULLSCREEN")
-    -- Right clicks too: some clients (a Mac) may report Ctrl-click as one.
-    modifierLayer:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    modifierLayer:SetScript("OnClick", function(self)
+local function ShowShiftLayer(split)
+  if not shiftLayer then
+    shiftLayer = CreateFrame("Button", nil, TaxiFrame)
+    shiftLayer:SetFrameStrata("FULLSCREEN")
+    shiftLayer:RegisterForClicks("LeftButtonUp")
+    shiftLayer:SetScript("OnClick", function(self)
       self:Hide()
       local chosen = self.split
       local target = chosen and chosen.path[1] == currentOrigin and chosen.path[2]
@@ -788,30 +819,59 @@ local function ShowModifierLayer(split)
       end
     end)
     -- The node lost the mouse to this button: show its tooltip again (our hook adds our lines).
-    modifierLayer:SetScript("OnEnter", function(self)
+    shiftLayer:SetScript("OnEnter", function(self)
       if self.node and TaxiNodeOnButtonEnter then
         TaxiNodeOnButtonEnter(self.node)
       end
     end)
-    modifierLayer:SetScript("OnLeave", function(self)
+    shiftLayer:SetScript("OnLeave", function(self)
       GameTooltip:Hide()
       self:Hide()
     end)
   end
-  modifierLayer.node = splitNode
-  modifierLayer.split = split
-  modifierLayer:ClearAllPoints()
-  modifierLayer:SetAllPoints(splitNode)
-  modifierLayer:Show()
+  shiftLayer.node = splitNode
+  shiftLayer.split = split
+  shiftLayer:ClearAllPoints()
+  shiftLayer:SetAllPoints(splitNode)
+  shiftLayer:Show()
 end
 
-local function UpdateModifierLayer()
-  local split = ModifierSplit()
+local function UpdateShiftLayer()
+  local split = ShiftSplit()
   if split then
-    ShowModifierLayer(split)
+    ShowShiftLayer(split)
   else
-    HideModifierLayer()
+    HideShiftLayer()
   end
+end
+
+-- Scroll up selects the cheapest (the upper block), down the fastest: a direction, not a toggle,
+-- so several notches can't flip back and forth. A purchase already waiting keeps its own split.
+local function OnWheel(self, delta)
+  local kind = delta > 0 and "cheapest" or "fastest"
+  if SmartFlightDB.settings.preferred == kind then
+    return
+  end
+  SmartFlightDB.settings.preferred = kind
+  -- Blizzard's handler starts the tooltip over, and our hook adds the lines with the new marker.
+  if self.node and TaxiNodeOnButtonEnter then
+    TaxiNodeOnButtonEnter(self.node)
+  end
+  ns.RefreshUI() -- panel and map, also when the offer is on another destination
+end
+
+local function ShowWheelLayer(node)
+  if not wheelLayer then
+    wheelLayer = CreateFrame("Frame", nil, TaxiFrame)
+    wheelLayer:SetFrameStrata("FULLSCREEN_DIALOG") -- above the Shift button
+    wheelLayer:EnableMouse(false) -- hovering and clicking go to what is below
+    wheelLayer:EnableMouseWheel(true)
+    wheelLayer:SetScript("OnMouseWheel", OnWheel)
+  end
+  wheelLayer.node = node
+  wheelLayer:ClearAllPoints()
+  wheelLayer:SetAllPoints(node)
+  wheelLayer:Show()
 end
 
 local function IsOnPath(split, name)
@@ -848,6 +908,7 @@ local function OnTaxiNodeEnter(button)
   local index = button:GetID()
   nodeButtons[index] = button
   splitNode, hoveredSplits = nil, nil
+  HideWheelLayer()
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -898,10 +959,11 @@ local function OnTaxiNodeEnter(button)
       offer = found
       RefreshTaxiPanel()
     end
-    for _, entry in ipairs(OfferedSplits(found)) do
-      AddSplitLines(entry, HINTS[entry.heading])
-    end
+    AddSplitLines(found)
     splitNode, hoveredSplits = button, found
+    if TwoSplits(found) then
+      ShowWheelLayer(button)
+    end
   else
     if directPrice and directTime then
       GameTooltip:AddLine("|cffaaaaaaNo split worth taking: fly direct.|r")
@@ -913,7 +975,7 @@ local function OnTaxiNodeEnter(button)
       RefreshTaxiPanel()
     end
   end
-  UpdateModifierLayer()
+  UpdateShiftLayer()
 
   if SmartFlightDB.settings.debugMode then
     AddDebugLines(side, dest, directPrice, directTime, routes)
@@ -974,13 +1036,14 @@ local function OnTakeTaxiNode(index)
     return
   end
   ReadLivePrices()
-  -- The split chosen with Go, Shift or Ctrl; a plain click on a first stop: the offer's split that
-  -- starts there, the cheapest first.
+  -- The split chosen with Go or Shift; a plain click on a first stop: the offer's split that
+  -- starts there, the selected one first.
   local suggestion = buyingSplit
   if not suggestion and offer then
-    for _, kind in ipairs(KINDS) do
-      local split = offer[kind]
-      if split and split.path[1] == currentOrigin and split.path[2] == dest then
+    local selected = SelectedSplit(offer)
+    local other = selected == offer.cheapest and offer.fastest or offer.cheapest
+    for _, split in ipairs({ selected, other }) do
+      if split.path[1] == currentOrigin and split.path[2] == dest then
         suggestion = split
         break
       end
@@ -1056,16 +1119,17 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     buying = nil
     offer = nil
     splitNode, hoveredSplits = nil, nil
-    HideModifierLayer()
+    HideShiftLayer()
+    HideWheelLayer()
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
     end
   elseif event == "MODIFIER_STATE_CHANGED" then
-    if arg1 == "LSHIFT" or arg1 == "RSHIFT" or arg1 == "LCTRL" or arg1 == "RCTRL" then
+    if arg1 == "LSHIFT" or arg1 == "RSHIFT" then
       if mapOpen and splitNode and splitNode.IsMouseOver and splitNode:IsMouseOver() then
-        UpdateModifierLayer()
+        UpdateShiftLayer()
       elseif arg2 == 0 then
-        HideModifierLayer()
+        HideShiftLayer()
       end
     end
   elseif event == "UPDATE_MOUSEOVER_UNIT" then
@@ -1117,7 +1181,9 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
   if cmd == "" then
     ns.ToggleWindow()
   elseif cmd == "cheapest" or cmd == "fastest" then
-    Print("SmartFlight now shows both. Shift-click takes the cheapest, Ctrl-click the fastest.")
+    cfg.preferred = cmd
+    ns.RefreshUI()
+    Print("Destinations with two splits now start on the " .. cmd .. ".")
   elseif cmd == "debug" then
     cfg.debugMode = not cfg.debugMode
     ns.RefreshUI()
@@ -1127,6 +1193,7 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
     Debug(string.format("%s: %d measured times, %d seen prices, Frequent Flier %s", tostring(side), times, prices,
         tostring(ns.RefreshFrequentFlier())))
   else
-    Print("|cffffff00/sf|r opens the SmartFlight window. Shortcut: |cffffff00/sf debug|r")
+    Print("|cffffff00/sf|r opens the SmartFlight window. Shortcuts: |cffffff00/sf cheapest|r, " ..
+        "|cffffff00/sf fastest|r, |cffffff00/sf debug|r")
   end
 end

@@ -42,21 +42,24 @@ are copied here so they survive the merge.
 | The emblem (cut out, no dark square) at full strength at the bottom of the window's left parchment, under the Trip box | It looks part of the window and doesn't overlap the Trip box | OK (2026-12-21) |
 | Hover each setting in the flight map side panel (and Cheapest/Fastest) | Its description shows as a tooltip, the same text as in the window's Settings tab; hovering or clicking the label works like the box | OK (2026-12-21) |
 
-## Cheapest and fastest together (2026-12-22, not released yet)
+## Cheapest and fastest together (2026-12-22, scroll wheel 2026-12-23, not released yet)
 
-In `/probe`, "SmartFlight: cheapest and fastest": B1, B2, B4 and B5 are recorded while you play; B3
-and B6 are one check you judge. Shift-click passed on 2026-12-21 and is asked again because the
-code under it changed.
+In `/probe`, "SmartFlight: cheapest and fastest". Two different splits: Gadgetzan → Everlook as
+Horde, Lakeshire → Menethil Harbor as Alliance (built-in data; depends on the flight masters the
+character knows). Shift-click passed on 2026-12-21 and is asked again because the code under it
+changed.
 
-| # | Check | Result |
-|---|---|---|
-| B1 | Hover a destination with a cheaper split: the Cheapest block in the tooltip and panel; Shift-click flies to its first stopover | open |
-| B2 | Hover one with a faster split (built-in data suggests Gadgetzan → Everlook via Valormok for Horde, Lakeshire → Menethil Harbor via Thorium Point for Alliance; depends on the flight masters the character knows): the Fastest block; Ctrl-click flies to its first stopover and flies on there | open |
-| B3 | Hover one with two different splits: a green and a blue line, two Go buttons, nothing overlaps | open |
-| B4 | Hover one with no split: "No split worth taking: fly direct."; Shift-click and Ctrl-click buy the direct ticket | open |
-| B5 | A plain click still flies direct | open |
-| B6 | Panel at its tallest (two splits, long stopover lists): settings and buttons don't overlap | open |
-| B7 | Settings tab and minimap button: no mode left; right-click opens the window; Clear empties both blocks | not asked: covered by the automated tests (the minimap button was tried with stand-in libraries, 2026-12-22) |
+| # | Check | How | Result |
+|---|---|---|---|
+| S1 | On a destination with two splits, scroll down and up: the `>` marker and the map line change, the camera doesn't zoom. The panel with two long blocks: nothing overlaps | look | open |
+| S2 | Scrolled to fastest, Shift-click: flies to its first stopover, then on to the end | recorded | open |
+| S3 | Without Shift, a plain click on a two-split destination flies direct (clicks reach the map through the wheel frame) | recorded | open |
+| S4 | Another two-split destination starts on the last pick, also after `/reload` | recorded or look | open |
+| S5 | Shift-click on a destination with only a Cheapest block flies to its first stopover; with no split it flies direct | recorded | open |
+
+Settings tab and minimap button (no mode left, right-click opens the window) and Clear are not
+asked: covered by the automated tests (the minimap button was tried with stand-in libraries,
+2026-12-22).
 
 ## Review fixes (2026-12-23, not released yet)
 

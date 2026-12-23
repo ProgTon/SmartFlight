@@ -12,7 +12,7 @@
 --   at, landedAt            the stop the player landed at, and when (nil while in the air)
 --   startTime               time() of the first ticket
 --   interrupted             a leg wasn't timed: no time difference for the trip
---   autoFly                 a ticket was bought with Go, Shift-click or Ctrl-click: Fly On at stops may
+--   autoFly                 a ticket was bought with Go or Shift-click: Fly On at stops may
 --                           buy the next (set by Core.lua)
 -- Every flight and completed trip goes into the flight log (History.lua). A flight flown as a
 -- leg of a journey under way carries the journey's startTime; when the journey becomes a trip,
@@ -60,7 +60,7 @@ function ns.NpcID(guid)
 end
 
 -- The journey that flies on by itself when the map opens at its stop (Fly On at stops is on and
--- the trip was started or continued with Go, Shift-click or Ctrl-click), while the player is at that
+-- the trip was started or continued with Go or Shift-click), while the player is at that
 -- stop; else nil.
 function ns.FlyOnJourney(now)
   local j = ns.PendingJourney(now)
@@ -109,7 +109,7 @@ end
 
 -- A ticket from -> to was bought for `price`. `suggestion` is the split route shown in the
 -- tooltip whose first stop is `to` (or nil), with finalDestination, path, directPrice and
--- directTime. `chosen`: the player picked that split itself (Go, Shift-click, Ctrl-click), so it
+-- directTime. `chosen`: the player picked that split itself (Go or Shift-click), so it
 -- replaces a trip under way that would go on another way. Returns "continued", "started" or nil.
 function ns.OnTicketBought(from, to, price, now, suggestion, chosen)
   local j = ns.PendingJourney(now)

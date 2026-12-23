@@ -219,7 +219,12 @@ function ns.InitDB()
   -- Removed in 0.8.0 (flights only).
   s.allowBoat, s.allowZeppelin, s.allowTram, s.allowWalk, s.secondsPerUnit = nil, nil, nil, nil, nil
   s.showSplitSuggestions = nil -- removed: suggestions are always on
-  s.optimizeFor = nil -- removed: the cheapest and the fastest split are both shown
+  -- Which of two different splits is selected (the scroll wheel on the flight map). Players who
+  -- chose Fastest in 0.9.0 (`optimizeFor`, replaced by this) keep it.
+  if s.preferred ~= "cheapest" and s.preferred ~= "fastest" then
+    s.preferred = s.optimizeFor == "fastest" and "fastest" or "cheapest"
+  end
+  s.optimizeFor = nil
 
   if s.listFilter ~= "split" and s.listFilter ~= "direct" then
     s.listFilter = "all"
