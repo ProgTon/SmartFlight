@@ -44,6 +44,38 @@ local function suggestion()
   return { finalDestination = "D", path = { "A", "B", "D" }, directPrice = 500, directTime = 300 }
 end
 
+test("a chosen split replaces a trip that would go on another way", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  local rest = { finalDestination = "D", path = { "B", "D" }, directPrice = 300 }
+  eq(ns.OnTicketBought("B", "D", 250, 1130, rest, true), "continued", "the rest of the same route")
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  local other = { finalDestination = "E", path = { "B", "D", "E" }, directPrice = 900 }
+  eq(ns.OnTicketBought("B", "D", 250, 1130, other, true), "started", "another route")
+  eq(SmartFlightCharDB.journey.finalDestination, "E", "its destination")
+  fresh()
+  local long = { finalDestination = "E", path = { "A", "B", "D", "C", "E" }, directPrice = 900 }
+  ns.OnTicketBought("A", "B", 200, 1000, long)
+  ns.OnArrived("B", 1100, "Hero")
+  local shorter = { finalDestination = "C", path = { "B", "D", "C" }, directPrice = 400 }
+  eq(ns.OnTicketBought("B", "D", 100, 1130, shorter, true), "started", "ends at a stop of the old route")
+  eq(SmartFlightCharDB.journey.finalDestination, "C", "its destination")
+end)
+
+test("a missed landing at the final destination: the trip counts when a map is opened there", function()
+  fresh()
+  ns.OnTicketBought("A", "B", 200, 1000, suggestion())
+  ns.OnArrived("B", 1100, "Hero")
+  ns.OnTicketBought("B", "D", 100, 1130, nil)
+  ns.InterruptJourney()
+  ns.LandingMissed(5000)
+  eq(ns.PendingJourney(5000), nil, "no ticket left to buy")
+  eq((ns.OnArrived("D", 90000, "Hero")), "arrived", "counted")
+end)
+
 test("completed split trip is counted with the prices paid", function()
   fresh()
   eq(ns.OnTicketBought("A", "B", 200, 1000, suggestion()), "started", "first ticket")

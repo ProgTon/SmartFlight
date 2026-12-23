@@ -14,6 +14,7 @@ ignore:
   # Git, editor and CI files
   - .github
   - .vscode
+  - .gitattributes
   - .gitignore
   - .mailmap
   # Agent instructions and development docs

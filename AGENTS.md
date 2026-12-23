@@ -33,19 +33,19 @@ Don't work around a missing kit by guessing its rules.
 Decisions, open questions and the next work are in `docs/roadmap.md`. Read it before
 starting any task, and update it when a decision is made.
 
-The original feature (on hover, show the cheaper split-ticket route, money saved and time lost)
+The original feature (on hover, show the cheaper or faster split-ticket route and how it compares)
 shipped in 0.8.0. Now: make the existing features work their best; no new features unless the
 owner asks.
 
 Decided:
-- **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections are to be
-  removed (data, settings, toggles, `/sf` commands, panel checkboxes). Don't fix or extend them.
+- **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections were removed in
+  0.8.0. Don't add them back.
 - **Fastest mode stays.**
 
 Don't extend the other secondary features (stats, trip reminders, side panel) unless asked.
 
-Before changing addon code, check whether the owner has unpushed local work (e.g. an updated
-`Database.lua` with measured flight times) and build on it rather than replacing it.
+Before changing addon code, check whether there is unmerged work (open pull requests, or the
+owner's unpushed changes) and build on it rather than replacing it.
 
 ## Checks
 
