@@ -41,6 +41,7 @@ local LANDING_TIMEOUT = 5
 local AUTO_FLY_CHECK = 0.25
 local AUTO_FLY_TIMEOUT = 2
 local mapOpen = false
+local buying = nil -- the latest purchase waiting for its price (a token, see BuyWhenPriced)
 
 local taxiPanel, statsLabel, netLabel, hintLabel, goButton, dropButton, settingsTitle
 local blocks = {} -- [kind] = { label, button }: the panel's Cheapest and Fastest blocks
@@ -447,6 +448,7 @@ local function EnsureTaxiPanel()
 
   -- "Not continuing" during a trip at its stop; "Clear" for the splits on the table.
   dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
+    ns.StopWaitingPurchase()
     if JourneyHere() then
       ns.DropJourney()
     else
@@ -535,17 +537,17 @@ end
 -- Buys the ticket to `target` with TakeTaxiNode, as the Go button and Fly On at stops do, once its
 -- price has loaded (0 until then), so the flight log and the trip's saving use the real price. Gives
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
+-- A newer purchase, any ticket bought on the map, closing the map, and "Not continuing" or "Clear" stop it.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
 local buyingWithGo = false -- set while a Go, Shift or Ctrl click (not Fly On) calls TakeTaxiNode
 local buyingSplit = nil -- the split a Go, Shift or Ctrl click chose, set while it calls TakeTaxiNode
-local buying = nil -- the latest purchase waiting for its price; a newer one (a second click) replaces it
 local function BuyWhenPriced(origin, target, split, waited, auto, token)
   if not token then
     token = {}
     buying = token
   end
   if buying ~= token or not mapOpen or currentOrigin ~= origin then
-    return -- replaced by a newer purchase, map closed or another one opened
+    return -- stopped or replaced, map closed or another one opened
   end
   if auto and (GoTarget() ~= target or not SmartFlightDB.settings.autoFly) then
     return -- "Not continuing" clicked, or the setting switched off, while waiting for the price
@@ -573,6 +575,11 @@ local function BuyWhenPriced(origin, target, split, waited, auto, token)
   end
 end
 ns.BuyWhenPriced = BuyWhenPriced
+
+-- For the "Not continuing" and "Clear" buttons (panel and window): forget a ticket still waiting.
+function ns.StopWaitingPurchase()
+  buying = nil
+end
 
 -- A unit's GUID, or nil if there is none or it's a secret value (restricted in instances/combat).
 local function SafeGUID(unit)
@@ -959,6 +966,7 @@ local function WatchTakeoff(ticket, waited)
 end
 
 local function OnTakeTaxiNode(index)
+  buying = nil -- a ticket is bought: one still waiting for its price must not follow it
   local dest = nodeNames[index]
   if not currentOrigin or not dest then
     return
@@ -1043,6 +1051,7 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     ScanTaxiMap()
   elseif event == "TAXIMAP_CLOSED" then
     mapOpen = false
+    buying = nil
     offer = nil
     splitNode, hoveredSplits = nil, nil
     HideModifierLayer()
@@ -1073,13 +1082,17 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
       ns.InterruptJourney()
     end
     -- Landed during a loading screen or while logged out: the time can't be trusted.
-    if SmartFlightCharDB and SmartFlightCharDB.flight and not UnitOnTaxi("player") then
+    local missed = SmartFlightCharDB and not UnitOnTaxi("player")
+    if missed and SmartFlightCharDB.flight then
       Debug("Dropped the flight time measurement: landed while not watching.")
       local f = SmartFlightCharDB.flight
       SmartFlightCharDB.flight = nil
       ns.InterruptJourney()
       ns.RecordFlight(f.from, f.to, f.price, nil, time(), ns.CharacterName())
-      ns.LandingMissed(f.to, time())
+    end
+    -- Also without a stored flight: 0.9.0 dropped it but left its trip "in the air".
+    if missed then
+      ns.LandingMissed(time())
       ns.RefreshUI()
     end
   end

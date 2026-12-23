@@ -118,7 +118,8 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    (ignored if under 10 s or over 2× the built-in time), then `ArrivedAt` → `ns.OnArrived`.
 7. **`PLAYER_ENTERING_WORLD`** with a stored flight and `not UnitOnTaxi("player")` → the landing
    happened during a loading screen or while logged out: the measurement is dropped, and the 5 minutes
-   to buy a split trip's next ticket start now (`ns.LandingMissed`).
+   to buy a split trip's next ticket start now (`ns.LandingMissed`; also for a trip that 0.9.0 left
+   without a stored flight).
 8. **`MODIFIER_STATE_CHANGED`** (Shift, Ctrl) and **`UPDATE_MOUSEOVER_UNIT`** (the fly-on warning): see "UI".
 
 ## Split-ticket trips
@@ -225,7 +226,8 @@ that the real client behaves like the stubs.
   Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
   Go button does. It waits (0.25 s steps, up to 2 s) for that ticket's price to load, so the
   trip's saving uses the real price, and gives up otherwise, or when the trip is dropped or the
-  setting switched off meanwhile. A trip started with a click on the
+  setting switched off meanwhile. Every waiting purchase (Go, Shift-click and Ctrl-click too) also stops
+  when a ticket is bought on the map, the map closes, or "Not continuing" or "Clear" is clicked (`buying`). A trip started with a click on the
   map never flies on by itself: the player may only have wanted to go to the stop (hovering the
   offer's first stop keeps the offer, so the click looks the same as choosing the split).
   **Warnings:** the Go button's tooltip says the trip will fly on at its stops (or, with the

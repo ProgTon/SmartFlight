@@ -60,7 +60,7 @@ code under it changed.
 
 ## Review fixes (2026-12-23, not released yet)
 
-Nothing here needs a separate manual test: the automated tests cover the four fixes. What the client
+Nothing here needs a separate manual test: the automated tests cover the fixes, including those of the second review. What the client
 returns can be read from play that is recorded anyway.
 
 | # | Check | Result |

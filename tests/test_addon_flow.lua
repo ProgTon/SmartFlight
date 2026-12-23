@@ -1398,8 +1398,86 @@ test("Not continuing, or switching Fly On off, stops a ticket waiting for its pr
   fire("TAXIMAP_CLOSED")
 end)
 
+test("a click on the map, a closed map or the panel's drop button stops a waiting purchase", function()
+  local bought = {}
+  local realHook = hooks.TakeTaxiNode
+  hooks.TakeTaxiNode = function(i)
+    bought[#bought + 1] = map[i][1]
+    realHook(i)
+  end
+  local function click(text, parent)
+    for _, f in ipairs(frames) do
+      if f.shown and f.text == text and f.parent == parent then
+        f.scripts.OnClick(f)
+        return
+      end
+    end
+    error("no button " .. text)
+  end
+  local panel = SmartFlightTaxiPanel
+
+  -- Fly On waits for Omega's price; the player clicks Gamma on the map meanwhile.
+  waitingAtBeta()
+  runTimers()
+  SmartFlightCharDB.flight, bought = nil, {}
+  setMap({ { "Beta", "CURRENT", 0 }, { "Omega", "REACHABLE", 0 }, { "Gamma", "REACHABLE", 50 } })
+  fire("TAXIMAP_OPENED")
+  table.remove(timers, 1)()
+  TakeTaxiNode(3)
+  map[2][3] = 200
+  onTaxi = true
+  runTimers()
+  onTaxi = false
+  eq(table.concat(bought, ","), "Gamma", "only the clicked ticket")
+  eq(SmartFlightCharDB.flight and SmartFlightCharDB.flight.to, "Gamma", "and that flight is timed")
+
+  -- The map is closed and opened again with Shift held (stay here) before the price arrives.
+  bought = {}
+  waitingAtBeta()
+  fire("TAXIMAP_CLOSED")
+  IsShiftKeyDown = function()
+    return true
+  end
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  IsShiftKeyDown = nil
+  eq(#bought, 0, "after closing the map")
+
+  -- Go, then Not continuing (in the panel or the window), then the price arrives.
+  for _, parent in ipairs({ panel, SmartFlightWindow }) do
+    waitingAtBeta()
+    map[2][3] = 0
+    fire("TAXIMAP_CLOSED")
+    SmartFlightCharDB.journey.autoFly = nil
+    fire("TAXIMAP_OPENED")
+    runTimers()
+    click("Go to Omega", panel)
+    click("Not continuing", parent)
+    map[2][3] = 200
+    runTimers()
+    eq(#bought, 0, "after Go and Not continuing")
+  end
+
+  -- Go for an offered split, then Clear.
+  local m = madeUp()
+  m[3][3] = 0
+  fire("TAXIMAP_CLOSED")
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hover(2)
+  click("Go to Beta", panel)
+  click("Clear", panel)
+  m[3][3] = 100
+  runTimers()
+  eq(#bought, 0, "after Go and Clear")
+
+  hooks.TakeTaxiNode = realHook
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  fire("TAXIMAP_CLOSED")
+end)
+
 test("a landing missed while logged out: the trip flies on only within the trip window", function()
-  local function missedLanding(waited)
+  local function missedLanding(waited, savedBy090)
     waitingAtBeta()
     ns.DropJourney()
     fire("TAXIMAP_CLOSED")
@@ -1407,6 +1485,9 @@ test("a landing missed while logged out: the trip flies on only within the trip 
     SmartFlightCharDB.journey = { path = { "Alpha", "Beta", "Omega" }, startTime = clock, finalDestination = "Omega",
       directPrice = 1000, flown = { "Alpha", "Beta" }, paid = 100, tickets = 1, to = "Beta", autoFly = true }
     SmartFlightCharDB.flight = { from = "Alpha", to = "Beta", price = 100, startTime = clock, speedFactor = 1 }
+    if savedBy090 then
+      SmartFlightCharDB.flight = nil -- 0.9.0 dropped the flight but left the trip in the air
+    end
     onTaxi = false
     clock = clock + 86400
     fire("PLAYER_ENTERING_WORLD", true, false)
@@ -1421,6 +1502,7 @@ test("a landing missed while logged out: the trip flies on only within the trip 
   end
   eq(missedLanding(60), true, "a minute after logging in: flies on")
   eq(missedLanding(86400), false, "a day later: no ticket bought")
+  eq(missedLanding(86400, true), false, "nor for a trip 0.9.0 left behind")
   SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
 end)
 

@@ -83,13 +83,13 @@ function ns.InterruptJourney()
   end
 end
 
--- The landing at `to` wasn't seen (logged out, or a loading screen): the time to buy the onward
--- ticket starts now, so the trip can't be continued, or flown on by itself, days later. The final
+-- The landing of the current ticket wasn't seen (logged out, or a loading screen): the time to buy the
+-- onward ticket starts now, so the trip can't be continued, or flown on by itself, days later. The final
 -- landing is left to ns.OnArrived, when the map there is opened.
-function ns.LandingMissed(to, now)
+function ns.LandingMissed(now)
   local j = SmartFlightCharDB and SmartFlightCharDB.journey
-  if j and not j.at and j.to == to and to ~= j.finalDestination then
-    j.at, j.landedAt = to, now
+  if j and not j.at and j.to ~= j.finalDestination then
+    j.at, j.landedAt = j.to, now
   end
 end
 

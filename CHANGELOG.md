@@ -20,7 +20,7 @@ All notable changes to **SmartFlight** are documented in this file.
 - Splits no longer stop at flight masters your character hasn't discovered yet. SmartFlight counted every flight master listed on the map as known. This corrects itself the next time you open a flight map.
 - Flights that are free, such as Rut'theran Village to Auberdine, show 0c instead of "unknown price", and Fly On at stops works for them.
 - When you log out on the way to a stopover and land while away, Fly On at stops no longer buys the next ticket days later: you have 5 minutes after logging in, as after any landing.
-- **Not continuing**, or switching off Fly On at stops, now also stops a next ticket that is still waiting for its price.
+- **Not continuing**, or switching off Fly On at stops, now also stops a next ticket that is still waiting for its price. So do **Clear**, closing the flight map and clicking another destination: before, SmartFlight could still buy the old ticket up to 2 seconds later.
 
 ## [0.9.0] - 2026-12-21
 
