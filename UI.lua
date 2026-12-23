@@ -19,11 +19,15 @@ function ns.FormatMoney(copper)
   return str .. (copper % 100) .. "c"
 end
 
+-- "45s", "14m 5s", or "20h 34m" from an hour up (all-time totals).
 function ns.FormatTime(sec)
   if not sec or sec <= 0 then
     return "unknown"
   end
   sec = math.floor(sec + 0.5)
+  if sec >= 3600 then
+    return math.floor(sec / 3600) .. "h " .. math.floor(sec % 3600 / 60) .. "m"
+  end
   local m, s = math.floor(sec / 60), sec % 60
   if m > 0 then
     return m .. "m " .. s .. "s"
@@ -119,8 +123,8 @@ end
 ns.SETTING_NOTES = {
   optimizeFor = "What split-ticket suggestions on the flight map aim for: the cheapest way to your " ..
       "destination, or the fastest. Right-click the minimap button to switch too.",
-  autoFly = "On a split-ticket trip started with the Go button, buy the next ticket as soon as you talk " ..
-      "to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
+  autoFly = "On a split-ticket trip started with Go or Shift-click, buy the next ticket as soon as you " ..
+      "talk to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
   mapDrawings = "The split's route as a line with rings on its stops, and the rest of a trip under way. " ..
       "Off: only the tooltips and the panel beside the map.",
   minimap = "Open the SmartFlight window from the minimap.",

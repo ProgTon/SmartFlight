@@ -41,3 +41,13 @@ are copied here so they survive the merge.
 | Logo left of the title | Looked stuck on (Anton's screenshot): replaced, see next row | fail |
 | The emblem (cut out, no dark square) at full strength at the bottom of the window's left parchment, under the Trip box | It looks part of the window and doesn't overlap the Trip box | OK (2026-12-21) |
 | Hover each setting in the flight map side panel (and Cheapest/Fastest) | Its description shows as a tooltip, the same text as in the window's Settings tab; hovering or clicking the label works like the box | OK (2026-12-21) |
+
+## Review fixes (2026-12-23, not released yet)
+
+Nothing here needs a separate manual test: the automated tests cover the fixes, including those of the second review. What the client
+returns can be read from play that is recorded anyway.
+
+| # | Check | Result |
+|---|---|---|
+| R1 | Undiscovered flight masters are listed as `NONE`. Seen so far: 18 nodes on the Menethil Harbor map (2026-12-19) for a character that could fly to 7 places, and Blizzard's `TaxiFrame.lua` hides `NONE` nodes. With a map open, `/dump TaxiNodeName(1), TaxiNodeGetType(1)` shows one node | open, optional |
+| R2 | Rut'theran Village: hovering Auberdine shows "Direct: 0c" | open, only when a character is there |

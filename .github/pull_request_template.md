@@ -9,6 +9,7 @@ Tick what this change touches; leave the rest unticked. `check.sh` warns about t
 - [ ] `CHANGELOG.md` `[Unreleased]` (anything a player would notice)
 - [ ] `docs/addon-architecture.md` (files, SavedVariables, events, hooks, known issues)
 - [ ] `docs/roadmap.md` (decisions, answered questions, dated status)
+- [ ] `README.md` (commands, client-language notes)
 - [ ] `docs/in-game-checks.md` (new checks; results before merging)
 - [ ] KitProbe `Checklist.lua` in the kit (same checks, small kit PR)
 
