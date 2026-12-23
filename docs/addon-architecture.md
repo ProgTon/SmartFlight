@@ -318,4 +318,4 @@ Sensitive areas first; check these before changing related code.
     flight master's English name, and `TaxiNodeName` returns the client's language. On another client
     nothing matches: no discount can be worked out, so no list prices are stored and the cheapest split
     is never found; the fastest one only knows flights the player has timed. `C_TaxiMap.GetAllTaxiNodes`
-    (in the reference) lists node IDs, which could replace the names. Owner decision, see the roadmap.
+    (in the reference) lists node IDs, which could replace the names. Planned for later (roadmap, 2026-12-23).

@@ -34,6 +34,7 @@ and time compare.
 | 2026-12-20 | **Clear button and Shift-click = Go** (Anton): the button under Go reads "Clear" and drops the offer; Shift-clicking a split destination takes the split like Go (the tooltip says so). A plain click still flies direct. Built in #22. |
 | 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: ~~Cheapest/Fastest,~~ Fly On at stops, Minimap button, Debug info and the drawings option. |
 | 2026-12-22 | **No cheapest/fastest mode: show both** (Anton), in the tooltip and the side panel. Shift-click takes the cheapest, Ctrl-click the fastest. A faster split is shown only when it saves at least 15 seconds (Anton chose 15, not 30). The mode setting, its buttons, the minimap right-click and `/sf cheapest`/`fastest` go. |
+| 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
 
 ## Open questions
 
@@ -53,8 +54,8 @@ and time compare.
 4. **How do reputation and Frequent Flier discounts combine** (multiply or add), and is the
    reputation discount from the flight master's faction? Check with the debug tooltip.
 5. **Support clients in other languages?** The built-in prices and times only match English flight
-   master names (architecture, known issue 11). Say so in the description, or match by node ID?
-   Waiting for Anton (2026-12-23).
+   master names (architecture, known issue 11). ✅ Answered 2026-12-23 (Anton): say so in the
+   description now, support other languages later by matching node IDs. Planned, not started.
 
 ## Price model (Phase 7)
 
