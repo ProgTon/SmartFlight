@@ -21,7 +21,8 @@ local function CreateDataObject()
     OnTooltipShow = function(tooltip)
       local stats = SmartFlightDB.stats
       tooltip:AddLine("|cff00ff00SmartFlight|r")
-      tooltip:AddLine("Saved: |cffffffff" .. ns.FormatMoney(stats.totalCopperSaved or 0) .. "|r on " ..
+      tooltip:AddLine("Saved: |cffffffff" .. ns.FormatMoney(stats.totalCopperSaved or 0) .. "|r" ..
+                          ns.SavedPercent(stats) .. " on " ..
                           (stats.tripsCount or 0) .. " split-ticket trips")
       tooltip:AddLine("Time on split trips: |cffffffff" .. ns.NetTimeText(stats) .. "|r")
       local journey = ns.PendingJourney(time())
@@ -48,7 +49,8 @@ end
 -- Text shown by display addons such as Titan Panel.
 function ns.RefreshBroker()
   if dataObject then
-    dataObject.text = "Saved " .. ns.FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0)
+    local stats = SmartFlightDB.stats
+    dataObject.text = "Saved " .. ns.FormatMoney(stats.totalCopperSaved or 0) .. ns.SavedPercent(stats, true)
   end
 end
 

@@ -122,6 +122,12 @@ local function GoTarget()
   return journey and ns.NextStop(journey) or nil
 end
 
+-- "save 99c" plus its share of the direct price or time, as text to put after it.
+local function Share(part, whole, sign)
+  local percent = ns.Percent(part, whole)
+  return percent and (", " .. (sign or "") .. percent) or ""
+end
+
 local function TwoSplits(splits)
   return splits.cheapest ~= nil and splits.fastest ~= nil and splits.cheapest ~= splits.fastest
 end
@@ -169,9 +175,9 @@ local function PriceText(split)
   end
   local text = FormatMoney(split.totalPrice)
   if split.saved and split.saved > 0 then
-    text = text .. " |cff33ff66(save " .. FormatMoney(split.saved) .. ")|r"
+    text = text .. " |cff33ff66(save " .. FormatMoney(split.saved) .. Share(split.saved, split.directPrice) .. ")|r"
   elseif split.saved and split.saved < 0 then
-    text = text .. " |cffffaa00(+" .. FormatMoney(-split.saved) .. ")|r"
+    text = text .. " |cffffaa00(+" .. FormatMoney(-split.saved) .. Share(split.saved, split.directPrice, "+") .. ")|r"
   end
   if split.estimated then
     text = text .. " |cffaaaaaa(est.)|r"
@@ -186,9 +192,11 @@ local function SplitTimeText(split)
   end
   local text = FormatTime(split.totalTime)
   if split.timeDiff and split.timeDiff >= 0.5 then
-    text = text .. " |cffffaa00(+" .. FormatTime(split.timeDiff) .. ")|r"
+    text = text .. " |cffffaa00(+" .. FormatTime(split.timeDiff) ..
+        Share(split.timeDiff, split.directTime, "+") .. ")|r"
   elseif split.timeDiff and split.timeDiff <= -0.5 then
-    text = text .. " |cff33ff66(-" .. FormatTime(-split.timeDiff) .. ")|r"
+    text = text .. " |cff33ff66(-" .. FormatTime(-split.timeDiff) ..
+        Share(split.timeDiff, split.directTime, "-") .. ")|r"
   elseif split.timeDiff then
     text = text .. " |cffaaaaaa(same)|r"
   end
@@ -271,7 +279,7 @@ local function LayoutPanel()
       Place(panelChecks[key], 10, key == "autoFly" and 2 or 0, 20)
     end
   end
-  Place(statsLabel, 12, 8, 12)
+  Place(statsLabel, 12, 8, math.max(statsLabel:GetStringHeight() or 0, 12))
   Place(netLabel, 12, 2, 12)
   taxiPanel:SetHeight(height + 12)
 end
@@ -287,8 +295,9 @@ local function RefreshTaxiPanel()
     return
   end
   local cfg = SmartFlightDB.settings
-  statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
-  netLabel:SetText(ns.NetTimeText(SmartFlightDB.stats))
+  local stats = SmartFlightDB.stats
+  statsLabel:SetText("Saved: " .. FormatMoney(stats.totalCopperSaved or 0) .. ns.SavedPercent(stats, true))
+  netLabel:SetText(ns.NetTimeText(stats))
   panelChecks.autoFly:SetChecked(cfg.autoFly and true or false)
   panelChecks.mapDrawings:SetChecked(cfg.mapDrawings and true or false)
   panelChecks.debugMode:SetChecked(cfg.debugMode and true or false)
@@ -496,6 +505,8 @@ local function EnsureTaxiPanel()
   statsLabel:SetTextColor(0.7, 1, 0.7)
   netLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   netLabel:SetTextColor(0.7, 1, 0.7)
+  statsLabel:SetJustifyH("LEFT")
+  statsLabel:SetWidth(118) -- left of the More button; a long total wraps
 
   local moreButton = ns.CreateButton(taxiPanel, 50, "More", function()
     if ns.ToggleWindow then

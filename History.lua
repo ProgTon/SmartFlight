@@ -272,6 +272,91 @@ function ns.HistoryItems()
   return items
 end
 
+-- What flying direct would have cost and taken for a logged trip (a HistoryItems entry), worked
+-- out from its flights: price paid + saved, and time from first take-off to last landing minus
+-- the difference. nil for whatever the log can't tell: trips without their flights (from before
+-- 0.9.0), a flight with an unknown price, a trip that wasn't timed.
+function ns.TripDirect(trip)
+  local legs = trip.legs
+  if not legs or #legs == 0 or #legs ~= #trip.path - 1 then
+    return nil, nil
+  end
+  local price, paid = nil, 0
+  for _, leg in ipairs(legs) do
+    if not (paid and leg.price) then
+      paid = nil
+    else
+      paid = paid + leg.price
+    end
+  end
+  if paid then
+    price = paid + trip.saved
+  end
+  local duration = nil
+  if trip.timeDiff and legs[1].duration then
+    duration = trip.time - (legs[1].time - legs[1].duration) - trip.timeDiff
+  end
+  return price, duration
+end
+
+-- Sums over the logged trips whose direct price or time is known, for the all-time percentages.
+function ns.SplitSums()
+  local items = ns.HistoryItems()
+  if cache.sums and cache.sumsOf == items then
+    return cache.sums
+  end
+  local sums = { trips = 0, priced = 0, saved = 0, price = 0, timed = 0, untimable = 0, diff = 0, time = 0 }
+  for _, item in ipairs(items) do
+    if item.kind == "trip" then
+      sums.trips = sums.trips + 1
+      local price, duration = ns.TripDirect(item)
+      if price then
+        sums.priced, sums.saved, sums.price = sums.priced + 1, sums.saved + item.saved, sums.price + price
+      end
+      if duration then
+        sums.timed, sums.diff, sums.time = sums.timed + 1, sums.diff + item.timeDiff, sums.time + duration
+      elseif item.timeDiff then
+        sums.untimable = sums.untimable + 1
+      end
+    end
+  end
+  cache.sums, cache.sumsOf = sums, items
+  return sums
+end
+
+-- " (18%)" after the all-time money saved. When only some trips can be compared:
+-- " (18% on 3 of 5 trips)", or "" with `whole` (places too small for that).
+function ns.SavedPercent(stats, whole)
+  local sums, total = ns.SplitSums(), stats.tripsCount or 0
+  local percent = ns.Percent(sums.saved, sums.price)
+  -- A share of the trips that went the other way than the total would only mislead.
+  if not percent or (sums.saved < 0) ~= ((stats.totalCopperSaved or 0) < 0) then
+    return ""
+  elseif sums.priced == total then
+    return " (" .. percent .. ")"
+  elseif whole or sums.priced > total then
+    return ""
+  end
+  return " (" .. percent .. " on " .. sums.priced .. " of " .. total .. " trips)"
+end
+
+-- The same for the net time won or lost. Trips that weren't timed count in neither figure.
+function ns.TimePercent(stats)
+  local sums, total = ns.SplitSums(), stats.tripsCount or 0
+  local percent = ns.Percent(sums.diff, sums.time)
+  local net = (stats.totalExtraTime or 0) - (stats.totalTimeSaved or 0)
+  if not percent or (sums.diff > 0) ~= (net > 0) then
+    return ""
+  end
+  local timed = total - (sums.trips - sums.timed - sums.untimable) -- logged trips that weren't timed
+  if sums.timed == timed then
+    return " (" .. percent .. ")"
+  elseif sums.timed > timed then
+    return ""
+  end
+  return " (" .. percent .. " on " .. sums.timed .. " of " .. timed .. " trips)"
+end
+
 -- Characters in the log, sorted by name.
 function ns.HistoryCharacters()
   local seen, out = {}, {}

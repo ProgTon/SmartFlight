@@ -316,6 +316,15 @@ test("a split trip from the tooltip suggestion to arrival", function()
   eq(s.splitFlights, 4, "split flights")
   eq(s.copperSpent, 297 + 99 + 99 + 45, "spent")
   eq(s.airTime, 175 + 93 + 82 + 259, "air time")
+  -- Percentages are worked out from the logged flights: 72c off a direct 612c.
+  local directPrice, directTime = ns.TripDirect(trip)
+  eq(directPrice, 612, "direct price of the trip")
+  eq(directTime ~= nil, true, "direct time of the trip")
+  eq(ns.SavedPercent(s), " (12%)", "all-time share saved")
+  s.tripsCount = 3
+  eq(ns.SavedPercent(s), " (12% on 1 of 3 trips)", "older trips without flights")
+  eq(ns.SavedPercent(s, true), "", "no room to say so")
+  s.tripsCount = 1
 end)
 
 test("flying to a stop that wasn't suggested counts nothing", function()
@@ -346,7 +355,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
   fire("TAXIMAP_OPENED")
   hover(2)
   eq(tooltipHas("Thelsamar > Ironforge > Stormwind"), true, "Menethil Harbor > Darkshire stops")
-  eq(tooltipHas("(save 99c)"), true, "full saving with the estimated discount at Thelsamar")
+  eq(tooltipHas("(save 99c, "), true, "full saving with the estimated discount at Thelsamar")
   eq(tooltipHas("(est.)"), true, "marked est.")
 
   SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
@@ -355,7 +364,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
   fire("TAXIMAP_OPENED")
   hover(2)
   eq(tooltipHas("Stopover: Ironforge"), true, "Thelsamar > Southshore via Ironforge")
-  eq(tooltipHas("(save 1s 98c)"), true, "the saving seen in game")
+  eq(tooltipHas("(save 1s 98c, "), true, "the saving seen in game")
   SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
 
@@ -1119,9 +1128,9 @@ test("tooltip and panel: two different splits, cheapest only, fastest only, both
   madeUp()
   hover(2)
   local est = " |cffaaaaaa(est.)|r, "
-  eq(tooltipHas("Cheapest|r: 3s 0c |cff33ff66(save 7s 0c)|r" .. est .. "4m 25s |cffffaa00(+1m 5s)|r"), true,
+  eq(tooltipHas("Cheapest|r: 3s 0c |cff33ff66(save 7s 0c, 70%)|r" .. est .. "4m 25s |cffffaa00(+1m 5s, +33%)|r"), true,
     "cheapest line")
-  eq(tooltipHas("  Fastest: 14s 0c (+4s 0c) (est.), 2m 5s (-1m 15s)"), true, "fastest line")
+  eq(tooltipHas("  Fastest: 14s 0c (+4s 0c, +40%) (est.), 2m 5s (-1m 15s, -38%)"), true, "fastest line")
   eq(tooltipHas("> |cff33ff66Cheapest|r: "), true, "cheapest marked")
   eq(tooltipHas("|cff999999  Fastest: 14s 0c"), true, "fastest dimmed, without colour codes")
   eq(tooltipHas("Scroll to switch, Shift-click to take"), true, "hint")

@@ -4,6 +4,10 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Money and time saved also show as percentages of what flying direct would have cost or taken: in the flight map tooltip and panel, on split-ticket trips in **History**, and on the all-time totals. A trip logged before 0.9.0, or with an unknown price or time, shows only the amounts; a total that can't compare every trip says how many its percentage covers, or shows no percentage where there is no room to say it.
+
 ### Changed
 
 - The **Cheapest / Fastest** mode is gone: every destination now shows both. The tooltip and the panel next to the flight map list the cheapest split and the fastest one, each with its stopovers, price and time against the direct flight. A faster split is shown only when it saves at least 15 seconds. When there is no split, the tooltip says so (when the direct price and time are known).
