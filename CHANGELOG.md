@@ -4,6 +4,10 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Money and time saved also show as percentages of what flying direct would have cost or taken: in the flight map tooltip and panel, on split-ticket trips in **History**, and on the all-time totals. A trip logged before 0.9.0, or with an unknown price or time, shows only the amounts; a total that can't compare every trip says how many its percentage covers, or shows no percentage where there is no room to say it.
+
 ### Changed
 
 - Times of an hour or more show as hours and minutes ("20h 34m" instead of "1234m 5s"), such as your total time in the air.

@@ -114,6 +114,12 @@ local function GoTarget()
   return offer and offer.path[1] == currentOrigin and offer.path[2] or nil
 end
 
+-- "save 99c" plus its share of the direct price or time, as text to put after it.
+local function Share(part, whole, sign)
+  local percent = ns.Percent(part, whole)
+  return percent and (", " .. (sign or "") .. percent) or ""
+end
+
 local function OfferText(o)
   local stops = {}
   for i = 2, #o.path - 1 do
@@ -123,14 +129,14 @@ local function OfferText(o)
   local parts = {}
   local est = o.estimated and " (est.)" or ""
   if o.saved and o.saved > 0 then
-    parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. est .. "|r"
+    parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. Share(o.saved, o.directPrice) .. est .. "|r"
   elseif o.saved and o.saved < 0 then
-    parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. est .. "|r"
+    parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. Share(o.saved, o.directPrice, "+") .. est .. "|r"
   end
   if o.timeDiff and o.timeDiff > 0 then
-    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. "|r"
+    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. Share(o.timeDiff, o.directTime, "+") .. "|r"
   elseif o.timeDiff and o.timeDiff < 0 then
-    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. "|r"
+    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. Share(o.timeDiff, o.directTime, "-") .. "|r"
   end
   if #parts > 0 then
     text = text .. "\n" .. table.concat(parts, ", ")
@@ -172,7 +178,8 @@ local function RefreshTaxiPanel()
   end
   local cfg = SmartFlightDB.settings
   modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
-  statsLabel:SetText("Saved: " .. FormatMoney(SmartFlightDB.stats.totalCopperSaved or 0))
+  local stats = SmartFlightDB.stats
+  statsLabel:SetText("Saved: " .. FormatMoney(stats.totalCopperSaved or 0) .. ns.SavedPercent(stats, true))
   panelChecks.autoFly:SetChecked(cfg.autoFly and true or false)
   panelChecks.mapDrawings:SetChecked(cfg.mapDrawings and true or false)
   panelChecks.debugMode:SetChecked(cfg.debugMode and true or false)
@@ -268,7 +275,7 @@ local function EnsureTaxiPanel()
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(190)
-  taxiPanel:SetHeight(290)
+  taxiPanel:SetHeight(304)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -338,6 +345,8 @@ local function EnsureTaxiPanel()
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
   statsLabel:SetTextColor(0.7, 1, 0.7)
+  statsLabel:SetJustifyH("LEFT")
+  statsLabel:SetWidth(118) -- left of the More button; a long total wraps
 
   local moreButton = ns.CreateButton(taxiPanel, 50, "More", function()
     if ns.ToggleWindow then
@@ -591,7 +600,7 @@ local function FindBestRoute(side, dest, mode)
   })
 end
 
-local function AddSplitLines(mode, best, saved, timeDiff)
+local function AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
   local stops = {}
   for i = 2, #best.path - 1 do
     stops[#stops + 1] = best.path[i]
@@ -605,9 +614,9 @@ local function AddSplitLines(mode, best, saved, timeDiff)
   if best.priceUnknown then
     costLine = "  Cost: |cffaaaaaaunknown|r"
   elseif saved and saved > 0 then
-    costLine = costLine .. " |cff33ff66(save " .. FormatMoney(saved) .. ")|r"
+    costLine = costLine .. " |cff33ff66(save " .. FormatMoney(saved) .. Share(saved, directPrice) .. ")|r"
   elseif saved and saved < 0 then
-    costLine = costLine .. " |cffffaa00(+" .. FormatMoney(-saved) .. ")|r"
+    costLine = costLine .. " |cffffaa00(+" .. FormatMoney(-saved) .. Share(saved, directPrice, "+") .. ")|r"
   end
   if best.priceEstimated and not best.priceUnknown then
     costLine = costLine .. " |cffaaaaaa(est.)|r"
@@ -617,9 +626,9 @@ local function AddSplitLines(mode, best, saved, timeDiff)
   if timeDiff then
     local diff = "|cffaaaaaa(same)|r"
     if timeDiff > 0 then
-      diff = "|cffffaa00(+" .. FormatTime(timeDiff) .. ")|r"
+      diff = "|cffffaa00(+" .. FormatTime(timeDiff) .. Share(timeDiff, directTime, "+") .. ")|r"
     elseif timeDiff < 0 then
-      diff = "|cff33ff66(-" .. FormatTime(-timeDiff) .. ")|r"
+      diff = "|cff33ff66(-" .. FormatTime(-timeDiff) .. Share(timeDiff, directTime, "-") .. ")|r"
     end
     GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diff)
   else
@@ -744,7 +753,7 @@ local function OnTaxiNodeEnter(button)
       }
       RefreshTaxiPanel()
     end
-    AddSplitLines(mode, best, saved, timeDiff)
+    AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
     if offer and offer.finalDestination == dest then
       GameTooltip:AddLine("  |cffaaaaaaShift-click: take the split (like Go)|r")
       splitNode = button

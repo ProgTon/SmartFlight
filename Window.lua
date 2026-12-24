@@ -69,9 +69,10 @@ function ns.TotalsText(s, filter)
   if filter == "split" then
     local saved, extra = s.totalTimeSaved or 0, s.totalExtraTime or 0
     local net = saved >= extra and (Time(saved - extra) .. " saved") or (Time(extra - saved) .. " lost")
-    return string.format("Saved %s%s|r on %s\nTime: %s saved, %s extra (net %s)", WHITE,
-        FormatMoney(s.totalCopperSaved or 0), Count(s.tripsCount or 0, "split-ticket trip", "split-ticket trips"),
-        Time(saved), Time(extra), net)
+    local money = WHITE .. FormatMoney(s.totalCopperSaved or 0) .. "|r" .. ns.SavedPercent(s)
+    return string.format("Saved %s on %s\nTime: %s saved, %s extra (net %s%s)", money,
+        Count(s.tripsCount or 0, "split-ticket trip", "split-ticket trips"),
+        Time(saved), Time(extra), net, ns.TimePercent(s))
   end
   local count, spent, air = s.flightsCount or 0, s.copperSpent or 0, s.airTime or 0
   local singular, plural = "flight", "flights"
@@ -93,20 +94,26 @@ local function Duration(sec)
   return sec and FormatTime(sec) or (GREY .. "time unknown|r")
 end
 
-local function Saved(saved)
-  if saved >= 0 then
-    return GREEN .. "saved " .. FormatMoney(saved) .. "|r"
-  end
-  return ORANGE .. FormatMoney(-saved) .. " more|r"
+-- " (12%)", or "" when there is nothing to compare with.
+local function Share(part, whole)
+  local percent = ns.Percent(part, whole)
+  return percent and (" (" .. percent .. ")") or ""
 end
 
-local function TimeDiffText(diff)
+local function Saved(saved, directPrice)
+  if saved >= 0 then
+    return GREEN .. "saved " .. FormatMoney(saved) .. Share(saved, directPrice) .. "|r"
+  end
+  return ORANGE .. FormatMoney(-saved) .. " more" .. Share(saved, directPrice) .. "|r"
+end
+
+local function TimeDiffText(diff, directTime)
   if not diff then
     return GREY .. "time unknown|r"
   elseif diff < 0 then
-    return FormatTime(-diff) .. " faster"
+    return FormatTime(-diff) .. " faster" .. Share(diff, directTime)
   elseif diff > 0 then
-    return FormatTime(diff) .. " slower"
+    return FormatTime(diff) .. " slower" .. Share(diff, directTime)
   end
   return "same time"
 end
@@ -125,7 +132,7 @@ function ns.RowText(row)
   if row.kind == "month" then
     return row.label, string.format("%s  %s", Count(row.count, "flight", "flights"), FormatMoney(row.spent))
   elseif row.kind == "trip" then
-    return date("%a %d  %H:%M", item.time) .. "   " .. Route(item.path), Saved(item.saved)
+    return date("%a %d  %H:%M", item.time) .. "   " .. Route(item.path), Saved(item.saved, (ns.TripDirect(item)))
   elseif row.kind == "leg" then
     return GREY .. date("%H:%M", item.time) .. "|r   " .. Route({ item.from, item.to }),
         Price(item.price) .. "   " .. Duration(item.duration)
@@ -154,9 +161,10 @@ function ns.OverviewRows(stats, summary)
   Line("Gold spent on flights", FormatMoney(stats.copperSpent or 0))
   Line("Time in the air", Time(stats.airTime or 0))
   Line("Split-ticket trips", WHITE .. (stats.tripsCount or 0) .. "|r")
-  Line("Saved with split tickets", FormatMoney(stats.totalCopperSaved or 0))
+  Line("Saved with split tickets", FormatMoney(stats.totalCopperSaved or 0) .. ns.SavedPercent(stats))
   Line("Time won or lost on split trips",
-      saved >= extra and (Time(saved - extra) .. " won") or (Time(extra - saved) .. " lost"))
+      (saved >= extra and (Time(saved - extra) .. " won") or (Time(extra - saved) .. " lost")) ..
+          ns.TimePercent(stats))
 
   for _, m in ipairs({ { "This month", summary.thisMonth }, { "Last month", summary.lastMonth } }) do
     Header(m[1])
@@ -263,8 +271,9 @@ local function ShowRowTooltip(line)
   if row.kind == "trip" then
     GameTooltip:AddLine("Split-ticket trip")
     GameTooltip:AddLine(table.concat(item.path, " > "), 1, 1, 1, true)
-    GameTooltip:AddDoubleLine("Money", Saved(item.saved))
-    GameTooltip:AddDoubleLine("Time", TimeDiffText(item.timeDiff))
+    local directPrice, directTime = ns.TripDirect(item)
+    GameTooltip:AddDoubleLine("Money", Saved(item.saved, directPrice))
+    GameTooltip:AddDoubleLine("Time", TimeDiffText(item.timeDiff, directTime))
     if #item.legs > 0 then
       GameTooltip:AddLine(GREY .. "Click to show or hide its " .. #item.legs .. " flights.|r")
     else
