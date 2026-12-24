@@ -1,11 +1,11 @@
 -- Highlights a split-ticket route on the flight map: a line along the route, a numbered ring on
--- every stop and a gold ring on the destination. Drawn on SmartFlight's own frame on top of
--- TaxiFrame, anchored to the map's node buttons; Blizzard's frames are not changed.
+-- every stop and a gold ring on the destination. Cheapest is green, fastest blue. Drawn on
+-- SmartFlight's own frame on top of TaxiFrame, anchored to the map's node buttons; Blizzard's frames are not changed.
 -- Loaded before Core.lua, which says what to draw (ns.ShowRouteOnMap / ns.ClearRouteOnMap).
 local _, ns = ...
 
 local RING_TEXTURE = "Interface\\TaxiFrame\\UI-Taxi-Icon-Highlight" -- used by the classic TaxiFrame
-local STOP_COLOR = { 0.2, 1, 0.4 }
+local COLORS = { cheapest = { 0.2, 1, 0.4 }, fastest = { 0.4, 0.8, 1 } }
 local GOAL_COLOR = { 1, 0.82, 0 }
 
 local overlay
@@ -21,13 +21,13 @@ local function EnsureOverlay()
   return overlay
 end
 
-local function Line(i)
+local function Line(i, color)
   if not lines[i] then
     local l = overlay:CreateLine(nil, "OVERLAY")
     l:SetThickness(4)
-    l:SetColorTexture(STOP_COLOR[1], STOP_COLOR[2], STOP_COLOR[3], 0.85)
     lines[i] = l
   end
+  lines[i]:SetColorTexture(color[1], color[2], color[3], 0.85)
   return lines[i]
 end
 
@@ -57,24 +57,26 @@ end
 
 -- path: node names, start first. buttonOf(name) -> the map's button for that node, or nil
 -- (nodes without a button are skipped). nextLabel: shown on the first stop instead of "1" and with
--- a bigger ring (the next ticket of a trip under way). Returns the number of nodes highlighted.
-function ns.ShowRouteOnMap(path, buttonOf, nextLabel)
+-- a bigger ring (the next ticket of a trip under way). kind: "cheapest" (default, green) or
+-- "fastest" (blue). Returns the number of nodes highlighted.
+function ns.ShowRouteOnMap(path, buttonOf, nextLabel, kind)
   ns.ClearRouteOnMap()
   if not path or #path < 2 or not EnsureOverlay() then
     return 0
   end
+  local stopColor = COLORS[kind or "cheapest"]
   local shown, prev = 0, buttonOf(path[1])
   for i = 2, #path do
     local b = buttonOf(path[i])
     if b then
       if prev then
-        local l = Line(i - 1)
+        local l = Line(i - 1, stopColor)
         l:SetStartPoint("CENTER", prev)
         l:SetEndPoint("CENTER", b)
         l:Show()
       end
       local ring, label = Ring(i - 1)
-      local color = (i == #path) and GOAL_COLOR or STOP_COLOR
+      local color = (i == #path) and GOAL_COLOR or stopColor
       ring:SetVertexColor(color[1], color[2], color[3], 1)
       local size = (nextLabel and i == 2) and 52 or 36
       ring:SetWidth(size)

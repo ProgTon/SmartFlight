@@ -40,7 +40,7 @@ owner asks.
 Decided:
 - **Flights only.** Boats, zeppelins, the Deeprun Tram and walking connections were removed in
   0.8.0. Don't add them back.
-- **Fastest mode stays.**
+- ~~Fastest mode stays.~~ **No mode: cheapest and fastest are both shown** (2026-12-22).
 
 Don't extend the other secondary features (stats, trip reminders, side panel) unless asked.
 

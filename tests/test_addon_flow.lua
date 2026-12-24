@@ -123,6 +123,9 @@ local tooltip = {}
 GameTooltip.AddLine = function(_, l)
   tooltip[#tooltip + 1] = l
 end
+GameTooltip.AddDoubleLine = function(_, l, r)
+  tooltip[#tooltip + 1] = l .. "    " .. r
+end
 local chat = {}
 DEFAULT_CHAT_FRAME = {
   AddMessage = function(_, m)
@@ -274,8 +277,11 @@ test("load, open the window, settings via /sf", function()
   SlashCmdList.SMARTFLIGHT("")
   eq(SmartFlightWindow:IsShown(), true, "window shown")
   SlashCmdList.SMARTFLIGHT("fastest")
-  eq(SmartFlightDB.settings.optimizeFor, "fastest", "fastest")
+  eq(chat[#chat]:find("Destinations with two splits now start on the fastest.", 1, true) ~= nil, true,
+    "/sf fastest reply")
+  eq(SmartFlightDB.settings.preferred, "fastest", "/sf fastest")
   SlashCmdList.SMARTFLIGHT("cheapest")
+  eq(SmartFlightDB.settings.preferred, "cheapest", "/sf cheapest")
   SlashCmdList.SMARTFLIGHT("help")
 end)
 
@@ -285,7 +291,7 @@ test("a split trip from the tooltip suggestion to arrival", function()
     { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Cheaper with split tickets"), true, "suggestion shown")
+  eq(tooltipHas("Cheapest|r: "), true, "suggestion shown")
   eq(tooltipHas("Darkshire > Sentinel Hill > Stormwind"), true, "stops")
   take(5)
   fly(175)
@@ -357,7 +363,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
     { "Menethil Harbor", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Stop at: |cffffffffIronforge|r"), true, "Thelsamar > Southshore via Ironforge")
+  eq(tooltipHas("Stopover: Ironforge"), true, "Thelsamar > Southshore via Ironforge")
   eq(tooltipHas("(save 1s 98c, "), true, "the saving seen in game")
   SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
@@ -375,9 +381,9 @@ test("minimap button and display-addon data", function()
   SmartFlightWindow:Hide()
   obj.OnClick(nil, "LeftButton")
   eq(SmartFlightWindow:IsShown(), true, "left-click opens the window")
+  SmartFlightWindow:Hide()
   obj.OnClick(nil, "RightButton")
-  eq(SmartFlightDB.settings.optimizeFor, "fastest", "right-click switches mode")
-  obj.OnClick(nil, "RightButton")
+  eq(SmartFlightWindow:IsShown(), true, "right-click opens the window too")
   local lines = {}
   obj.OnTooltipShow({ AddLine = function(_, l) lines[#lines + 1] = l end })
   eq(#lines >= 3, true, "tooltip lines")
@@ -770,7 +776,7 @@ test("Shift-click on a destination with a split takes the split, like Go", funct
   end
   tooltip = {}
   hooks.TaxiNodeOnButtonEnter(node)
-  eq(tooltipHas("Shift-click: take the split (like Go)"), true, "hint in the tooltip")
+  eq(tooltipHas("Shift-click to take"), true, "hint in the tooltip")
   eq(#frames, before, "no layer without Shift")
   shift = true
   fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
@@ -804,7 +810,7 @@ test("the split on the table: side panel, map route and Go button", function()
   eq(textShown("Hover a destination") ~= nil, true, "empty panel hint")
   hover(2)
   eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "offer in the panel")
-  eq(textShown("via Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
+  eq(textShown("Stopovers: Darkshire > Sentinel Hill > Stormwind") ~= nil, true, "stops in the panel")
   eq(drawn, "Booty Bay>Darkshire>Sentinel Hill>Stormwind>Ironforge", "route drawn on the map")
   -- Hovering the first stop to click it keeps the offer.
   hover(5)
@@ -850,7 +856,7 @@ test("map drawings can be switched off, from the panel or the window, in step", 
   hover(2)
   eq(drawn, nil, "nothing drawn while off")
   eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "the panel still shows the split")
-  eq(tooltipHas("Cheaper with split tickets"), true, "the tooltip still shows it")
+  eq(tooltipHas("Cheapest|r: "), true, "the tooltip still shows it")
   local windowCheck = textShown("Draw routes on the flight map").parent
   eq(windowCheck.checked, false, "the window's checkbox follows")
   windowCheck.checked = true
@@ -1064,26 +1070,256 @@ local function madeUp(extra)
   return m
 end
 
--- Hovers node i, then takes its split with Shift-click.
-local function shiftClick(i)
+local shiftDown = false
+local function keys(shift, key)
+  shiftDown = shift
+  fire("MODIFIER_STATE_CHANGED", key or "LSHIFT", shift and 1 or 0)
+end
+local function hoverOver(i)
   local node = button(i)
   node.IsMouseOver = function()
     return true
   end
-  IsShiftKeyDown = function()
-    return true
-  end
   tooltip = {}
   hooks.TaxiNodeOnButtonEnter(node)
-  IsShiftKeyDown = nil
+end
+-- The cover button over a node, if one is up.
+local function cover()
   for _, f in ipairs(frames) do
-    if f.node == node and f.shown then
-      f.scripts.OnClick(f)
-      return
+    if f.node and f.split then
+      return f.shown and f or nil
     end
   end
-  error("no button over the node")
+  return nil
 end
+-- The frame that takes the scroll wheel over a node, if it is up.
+local function wheelFrame()
+  for _, f in ipairs(frames) do
+    if f.scripts.OnMouseWheel and f.node then
+      return f
+    end
+  end
+  return nil
+end
+-- Scrolls over the node last hovered: 1 up (cheapest), -1 down (fastest). The game's handler
+-- starts the tooltip over.
+local function scroll(delta)
+  local layer = wheelFrame()
+  eq(layer and layer.shown, true, "wheel over the node")
+  local real = TaxiNodeOnButtonEnter
+  TaxiNodeOnButtonEnter = function(node)
+    tooltip = {}
+    hooks.TaxiNodeOnButtonEnter(node)
+  end
+  layer.scripts.OnMouseWheel(layer, delta)
+  TaxiNodeOnButtonEnter = real
+end
+local function goButtons()
+  local out = {}
+  for _, f in ipairs(frames) do
+    if f.shown and f.split and not f.node then
+      out[#out + 1] = f
+    end
+  end
+  return out
+end
+
+test("tooltip and panel: two different splits, cheapest only, fastest only, both, none", function()
+  madeUp()
+  hover(2)
+  local est = " |cffaaaaaa(est.)|r, "
+  eq(tooltipHas("Cheapest|r: 3s 0c |cff33ff66(save 7s 0c, 70%)|r" .. est .. "4m 25s |cffffaa00(+1m 5s, +33%)|r"), true,
+    "cheapest line")
+  eq(tooltipHas("  Fastest: 14s 0c (+4s 0c, +40%) (est.), 2m 5s (-1m 15s, -38%)"), true, "fastest line")
+  eq(tooltipHas("> |cff33ff66Cheapest|r: "), true, "cheapest marked")
+  eq(tooltipHas("|cff999999  Fastest: 14s 0c"), true, "fastest dimmed, without colour codes")
+  eq(tooltipHas("Scroll to switch, Shift-click to take"), true, "hint")
+  eq(textShown("> |cff33ff66Cheapest|r") ~= nil, true, "marked in the panel")
+  local go = goButtons()
+  eq(#go, 2, "two Go buttons")
+  eq(go[1].text .. ", " .. go[2].text, "Go to Beta, Go to Gamma", "one each")
+
+  madeUp({ { "Gamma", "Omega", 500, 300 } }) -- Gamma is slow now
+  hover(2)
+  eq(tooltipHas("Cheapest|r: "), true, "cheapest only")
+  eq(tooltipHas("Fastest|r"), false, "no fastest block")
+  eq(#goButtons(), 1, "one Go button")
+
+  madeUp({ { "Beta", "Omega", 2000, 100 } }) -- Beta costs more than direct now
+  hover(2)
+  eq(tooltipHas("Cheapest|r"), false, "no cheapest block")
+  eq(tooltipHas("Fastest|r: "), true, "fastest only")
+
+  madeUp({ { "Gamma", "Omega", nil, 50 } })
+  hover(2)
+  eq(tooltipHas("  Fastest: unknown price, 2m 5s"), true, "fastest with an unknown price")
+
+  madeUp({ { "Alpha", "Beta", 100, 40 }, { "Beta", "Omega", 200, 40 } })
+  hover(2)
+  eq(tooltipHas("Cheapest and fastest|r: "), true, "one block")
+  eq(tooltipHas("Shift-click to take"), true, "hint")
+  eq(tooltipHas("Scroll to switch"), false, "nothing to switch")
+  eq(wheelFrame() and wheelFrame().shown or false, false, "no wheel")
+  eq(tooltipHas("Fastest|r: "), false, "not listed twice")
+  eq(#goButtons(), 1, "one button")
+
+  local m = madeUp({ { "Alpha", "Gamma", 2000, 300 } })
+  m[3][3], m[4][3] = 2000, 2000
+  hover(2)
+  eq(tooltipHas("No split worth taking: fly direct."), true, "no split")
+  eq(#goButtons(), 0, "no Go")
+  eq(textShown("Hover a destination to compare flights.") ~= nil, true, "panel hint")
+end)
+
+local sameFirst = { { "Alpha", "Hub", 100, 20 }, { "Hub", "Omega", 600, 20 }, { "Hub", "Slow", 10, 200 },
+  { "Slow", "Omega", 10, 200 } }
+local function shiftClick()
+  keys(true)
+  local layer = cover()
+  eq(layer ~= nil, true, "cover button")
+  layer.scripts.OnClick(layer)
+  fly(20)
+  keys(false)
+  return table.concat(SmartFlightCharDB.journey.path, ">")
+end
+
+test("scrolling picks what Shift-click takes, even with the same first stop, and is remembered", function()
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  madeUp(sameFirst)
+  hoverOver(2)
+  scroll(-1)
+  eq(SmartFlightDB.settings.preferred, "fastest", "down")
+  eq(tooltipHas("> |cff66ccffFastest|r: "), true, "marker moved")
+  eq(tooltipHas("|cff999999  Cheapest: "), true, "the other dimmed")
+  eq(textShown("> |cff66ccffFastest|r") ~= nil, true, "panel marker moved")
+  eq(shiftClick(), "Alpha>Hub>Omega", "fastest")
+
+  madeUp(sameFirst)
+  hoverOver(2)
+  eq(tooltipHas("> |cff66ccffFastest|r: "), true, "starts on the last pick")
+  ns.InitDB()
+  eq(SmartFlightDB.settings.preferred, "fastest", "kept over a reload")
+  scroll(-1)
+  eq(SmartFlightDB.settings.preferred, "fastest", "the same way twice changes nothing")
+  scroll(1)
+  eq(shiftClick(), "Alpha>Hub>Slow>Omega", "cheapest again")
+
+  -- Scrolling while Shift is held changes what the click takes.
+  madeUp(sameFirst)
+  hoverOver(2)
+  keys(true)
+  scroll(-1)
+  eq(table.concat(cover().split.path, ">"), "Alpha>Hub>Omega", "the cover follows")
+  keys(false)
+  eq(cover(), nil, "released")
+
+  -- A plain click on the shared first stop: the selected split.
+  take(5)
+  fly(20)
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Alpha>Hub>Omega", "selected first")
+  SmartFlightDB.settings.preferred = "cheapest"
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  IsShiftKeyDown = nil
+end)
+
+test("one split ignores the pick, and the wheel is only over two different splits", function()
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  madeUp()
+  hover(2)
+  eq(wheelFrame().shown, true, "two splits")
+  hover(3) -- Beta: no split
+  eq(wheelFrame().shown, false, "hidden on another hover")
+  hover(2)
+  fire("TAXIMAP_CLOSED")
+  eq(wheelFrame().shown, false, "hidden at map close")
+
+  madeUp({ { "Gamma", "Omega", 500, 300 } }) -- cheapest only
+  SmartFlightDB.settings.preferred = "fastest"
+  hoverOver(2)
+  eq(wheelFrame().shown, false, "one split: the wheel is left alone")
+  eq(shiftClick(), "Alpha>Beta>Omega", "takes it")
+  eq(SmartFlightDB.settings.preferred, "fastest", "pick unchanged")
+
+  madeUp({ { "Beta", "Omega", 2000, 100 } }) -- fastest only
+  SmartFlightDB.settings.preferred = "cheapest"
+  hoverOver(2)
+  eq(shiftClick(), "Alpha>Gamma>Omega", "takes the fastest")
+  eq(SmartFlightDB.settings.preferred, "cheapest", "pick unchanged")
+  fire("TAXIMAP_CLOSED")
+  SmartFlightCharDB.journey = nil
+  IsShiftKeyDown = nil
+end)
+
+test("scrolling during a price wait doesn't change the purchase", function()
+  local m = madeUp()
+  m[3][3], m[4][3] = 0, 0
+  fire("TAXIMAP_CLOSED")
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  hoverOver(2)
+  local go = goButtons()[1]
+  go.scripts.OnClick(go)
+  scroll(-1)
+  m[3][3], m[4][3] = 100, 900
+  onTaxi = true
+  runTimers()
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Alpha>Beta>Omega", "the clicked split")
+  onTaxi = false
+  SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  SmartFlightDB.settings.preferred = "cheapest"
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("the map draws the selected split only, in its colour", function()
+  local drawn, show = nil, ns.ShowRouteOnMap
+  ns.ShowRouteOnMap = function(path, _, _, kind)
+    drawn = table.concat(path, ">") .. " " .. kind
+  end
+  madeUp()
+  hover(2)
+  eq(drawn, "Alpha>Beta>Omega cheapest", "cheapest")
+  scroll(-1)
+  eq(drawn, "Alpha>Gamma>Omega fastest", "fastest")
+  SlashCmdList.SMARTFLIGHT("cheapest")
+  eq(drawn, "Alpha>Beta>Omega cheapest", "/sf redraws")
+  madeUp({ { "Alpha", "Beta", 100, 40 }, { "Beta", "Omega", 200, 40 } })
+  hover(2)
+  eq(drawn, "Alpha>Beta>Omega cheapest", "both: green")
+  ns.ShowRouteOnMap = show
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("both Go buttons buy their own split, and a hover during the price wait doesn't change it", function()
+  for n, path in ipairs({ "Alpha>Beta>Omega", "Alpha>Gamma>Omega" }) do
+    local m = madeUp()
+    hover(2)
+    local go = goButtons()[n]
+    tooltip = {}
+    go.scripts.OnEnter(go)
+    eq(tooltipHas("Fly to " .. (n == 1 and "Beta" or "Gamma")), true, "Go tooltip is its own split's")
+    m[3][3], m[4][3] = 0, 0 -- the prices not loaded yet
+    fire("TAXIMAP_CLOSED")
+    fire("TAXIMAP_OPENED")
+    runTimers()
+    hover(2)
+    go = goButtons()[n]
+    go.scripts.OnClick(go)
+    eq(SmartFlightCharDB.journey, nil, "waiting for the price")
+    hover(5) -- another destination: the offer goes
+    m[3][3], m[4][3] = 100, 900
+    onTaxi = true
+    runTimers()
+    eq(table.concat(SmartFlightCharDB.journey.path, ">"), path, "the chosen split")
+    onTaxi = false
+    SmartFlightCharDB.journey, SmartFlightCharDB.flight = nil, nil
+  end
+  fire("TAXIMAP_CLOSED")
+end)
 
 test("a split picked at a stop of another trip replaces that trip", function()
   madeUp({ { "Beta", "Slow", 10, 50 }, { "Slow", "Omega", 10, 50 }, { "Slow", "Hub", 10, 50 },
@@ -1095,49 +1331,89 @@ test("a split picked at a stop of another trip replaces that trip", function()
   setMap({ { "Beta", "CURRENT", 0 }, { "Hub", "REACHABLE", 5000 }, { "Slow", "REACHABLE", 10 } })
   fire("TAXIMAP_OPENED")
   runTimers()
-  shiftClick(2) -- to Hub, also through Slow
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  hoverOver(2)
+  keys(true)
+  local layer = cover()
+  layer.scripts.OnClick(layer) -- to Hub, also through Slow
+  keys(false)
   fly(50)
   eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Beta>Slow>Hub", "the picked split")
   eq(ns.NextStop(SmartFlightCharDB.journey), "Hub", "flies on to Hub, not Omega")
+  IsShiftKeyDown = nil
   SmartFlightCharDB.journey = nil
   fire("TAXIMAP_CLOSED")
 end)
 
-test("a fastest split taken before its direct price loaded is still a trip that flies on", function()
-  SmartFlightDB.settings.optimizeFor = "fastest"
+test("Shift-click takes the hovered destination's split while the panel keeps another", function()
+  madeUp({ { "Beta", "Omega", 200, 100 }, { "Hub", "Beta", 10, 30 } })
+  map[3][3] = 400 -- Beta: 400 direct, 110 through Hub
+  hover(2)
+  SmartFlightCharDB.knownNodes.Hub = true
+  ns.SegmentPrices.Alliance.Alpha.Beta = 100
+  local before = SmartFlightCharDB.journey
+  eq(before, nil, "no trip yet")
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
+  hoverOver(3)
+  eq(tooltipHas("Stopover: Hub"), true, "Beta's own split")
+  eq(tooltipHas("Shift-click to take"), true, "with its key")
+  keys(true)
+  local layer = cover()
+  eq(layer ~= nil, true, "cover button")
+  layer.scripts.OnClick(layer)
+  fly(50)
+  keys(false)
+  eq(table.concat(SmartFlightCharDB.journey.path, ">"), "Alpha>Hub>Beta", "Beta's split")
+  IsShiftKeyDown = nil
+  SmartFlightCharDB.journey = nil
+  fire("TAXIMAP_CLOSED")
+end)
+
+test("a direct price that loads after the hover still gives a trip that flies on", function()
+  IsShiftKeyDown = function()
+    return shiftDown
+  end
   local m = madeUp()
   m[2][3], m[4][3] = 0, 0
   fire("TAXIMAP_CLOSED")
   fire("TAXIMAP_OPENED")
   runTimers()
-  hover(2)
+  hoverOver(2)
   eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "not loaded yet")
   m[2][3], m[4][3] = 1000, 900
-  local go = textShown("Go to Gamma")
-  go.scripts.OnClick(go)
+  keys(true)
+  local layer = cover()
+  layer.scripts.OnClick(layer)
   fly(60)
+  keys(false)
   eq(SmartFlightCharDB.journey.directPrice, 1000, "the price loaded by the click")
   eq(SmartFlightCharDB.journey.autoFly, true, "flies on")
-  SmartFlightDB.settings.optimizeFor = "cheapest"
+  IsShiftKeyDown = nil
   SmartFlightCharDB.journey = nil
   fire("TAXIMAP_CLOSED")
 end)
 
-test("a hover while Go waits for the price doesn't change the split it takes", function()
-  local m = madeUp()
-  m[3][3] = 0
-  fire("TAXIMAP_CLOSED")
-  fire("TAXIMAP_OPENED")
-  runTimers()
+test("Clear drops both splits", function()
+  madeUp()
   hover(2)
-  local go = textShown("Go to Beta")
-  go.scripts.OnClick(go)
-  hover(5) -- no split to Hub: the panel's split is cleared
-  m[3][3] = 100
-  fly(150)
-  eq(SmartFlightCharDB.journey and SmartFlightCharDB.journey.finalDestination, "Omega", "still the split of the click")
-  SmartFlightCharDB.journey = nil
+  local clear = textShown("Clear")
+  clear.scripts.OnClick(clear)
+  eq(#goButtons(), 0, "no Go buttons")
+  eq(textShown("Stopover: "), nil, "no blocks")
   fire("TAXIMAP_CLOSED")
+end)
+
+test("the old mode setting becomes the preferred split", function()
+  for _, case in ipairs({ { "fastest", "fastest" }, { "cheapest", "cheapest" }, { nil, "cheapest" } }) do
+    SmartFlightDB.settings.preferred, SmartFlightDB.settings.optimizeFor = nil, case[1]
+    ns.InitDB()
+    eq(SmartFlightDB.settings.preferred, case[2], "preferred from " .. tostring(case[1]))
+    eq(SmartFlightDB.settings.optimizeFor, nil, "optimizeFor")
+  end
 end)
 
 test("a split never stops at a flight master the character hasn't discovered", function()
@@ -1152,7 +1428,7 @@ test("a split never stops at a flight master the character hasn't discovered", f
   runTimers()
   hover(2)
   eq(tooltipHas("Hub"), false, "no undiscovered stop")
-  eq(tooltipHas("Stop at: |cffffffffBeta|r"), true, "the best route through discovered ones")
+  eq(tooltipHas("Stopover: Beta"), true, "the best route through discovered ones")
   local known = SmartFlightCharDB.knownNodes
   eq(known.Hub, nil, "Hub forgotten")
   eq(known.Far, nil, "a node only shown on a route's way isn't known")
@@ -1163,7 +1439,7 @@ test("a split never stops at a flight master the character hasn't discovered", f
   fire("TAXIMAP_OPENED")
   runTimers()
   hover(2)
-  eq(tooltipHas("Stop at: |cffffffffHub|r"), true, "used once discovered")
+  eq(tooltipHas("Stopover: Hub"), true, "used once discovered")
   fire("TAXIMAP_CLOSED")
 end)
 

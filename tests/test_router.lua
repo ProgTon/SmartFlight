@@ -145,6 +145,40 @@ test("split saving: only savings above rounding count", function()
   eq(ns.SplitSaving(100, { path = { "A", "C" }, totalPrice = 10 }), nil, "direct route")
 end)
 
+local function route(path, price, secs, flags)
+  local r = { path = path, totalPrice = price, totalTime = secs }
+  for k, v in pairs(flags or {}) do
+    r[k] = v
+  end
+  return r
+end
+
+test("time saving: only from 15 seconds", function()
+  eq(ns.SplitTimeSaving(100, route({ "A", "B", "C" }, 1, 85.1)), nil, "14.9 s")
+  eq(ns.SplitTimeSaving(100, route({ "A", "B", "C" }, 1, 85)), 15, "15 s")
+  eq(ns.SplitTimeSaving(nil, route({ "A", "B", "C" }, 1, 10)), nil, "no direct time")
+  eq(ns.SplitTimeSaving(100, route({ "A", "B", "C" }, 1, 10, { timeUnknown = true })), nil, "unknown time")
+  eq(ns.SplitTimeSaving(100, route({ "A", "C" }, 1, 10)), nil, "direct route")
+end)
+
+test("picking the cheapest and the fastest split", function()
+  local cheap = route({ "A", "B", "D" }, 50, 120)
+  local fast = route({ "A", "C", "D" }, 120, 70)
+  local c, f = ns.PickSplits(100, 100, cheap, fast)
+  eq(c, cheap, "cheapest")
+  eq(f, fast, "fastest")
+  c, f = ns.PickSplits(100, 100, cheap, route({ "A", "D" }, 100, 100))
+  eq(c, cheap, "cheapest only")
+  eq(f, nil, "no faster one")
+  c, f = ns.PickSplits(100, 100, route({ "A", "D" }, 100, 100), fast)
+  eq(c, nil, "no cheaper one")
+  eq(f, fast, "fastest only")
+  local both = route({ "A", "B", "D" }, 50, 70)
+  c, f = ns.PickSplits(100, 100, both, route({ "A", "B", "D" }, 50, 70))
+  eq(c, both, "cheapest")
+  eq(f, c, "one route that is both: the same table")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

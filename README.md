@@ -9,9 +9,11 @@ trip into several tickets, with stopovers.
 ## Use
 
 Hover a destination on the flight map to compare the direct flight with split tickets.
+**Shift-click** it to take the split. When there are two (cheapest and fastest), the **scroll
+wheel** switches between them.
 
 - `/sf` (or `/smartflight`) opens the window: flight history, totals and settings.
-- `/sf cheapest` and `/sf fastest` choose which split tickets to suggest.
+- `/sf cheapest` / `/sf fastest` choose which of two splits is selected (so does the scroll wheel).
 - `/sf debug` shows how each price and time was worked out.
 
 ## Game language

@@ -9,37 +9,27 @@ local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
 local DBIcon = LibStub and LibStub("LibDBIcon-1.0", true)
 local dataObject
 
-local function SwitchMode()
-  local cfg = SmartFlightDB.settings
-  cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
-  ns.RefreshUI()
-end
-
 local function CreateDataObject()
   return LDB:NewDataObject(NAME, {
     type = "data source",
     label = NAME,
     text = NAME,
     icon = "Interface\\AddOns\\SmartFlight\\logo",
-    OnClick = function(_, button)
-      if button == "RightButton" then
-        SwitchMode()
-      else
-        ns.ToggleWindow()
-      end
+    OnClick = function()
+      ns.ToggleWindow()
     end,
     OnTooltipShow = function(tooltip)
-      local cfg, stats = SmartFlightDB.settings, SmartFlightDB.stats
+      local stats = SmartFlightDB.stats
       tooltip:AddLine("|cff00ff00SmartFlight|r")
       tooltip:AddLine("Saved: |cffffffff" .. ns.FormatMoney(stats.totalCopperSaved or 0) .. "|r" ..
                           ns.SavedPercent(stats) .. " on " ..
                           (stats.tripsCount or 0) .. " split-ticket trips")
-      tooltip:AddLine("Mode: |cffffffff" .. (cfg.optimizeFor == "fastest" and "Fastest" or "Cheapest") .. "|r")
+      tooltip:AddLine("Time on split trips: |cffffffff" .. ns.NetTimeText(stats) .. "|r")
       local journey = ns.PendingJourney(time())
       if journey then
         tooltip:AddLine("Next ticket at " .. journey.at .. ": |cff00ff00" .. tostring(ns.NextStop(journey)) .. "|r")
       end
-      tooltip:AddLine("Left-click: open window. Right-click: switch mode.", 0.7, 0.7, 0.7)
+      tooltip:AddLine("Click: open window.", 0.7, 0.7, 0.7)
     end,
   })
 end

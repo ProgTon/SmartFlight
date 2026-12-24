@@ -19,9 +19,12 @@ local reachable = {} -- [dest] = map index of every REACHABLE node on the open m
 local nodeNames = {} -- [map index] = node name, from the open map
 local currentIndex = nil -- map index of the flight master the open map belongs to
 local nodeButtons = {} -- [map index] = the map's button, as passed to the hover hook
--- The split-ticket route on the table: the last one shown in a tooltip on this map. Shown in the
--- side panel and on the map; buying its first ticket starts tracking the trip (Trips.lua).
--- { finalDestination, path, directPrice, directTime, totalPrice, saved, timeDiff, estimated, mode }
+-- The split-ticket routes on the table: those of the last destination shown in a tooltip on this
+-- map. Shown in the side panel and on the map; buying a route's first ticket starts tracking the
+-- trip (Trips.lua).
+-- { finalDestination, directPrice, directTime, cheapest = split or nil, fastest = split or nil }
+-- A split: { path, finalDestination, directPrice, directTime, totalPrice, totalTime, priceUnknown,
+-- saved, timeDiff, estimated }. A split that is both is the same table in both fields.
 local offer = nil
 local pendingTicket = nil -- ticket clicked, take-off not seen yet
 
@@ -40,8 +43,16 @@ local AUTO_FLY_TIMEOUT = 2
 local mapOpen = false
 local buying = nil -- the latest purchase waiting for its price (a token, see BuyWhenPriced)
 
-local taxiPanel, modeButton, statsLabel, hintLabel, goButton, dropButton
+local taxiPanel, statsLabel, netLabel, hintLabel, goButton, dropButton, settingsTitle
+local blocks = {} -- [kind] = { label, button }: the panel's Cheapest and Fastest blocks
 local panelChecks = {} -- the settings checkboxes in the flight map panel, by setting
+
+local KINDS = { "cheapest", "fastest" }
+local HEADINGS = {
+  cheapest = "|cff33ff66Cheapest|r",
+  fastest = "|cff66ccffFastest|r",
+  both = "|cff33ff66Cheapest and fastest|r",
+}
 
 local function Print(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -105,13 +116,10 @@ local function JourneyHere()
   return nil
 end
 
--- What the Go button buys: the next ticket of the trip under way, else the offer's first ticket.
+-- What the Go button buys during a trip at its stop: the next ticket.
 local function GoTarget()
   local journey = JourneyHere()
-  if journey then
-    return ns.NextStop(journey)
-  end
-  return offer and offer.path[1] == currentOrigin and offer.path[2] or nil
+  return journey and ns.NextStop(journey) or nil
 end
 
 -- "save 99c" plus its share of the direct price or time, as text to put after it.
@@ -120,31 +128,82 @@ local function Share(part, whole, sign)
   return percent and (", " .. (sign or "") .. percent) or ""
 end
 
-local function OfferText(o)
+local function TwoSplits(splits)
+  return splits.cheapest ~= nil and splits.fastest ~= nil and splits.cheapest ~= splits.fastest
+end
+
+-- The split Shift-click takes among a destination's splits, and its kind: of two different ones
+-- the preferred (scroll wheel), else the only one there is. One that is both counts as cheapest.
+local function SelectedSplit(splits)
+  if TwoSplits(splits) then
+    local kind = SmartFlightDB.settings.preferred
+    return splits[kind], kind
+  end
+  if splits.cheapest then
+    return splits.cheapest, "cheapest"
+  end
+  return splits.fastest, "fastest"
+end
+
+-- The offer's splits to show, in order: { { kind, split }, ... }. One that is both is listed once.
+local function OfferedSplits(o)
+  local list = {}
+  if o.cheapest and o.cheapest == o.fastest then
+    list[1] = { kind = "cheapest", heading = "both", split = o.cheapest }
+  else
+    for _, kind in ipairs(KINDS) do
+      if o[kind] then
+        list[#list + 1] = { kind = kind, heading = kind, split = o[kind] }
+      end
+    end
+  end
+  return list
+end
+
+local function StopoverText(path)
   local stops = {}
-  for i = 2, #o.path - 1 do
-    stops[#stops + 1] = o.path[i]
+  for i = 2, #path - 1 do
+    stops[#stops + 1] = path[i]
   end
-  local text = "Split to |cffffffff" .. o.finalDestination .. "|r\n|cffaaaaaavia " .. table.concat(stops, " > ") .. "|r"
-  local parts = {}
-  local est = o.estimated and " (est.)" or ""
-  if o.saved and o.saved > 0 then
-    parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. Share(o.saved, o.directPrice) .. est .. "|r"
-  elseif o.saved and o.saved < 0 then
-    parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. Share(o.saved, o.directPrice, "+") .. est .. "|r"
+  return (#stops == 1 and "Stopover: " or "Stopovers: ") .. table.concat(stops, " > ")
+end
+
+-- "15s 75c (save 12s 24c)": a split's price against the direct ticket.
+local function PriceText(split)
+  if split.priceUnknown then
+    return "|cffaaaaaaunknown price|r"
   end
-  if o.timeDiff and o.timeDiff > 0 then
-    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. Share(o.timeDiff, o.directTime, "+") .. "|r"
-  elseif o.timeDiff and o.timeDiff < 0 then
-    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. Share(o.timeDiff, o.directTime, "-") .. "|r"
+  local text = FormatMoney(split.totalPrice)
+  if split.saved and split.saved > 0 then
+    text = text .. " |cff33ff66(save " .. FormatMoney(split.saved) .. Share(split.saved, split.directPrice) .. ")|r"
+  elseif split.saved and split.saved < 0 then
+    text = text .. " |cffffaa00(+" .. FormatMoney(-split.saved) .. Share(split.saved, split.directPrice, "+") .. ")|r"
   end
-  if #parts > 0 then
-    text = text .. "\n" .. table.concat(parts, ", ")
+  if split.estimated then
+    text = text .. " |cffaaaaaa(est.)|r"
   end
   return text
 end
 
--- Draws the route the panel is about on the map: the rest of the trip under way, else the offer.
+-- "11m 24s (+15s)": a split's time against the direct flight.
+local function SplitTimeText(split)
+  if not split.totalTime then
+    return "|cffaaaaaaunknown time|r"
+  end
+  local text = FormatTime(split.totalTime)
+  if split.timeDiff and split.timeDiff >= 0.5 then
+    text = text .. " |cffffaa00(+" .. FormatTime(split.timeDiff) ..
+        Share(split.timeDiff, split.directTime, "+") .. ")|r"
+  elseif split.timeDiff and split.timeDiff <= -0.5 then
+    text = text .. " |cff33ff66(-" .. FormatTime(-split.timeDiff) ..
+        Share(split.timeDiff, split.directTime, "-") .. ")|r"
+  elseif split.timeDiff then
+    text = text .. " |cffaaaaaa(same)|r"
+  end
+  return text
+end
+
+-- Draws the routes the panel is about on the map: the rest of the trip under way, else the offer.
 local function RefreshMapRoute()
   if not ns.ShowRouteOnMap then
     return
@@ -166,10 +225,69 @@ local function RefreshMapRoute()
     end
     ns.ShowRouteOnMap(route, NodeButton, "Next")
   elseif offer then
-    ns.ShowRouteOnMap(offer.path, NodeButton)
+    local split, kind = SelectedSplit(offer)
+    ns.ShowRouteOnMap(split.path, NodeButton, nil, kind)
   else
     ns.ClearRouteOnMap()
   end
+end
+
+-- Places the panel's parts one under the other and sizes the panel to them, so nothing overlaps
+-- however long the routes are.
+local function LayoutPanel()
+  local previous, previousX, height = nil, 0, 26 -- below the title
+  local function Place(region, x, gap, regionHeight)
+    region:ClearAllPoints()
+    if previous then
+      region:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", x - previousX, -gap)
+      height = height + gap
+    else
+      region:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", x, -26)
+    end
+    previous, previousX = region, x
+    height = height + regionHeight
+  end
+  local function TextHeight(label)
+    local lines = 1
+    for _ in string.gmatch(label.value or "", "\n") do
+      lines = lines + 1
+    end
+    -- Wrapped lines only show in the measured height.
+    return math.max(label:GetStringHeight() or 0, lines * 12)
+  end
+  local function Text(label, gap)
+    if label:IsShown() then
+      Place(label, 12, gap, TextHeight(label))
+    end
+  end
+  local function Button(button, gap)
+    if button:IsShown() then
+      Place(button, 12, gap, 22)
+    end
+  end
+
+  Text(hintLabel, 0)
+  for _, kind in ipairs(KINDS) do
+    Text(blocks[kind].label, 8)
+    Button(blocks[kind].button, 4)
+  end
+  Button(goButton, 6)
+  Button(dropButton, 4)
+  Place(settingsTitle, 12, 12, 12)
+  for _, key in ipairs({ "autoFly", "mapDrawings", "minimap", "debugMode" }) do
+    if panelChecks[key]:IsShown() then
+      Place(panelChecks[key], 10, key == "autoFly" and 2 or 0, 20)
+    end
+  end
+  Place(statsLabel, 12, 8, math.max(statsLabel:GetStringHeight() or 0, 12))
+  Place(netLabel, 12, 2, 12)
+  taxiPanel:SetHeight(height + 12)
+end
+
+local function SetPanelText(label, text)
+  label.value = text
+  label:SetText(text)
+  label:SetShown(text ~= "")
 end
 
 local function RefreshTaxiPanel()
@@ -177,9 +295,9 @@ local function RefreshTaxiPanel()
     return
   end
   local cfg = SmartFlightDB.settings
-  modeButton:SetText(cfg.optimizeFor == "fastest" and "Mode: Fastest" or "Mode: Cheapest")
   local stats = SmartFlightDB.stats
   statsLabel:SetText("Saved: " .. FormatMoney(stats.totalCopperSaved or 0) .. ns.SavedPercent(stats, true))
+  netLabel:SetText(ns.NetTimeText(stats))
   panelChecks.autoFly:SetChecked(cfg.autoFly and true or false)
   panelChecks.mapDrawings:SetChecked(cfg.mapDrawings and true or false)
   panelChecks.debugMode:SetChecked(cfg.debugMode and true or false)
@@ -190,23 +308,52 @@ local function RefreshTaxiPanel()
   end
 
   local journey = JourneyHere()
+  local splits = {}
   if journey then
     local nextStop = ns.NextStop(journey)
     local text = "Next ticket: |cff00ff00" .. tostring(nextStop) .. "|r"
     if nextStop ~= journey.finalDestination then
       text = text .. "\n|cffaaaaaatoward " .. journey.finalDestination .. "|r"
     end
-    hintLabel:SetText(text)
+    SetPanelText(hintLabel, text)
     dropButton:SetText("Not continuing")
     dropButton:Show()
   elseif offer then
-    hintLabel:SetText(OfferText(offer))
+    for _, entry in ipairs(OfferedSplits(offer)) do
+      splits[entry.kind] = entry
+    end
+    SetPanelText(hintLabel, "Split to |cffffffff" .. offer.finalDestination .. "|r")
     dropButton:SetText("Clear")
     dropButton:Show()
   else
-    hintLabel:SetText("|cffaaaaaaHover a destination to look for a cheaper split.|r")
+    SetPanelText(hintLabel, "|cffaaaaaaHover a destination to compare flights.|r")
     dropButton:Hide()
   end
+
+  local selected
+  if offer and not journey and TwoSplits(offer) then
+    selected = select(2, SelectedSplit(offer))
+  end
+  for _, kind in ipairs(KINDS) do
+    local block, entry = blocks[kind], splits[kind]
+    block.button.split = entry and entry.split or nil
+    if entry then
+      local split = entry.split
+      local heading = (kind == selected and "> " or "") .. HEADINGS[entry.heading]
+      SetPanelText(block.label, heading .. "\n|cffaaaaaa" .. StopoverText(split.path) .. "|r\n" ..
+          PriceText(split) .. "\n" .. SplitTimeText(split))
+    else
+      SetPanelText(block.label, "")
+    end
+    local first = entry and entry.split.path[1] == currentOrigin and entry.split.path[2]
+    if first and reachable[first] then
+      block.button:SetText("Go to " .. first)
+      block.button:Show()
+    else
+      block.button:Hide()
+    end
+  end
+
   local target = GoTarget()
   if target and reachable[target] then
     goButton:SetText("Go to " .. target)
@@ -214,6 +361,7 @@ local function RefreshTaxiPanel()
   else
     goButton:Hide()
   end
+  LayoutPanel()
   RefreshMapRoute()
 end
 
@@ -228,14 +376,20 @@ function ns.RefreshUI()
   end
 end
 
--- The Go button's tooltip: what it buys, and whether the trip will fly on by itself at its stops.
+-- A Go button's tooltip: what it buys, and whether the trip will fly on by itself at its stops.
+-- button.split is set on the panel's Cheapest and Fastest buttons, not on the trip's Go.
 local function ShowGoTooltip(button)
-  local target = GoTarget()
+  local split = button.split
+  local target, path
+  if split then
+    target, path = split.path[2], split.path
+  else
+    local journey = JourneyHere()
+    target, path = GoTarget(), journey and journey.path or {}
+  end
   if not target then
     return
   end
-  local journey = JourneyHere()
-  local path = journey and journey.path or (offer and offer.path) or {}
   local final = path[#path]
   -- The stops after the one this ticket goes to.
   local later, after = {}, false
@@ -275,41 +429,49 @@ local function EnsureTaxiPanel()
 
   taxiPanel = ns.CreateBackdropFrame("SmartFlightTaxiPanel", TaxiFrame)
   taxiPanel:SetWidth(190)
-  taxiPanel:SetHeight(304)
   taxiPanel:SetPoint("TOPLEFT", TaxiFrame, "TOPRIGHT", 36, -12)
 
   local title = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   title:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -10)
   title:SetText("|cff00ff00SmartFlight|r")
 
-  modeButton = ns.CreateButton(taxiPanel, 140, "", function()
-    local cfg = SmartFlightDB.settings
-    cfg.optimizeFor = (cfg.optimizeFor == "fastest") and "cheapest" or "fastest"
-    offer = nil -- found in the other mode
-    ns.RefreshUI()
-  end)
-  modeButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -26)
-  ns.AddSettingTooltip(modeButton, "Cheapest or fastest", "optimizeFor")
-
-  hintLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hintLabel:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -54)
-  hintLabel:SetJustifyH("LEFT")
-  hintLabel:SetWidth(166)
-
+  local function Text()
+    local label = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    label:SetJustifyH("LEFT")
+    label:SetWidth(166)
+    return label
+  end
   -- Buys the ticket like a click on the map; the TakeTaxiNode hook then tracks the trip.
-  goButton = ns.CreateButton(taxiPanel, 166, "Go", function()
+  local function GoButton(onClick)
+    local b = ns.CreateButton(taxiPanel, 166, "Go", onClick)
+    b:SetScript("OnEnter", ShowGoTooltip)
+    b:SetScript("OnLeave", function()
+      GameTooltip:Hide()
+    end)
+    return b
+  end
+
+  hintLabel = Text()
+  for _, kind in ipairs(KINDS) do
+    blocks[kind] = {
+      label = Text(),
+      button = GoButton(function(self)
+        local split = self.split
+        local target = split and split.path[1] == currentOrigin and split.path[2]
+        if target and reachable[target] then
+          ns.BuyWhenPriced(currentOrigin, target, split, 0)
+        end
+      end),
+    }
+  end
+  goButton = GoButton(function()
     local target = GoTarget()
     if target and reachable[target] then
-      ns.BuyWhenPriced(currentOrigin, target, not JourneyHere() and offer or nil, 0)
+      ns.BuyWhenPriced(currentOrigin, target, nil, 0)
     end
   end)
-  goButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -112)
-  goButton:SetScript("OnEnter", ShowGoTooltip)
-  goButton:SetScript("OnLeave", function()
-    GameTooltip:Hide()
-  end)
 
-  -- "Not continuing" during a trip at its stop; "Clear" for the split on the table.
+  -- "Not continuing" during a trip at its stop; "Clear" for the splits on the table.
   dropButton = ns.CreateButton(taxiPanel, 166, "Not continuing", function()
     ns.StopWaitingPurchase()
     if JourneyHere() then
@@ -319,32 +481,30 @@ local function EnsureTaxiPanel()
     end
     ns.RefreshUI()
   end)
-  dropButton:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -138)
 
   -- The same settings as the window's Settings tab; each refreshes both.
-  local settingsTitle = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  settingsTitle:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 12, -170)
+  settingsTitle = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   settingsTitle:SetText("Settings")
-  local function Setting(key, label, y, onClick)
+  local function Setting(key, label, onClick)
     local check = ns.CreateCheck(taxiPanel, label, onClick or function(checked)
       SmartFlightDB.settings[key] = checked
       ns.RefreshUI()
     end)
-    check:SetPoint("TOPLEFT", taxiPanel, "TOPLEFT", 10, y)
     ns.AddSettingTooltip(check, label, key)
     panelChecks[key] = check
   end
-  Setting("autoFly", "Fly On at stops", -184)
-  Setting("mapDrawings", "Draw routes on the map", -204)
-  Setting("minimap", "Minimap button", -224, function(checked)
+  Setting("autoFly", "Fly On at stops")
+  Setting("mapDrawings", "Draw routes on the map")
+  Setting("minimap", "Minimap button", function(checked)
     ns.SetMinimapButtonShown(checked)
     ns.RefreshUI()
   end)
-  Setting("debugMode", "Debug info", -244)
+  Setting("debugMode", "Debug info")
 
   statsLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  statsLabel:SetPoint("BOTTOMLEFT", taxiPanel, "BOTTOMLEFT", 12, 12)
   statsLabel:SetTextColor(0.7, 1, 0.7)
+  netLabel = taxiPanel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  netLabel:SetTextColor(0.7, 1, 0.7)
   statsLabel:SetJustifyH("LEFT")
   statsLabel:SetWidth(118) -- left of the More button; a long total wraps
 
@@ -407,8 +567,8 @@ end
 -- up after AUTO_FLY_TIMEOUT when flying on automatically; the Go button (a click) buys anyway.
 -- A newer purchase, any ticket bought on the map, closing the map, and "Not continuing" or "Clear" stop it.
 -- The TakeTaxiNode hook then tracks the ticket like a click on the map.
-local buyingWithGo = false -- set while a Go or Shift-click (not Fly On at stops) calls TakeTaxiNode
-local buyingSplit = nil -- the split a Go or Shift-click chose, set while it calls TakeTaxiNode
+local buyingWithGo = false -- set while a Go or Shift click (not Fly On) calls TakeTaxiNode
+local buyingSplit = nil -- the split a Go or Shift click chose, set while it calls TakeTaxiNode
 local function BuyWhenPriced(origin, target, split, waited, auto, token)
   if not token then
     token = {}
@@ -478,8 +638,8 @@ local function AddFlyOnWarning()
   GameTooltip:Show()
 end
 
--- At a stop of a split trip taken with Go or Shift-click: buy the next ticket. A trip started with a
--- plain click on the map may only be a flight to the stop itself, so it never flies on by itself.
+-- At a stop of a split trip taken with Go or Shift-click: buy the next ticket. A trip
+-- started with a plain click on the map may only be a flight to the stop itself, so it never flies on.
 local function AutoFly(origin)
   local journey = JourneyHere()
   if journey and journey.autoFly then
@@ -553,7 +713,7 @@ local function ScanTaxiMap()
   C_Timer.After(0, RefreshMapRoute)
 end
 
-local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
+local function AddDebugLines(side, dest, directPrice, directTime, routes)
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("|cffff55ff[SmartFlight Debug]|r")
   GameTooltip:AddLine(string.format("  %s -> %s (%s)", tostring(currentOrigin), tostring(dest), tostring(side)))
@@ -563,17 +723,21 @@ local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter
   local rep, repSrc = ns.ReputationFactor(side, currentOrigin)
   GameTooltip:AddLine(string.format("  Discount here: x%s (%s), Frequent Flier: %s", tostring(rep), repSrc,
       ns.HasFrequentFlier() and "yes" or "no"))
-  if not best then
-    GameTooltip:AddLine("  Best route: none")
-    return
-  end
-  GameTooltip:AddLine("  Best: " .. table.concat(best.path, " > ") .. "  better=" .. tostring(isBetter))
-  for i = 1, #best.path - 1 do
-    local a, b = best.path[i], best.path[i + 1]
-    local price, info = ns.LegPrice(side, a, b, currentOrigin, livePrices)
-    local t, tSrc = ns.GetTime(side, a, b)
-    GameTooltip:AddLine(string.format("    %s > %s: %s c (%s, discount %s), %s s (%s)", a, b, tostring(price),
-        info.source, tostring(info.discount or "-"), tostring(t), tostring(tSrc)))
+  for _, kind in ipairs(KINDS) do
+    local best = routes[kind]
+    if not best then
+      GameTooltip:AddLine("  " .. kind .. " route: none")
+    else
+      GameTooltip:AddLine("  " .. kind .. " route: " .. table.concat(best.path, " > ") .. "  shown=" ..
+          tostring(routes.shown[kind] == true))
+      for i = 1, #best.path - 1 do
+        local a, b = best.path[i], best.path[i + 1]
+        local price, info = ns.LegPrice(side, a, b, currentOrigin, livePrices)
+        local t, tSrc = ns.GetTime(side, a, b)
+        GameTooltip:AddLine(string.format("    %s > %s: %s c (%s, discount %s), %s s (%s)", a, b,
+            tostring(price), info.source, tostring(info.discount or "-"), tostring(t), tostring(tSrc)))
+      end
+    end
   end
 end
 
@@ -600,47 +764,37 @@ local function FindBestRoute(side, dest, mode)
   })
 end
 
-local function AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
-  local stops = {}
-  for i = 2, #best.path - 1 do
-    stops[#stops + 1] = best.path[i]
-  end
-
-  GameTooltip:AddLine(mode == "fastest" and "|cff66ccff[SmartFlight] Faster with split tickets|r" or
-                          "|cff33ff66[SmartFlight] Cheaper with split tickets|r")
-  GameTooltip:AddLine("  Stop at: |cffffffff" .. table.concat(stops, " > ") .. "|r |cffaaaaaa(buy a new ticket)|r")
-
-  local costLine = "  Cost: |cffffffff" .. FormatMoney(best.totalPrice) .. "|r"
-  if best.priceUnknown then
-    costLine = "  Cost: |cffaaaaaaunknown|r"
-  elseif saved and saved > 0 then
-    costLine = costLine .. " |cff33ff66(save " .. FormatMoney(saved) .. Share(saved, directPrice) .. ")|r"
-  elseif saved and saved < 0 then
-    costLine = costLine .. " |cffffaa00(+" .. FormatMoney(-saved) .. Share(saved, directPrice, "+") .. ")|r"
-  end
-  if best.priceEstimated and not best.priceUnknown then
-    costLine = costLine .. " |cffaaaaaa(est.)|r"
-  end
-  GameTooltip:AddLine(costLine)
-
-  if timeDiff then
-    local diff = "|cffaaaaaa(same)|r"
-    if timeDiff > 0 then
-      diff = "|cffffaa00(+" .. FormatTime(timeDiff) .. Share(timeDiff, directTime, "+") .. ")|r"
-    elseif timeDiff < 0 then
-      diff = "|cff33ff66(-" .. FormatTime(-timeDiff) .. Share(timeDiff, directTime, "-") .. ")|r"
-    end
-    GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diff)
-  else
-    GameTooltip:AddLine("  Time: |cffaaaaaaunknown|r")
-  end
+local function Plain(text)
+  return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
--- Shift-click on a destination with a split takes the split, as Go does. The game buys the direct
--- ticket as soon as a node is clicked, so while Shift is held over such a node, SmartFlight puts
--- its own button on top of it to take that click.
+-- The tooltip's split blocks. Of two, the selected one is marked and the other one dimmed.
+local function AddSplitLines(found)
+  local two = TwoSplits(found)
+  local selected = SelectedSplit(found)
+  for _, entry in ipairs(OfferedSplits(found)) do
+    local split = entry.split
+    local line = HEADINGS[entry.heading] .. ": " .. PriceText(split) .. ", " .. SplitTimeText(split)
+    local stops = StopoverText(split.path)
+    if two and split ~= selected then
+      GameTooltip:AddLine("|cff999999  " .. Plain(line) .. "|r")
+      GameTooltip:AddLine("|cff999999    " .. stops .. "|r")
+    else
+      GameTooltip:AddLine((two and "> " or "") .. line)
+      GameTooltip:AddLine((two and "    " or "  ") .. "|cffffffff" .. stops .. "|r")
+    end
+  end
+  GameTooltip:AddLine("|cffaaaaaa" .. (two and "Scroll to switch, Shift-click to take" or "Shift-click to take") ..
+      "|r")
+end
+
+-- Shift-click on a destination takes its selected split, as the Go buttons do. The game buys the
+-- direct ticket as soon as a node is clicked, so while Shift is held over a node with a split,
+-- SmartFlight puts its own button on top of it to take that click.
 local shiftLayer -- the button over the node
-local splitNode -- the node button under the mouse whose destination has the panel's split
+local wheelLayer -- over a node with two different splits: takes the scroll wheel, not the mouse
+local splitNode -- the node button under the mouse, if its destination has a split
+local hoveredSplits -- that destination's splits, like `offer` (which may stay on another destination)
 
 local function HideShiftLayer()
   if shiftLayer then
@@ -648,18 +802,31 @@ local function HideShiftLayer()
   end
 end
 
-local function ShowShiftLayer()
-  if not splitNode or not offer or offer.finalDestination ~= nodeNames[splitNode:GetID()] then
-    return
+local function HideWheelLayer()
+  if wheelLayer then
+    wheelLayer:Hide()
   end
+end
+
+-- The split Shift-click would take on the hovered node right now, or nil.
+local function ShiftSplit()
+  if not splitNode or not hoveredSplits or not (IsShiftKeyDown and IsShiftKeyDown()) then
+    return nil
+  end
+  return (SelectedSplit(hoveredSplits))
+end
+
+local function ShowShiftLayer(split)
   if not shiftLayer then
     shiftLayer = CreateFrame("Button", nil, TaxiFrame)
     shiftLayer:SetFrameStrata("FULLSCREEN")
+    shiftLayer:RegisterForClicks("LeftButtonUp")
     shiftLayer:SetScript("OnClick", function(self)
       self:Hide()
-      local target = offer and offer.path[1] == currentOrigin and offer.path[2]
+      local chosen = self.split
+      local target = chosen and chosen.path[1] == currentOrigin and chosen.path[2]
       if target and reachable[target] then
-        ns.BuyWhenPriced(currentOrigin, target, offer, 0)
+        ns.BuyWhenPriced(currentOrigin, target, chosen, 0)
       end
     end)
     -- The node lost the mouse to this button: show its tooltip again (our hook adds our lines).
@@ -674,18 +841,75 @@ local function ShowShiftLayer()
     end)
   end
   shiftLayer.node = splitNode
+  shiftLayer.split = split
   shiftLayer:ClearAllPoints()
   shiftLayer:SetAllPoints(splitNode)
   shiftLayer:Show()
 end
 
-local function IsOnPath(list, name)
-  for _, v in ipairs(list) do
+local function UpdateShiftLayer()
+  local split = ShiftSplit()
+  if split then
+    ShowShiftLayer(split)
+  else
+    HideShiftLayer()
+  end
+end
+
+-- Scroll up selects the cheapest (the upper block), down the fastest: a direction, not a toggle,
+-- so several notches can't flip back and forth. A purchase already waiting keeps its own split.
+local function OnWheel(self, delta)
+  local kind = delta > 0 and "cheapest" or "fastest"
+  if SmartFlightDB.settings.preferred == kind then
+    return
+  end
+  SmartFlightDB.settings.preferred = kind
+  -- Blizzard's handler starts the tooltip over, and our hook adds the lines with the new marker.
+  if self.node and TaxiNodeOnButtonEnter then
+    TaxiNodeOnButtonEnter(self.node)
+  end
+  ns.RefreshUI() -- panel and map, also when the offer is on another destination
+end
+
+local function ShowWheelLayer(node)
+  if not wheelLayer then
+    wheelLayer = CreateFrame("Frame", nil, TaxiFrame)
+    wheelLayer:SetFrameStrata("FULLSCREEN_DIALOG") -- above the Shift button
+    wheelLayer:EnableMouse(false) -- hovering and clicking go to what is below
+    wheelLayer:EnableMouseWheel(true)
+    wheelLayer:SetScript("OnMouseWheel", OnWheel)
+  end
+  wheelLayer.node = node
+  wheelLayer:ClearAllPoints()
+  wheelLayer:SetAllPoints(node)
+  wheelLayer:Show()
+end
+
+local function IsOnPath(split, name)
+  if not split then
+    return false
+  end
+  for _, v in ipairs(split.path) do
     if v == name then
       return true
     end
   end
   return false
+end
+
+local function MakeSplit(route, dest, directPrice, directTime)
+  return {
+    finalDestination = dest,
+    path = route.path,
+    directPrice = directPrice,
+    directTime = directTime,
+    totalPrice = route.totalPrice,
+    totalTime = not route.timeUnknown and route.totalTime or nil,
+    priceUnknown = route.priceUnknown,
+    saved = (directPrice and not route.priceUnknown) and (directPrice - route.totalPrice) or nil,
+    timeDiff = (directTime and not route.timeUnknown) and (route.totalTime - directTime) or nil,
+    estimated = route.priceEstimated and not route.priceUnknown,
+  }
 end
 
 local function OnTaxiNodeEnter(button)
@@ -694,7 +918,8 @@ local function OnTaxiNodeEnter(button)
   end
   local index = button:GetID()
   nodeButtons[index] = button
-  splitNode = nil
+  splitNode, hoveredSplits = nil, nil
+  HideWheelLayer()
   if TaxiNodeGetType(index) ~= "REACHABLE" then
     return
   end
@@ -704,8 +929,6 @@ local function OnTaxiNodeEnter(button)
     return
   end
 
-  local cfg = SmartFlightDB.settings
-  local mode = cfg.optimizeFor == "fastest" and "fastest" or "cheapest"
   if ReadLivePrices() then
     ns.ObserveDiscount(side, currentOrigin, livePrices)
   end
@@ -726,50 +949,47 @@ local function OnTaxiNodeEnter(button)
                               "|cffaaaaaaunknown price|r") .. ", " ..
                           (directTime and FormatTime(directTime) or "|cffaaaaaaunknown time|r"))
 
-  local best, isBetter = FindBestRoute(side, dest, mode), false
-  if best and #best.path > 2 then
-    if mode == "cheapest" then
-      isBetter = ns.SplitSaving(directPrice, best) ~= nil
-    else
-      isBetter = directTime ~= nil and not best.timeUnknown and best.totalTime < directTime
-    end
-  end
+  local routes = {
+    cheapest = FindBestRoute(side, dest, "cheapest"),
+    fastest = FindBestRoute(side, dest, "fastest"),
+  }
+  local cheapRoute, fastRoute = ns.PickSplits(directPrice, directTime, routes.cheapest, routes.fastest)
+  routes.shown = { cheapest = cheapRoute ~= nil, fastest = fastRoute ~= nil }
 
-  if isBetter then
-    local saved = (directPrice and not best.priceUnknown) and (directPrice - best.totalPrice) or nil
-    local timeDiff = (directTime and not best.timeUnknown) and (best.totalTime - directTime) or nil
-    -- Hovering the offer's first stop (to click it) keeps the offer.
-    if not (offer and offer.path[2] == dest) then
-      offer = {
-        finalDestination = dest,
-        path = best.path,
-        directPrice = directPrice,
-        directTime = directTime,
-        totalPrice = best.totalPrice,
-        saved = saved,
-        timeDiff = timeDiff,
-        estimated = best.priceEstimated,
-        mode = mode,
-      }
+  if cheapRoute or fastRoute then
+    local found = { finalDestination = dest, directPrice = directPrice, directTime = directTime }
+    found.cheapest = cheapRoute and MakeSplit(cheapRoute, dest, directPrice, directTime)
+    if fastRoute then
+      found.fastest = fastRoute == cheapRoute and found.cheapest or
+                          MakeSplit(fastRoute, dest, directPrice, directTime)
+    end
+    -- Hovering the first stop of one of the offer's splits (to click it) keeps the offer.
+    local keep = offer and ((offer.cheapest and offer.cheapest.path[2] == dest) or
+                     (offer.fastest and offer.fastest.path[2] == dest))
+    if not keep then
+      offer = found
       RefreshTaxiPanel()
     end
-    AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
-    if offer and offer.finalDestination == dest then
-      GameTooltip:AddLine("  |cffaaaaaaShift-click: take the split (like Go)|r")
-      splitNode = button
-      if IsShiftKeyDown and IsShiftKeyDown() then
-        ShowShiftLayer()
-      end
+    AddSplitLines(found)
+    splitNode, hoveredSplits = button, found
+    if TwoSplits(found) then
+      ShowWheelLayer(button)
     end
-  elseif offer and not IsOnPath(offer.path, dest) then
-    -- No split to this destination: the panel stops offering the last one, unless this is one of
-    -- its own stops (the player may be on the way to click its first stop).
-    offer = nil
-    RefreshTaxiPanel()
+  else
+    if directPrice and directTime then
+      GameTooltip:AddLine("|cffaaaaaaNo split worth taking: fly direct.|r")
+    end
+    if offer and not (IsOnPath(offer.cheapest, dest) or IsOnPath(offer.fastest, dest)) then
+      -- No split to this destination: the panel stops offering the last one, unless this is one of
+      -- its own stops (the player may be on the way to click its first stop).
+      offer = nil
+      RefreshTaxiPanel()
+    end
   end
+  UpdateShiftLayer()
 
-  if cfg.debugMode then
-    AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
+  if SmartFlightDB.settings.debugMode then
+    AddDebugLines(side, dest, directPrice, directTime, routes)
   end
   GameTooltip:Show()
 end
@@ -827,8 +1047,19 @@ local function OnTakeTaxiNode(index)
     return
   end
   ReadLivePrices()
-  local suggestion = buyingSplit or
-                         ((offer and offer.path[1] == currentOrigin and offer.path[2] == dest) and offer or nil)
+  -- The split chosen with Go or Shift; a plain click on a first stop: the offer's split that
+  -- starts there, the selected one first.
+  local suggestion = buyingSplit
+  if not suggestion and offer then
+    local selected = SelectedSplit(offer)
+    local other = selected == offer.cheapest and offer.fastest or offer.cheapest
+    for _, split in ipairs({ selected, other }) do
+      if split.path[1] == currentOrigin and split.path[2] == dest then
+        suggestion = split
+        break
+      end
+    end
+  end
   if suggestion and not suggestion.directPrice then
     -- The direct price hadn't loaded when the split was found; without it the trip isn't tracked.
     suggestion.directPrice = livePrices[suggestion.finalDestination]
@@ -898,15 +1129,16 @@ frame:SetScript("OnEvent", function(_, event, arg1, arg2)
     mapOpen = false
     buying = nil
     offer = nil
-    splitNode = nil
+    splitNode, hoveredSplits = nil, nil
     HideShiftLayer()
+    HideWheelLayer()
     if ns.ClearRouteOnMap then
       ns.ClearRouteOnMap()
     end
   elseif event == "MODIFIER_STATE_CHANGED" then
     if arg1 == "LSHIFT" or arg1 == "RSHIFT" then
-      if arg2 == 1 and mapOpen and splitNode and splitNode.IsMouseOver and splitNode:IsMouseOver() then
-        ShowShiftLayer()
+      if mapOpen and splitNode and splitNode.IsMouseOver and splitNode:IsMouseOver() then
+        UpdateShiftLayer()
       elseif arg2 == 0 then
         HideShiftLayer()
       end
@@ -960,9 +1192,9 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
   if cmd == "" then
     ns.ToggleWindow()
   elseif cmd == "cheapest" or cmd == "fastest" then
-    cfg.optimizeFor = cmd
+    cfg.preferred = cmd
     ns.RefreshUI()
-    Print("Mode: |cffffffff" .. cmd .. "|r.")
+    Print("Destinations with two splits now start on the " .. cmd .. ".")
   elseif cmd == "debug" then
     cfg.debugMode = not cfg.debugMode
     ns.RefreshUI()
@@ -973,6 +1205,6 @@ SlashCmdList["SMARTFLIGHT"] = function(msg)
         tostring(ns.RefreshFrequentFlier())))
   else
     Print("|cffffff00/sf|r opens the SmartFlight window. Shortcuts: |cffffff00/sf cheapest|r, " ..
-              "|cffffff00/sf fastest|r, |cffffff00/sf debug|r")
+        "|cffffff00/sf fastest|r, |cffffff00/sf debug|r")
   end
 end

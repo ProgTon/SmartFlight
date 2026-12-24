@@ -48,6 +48,13 @@ function ns.FormatTime(sec)
   return s .. "s"
 end
 
+-- Time won or lost on split trips, all told: "14m 5s won" or "2m lost".
+function ns.NetTimeText(stats)
+  local net = (stats.totalTimeSaved or 0) - (stats.totalExtraTime or 0)
+  local amount = math.abs(net)
+  return (amount >= 0.5 and ns.FormatTime(amount) or "0s") .. (net >= 0 and " won" or " lost")
+end
+
 -- XML templates aren't in the ForeverAPI reference, so only use one the client says it has.
 function ns.Template(name)
   if DoesTemplateExist and DoesTemplateExist(name) then
@@ -134,11 +141,10 @@ end
 -- What each setting does: shown under it in the window's Settings tab, and as the tooltip of
 -- the same setting in the panel beside the flight map.
 ns.SETTING_NOTES = {
-  optimizeFor = "What split-ticket suggestions on the flight map aim for: the cheapest way to your " ..
-      "destination, or the fastest. Right-click the minimap button to switch too.",
-  autoFly = "On a split-ticket trip started with Go or Shift-click, buy the next ticket as soon as you " ..
-      "talk to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
-  mapDrawings = "The split's route as a line with rings on its stops, and the rest of a trip under way. " ..
+  autoFly = "On a split-ticket trip started with Go or Shift-click, buy the next ticket as soon " ..
+      "as you talk to the flight master at a stop. To talk without flying on, hold Shift while you talk.",
+  mapDrawings = "The selected split route as a line with rings on its stops (cheapest green, fastest blue), " ..
+      "and the rest of a trip under way. " ..
       "Off: only the tooltips and the panel beside the map.",
   minimap = "Open the SmartFlight window from the minimap.",
   debugMode = "Extra details in chat and in the flight map tooltips, for finding problems.",

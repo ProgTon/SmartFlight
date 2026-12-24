@@ -10,11 +10,16 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Changed
 
+- The **Cheapest / Fastest** mode is gone: every destination now shows both. The tooltip and the panel next to the flight map list the cheapest split and the fastest one, each with its stopovers, price and time against the direct flight. A faster split is shown only when it saves at least 15 seconds. When there is no split, the tooltip says so (when the direct price and time are known).
+- When a destination has two different splits, the **scroll wheel** over it switches between them: up for the cheapest, down for the fastest. The marked one (`>`) is drawn on the flight map (cheapest green, fastest blue) and **Shift-click** takes it. SmartFlight remembers your last pick. In the panel each split has its own **Go to …** button.
+- The panel grows with its content, so long routes no longer overlap the buttons. Under **Saved** it also shows the time won or lost on your split trips.
 - Times of an hour or more show as hours and minutes ("20h 34m" instead of "1234m 5s"), such as your total time in the air.
+- Right-clicking the minimap button now opens the window, like a left click. `/sf cheapest` and `/sf fastest` now choose which split destinations with two of them start on. If you had chosen **Fastest**, you still start on the fastest.
 
 ### Fixed
 
 - Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
+- Shift-click did nothing special on a destination that was also the first stop of the split in the panel: it bought the direct ticket even when the tooltip showed a split. It now takes that destination's own split.
 - A split taken before the direct ticket's price had loaded wasn't tracked as a trip, so Fly On at stops didn't work for it.
 - Splits no longer stop at flight masters your character hasn't discovered yet. SmartFlight counted every flight master listed on the map as known. This corrects itself the next time you open a flight map.
 - Flights that are free, such as Rut'theran Village to Auberdine, show 0c instead of "unknown price", and Fly On at stops works for them.
