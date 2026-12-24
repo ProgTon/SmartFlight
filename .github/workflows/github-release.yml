@@ -1,4 +1,6 @@
 # Creates a GitHub Release when a version tag is pushed, using RELEASE_NOTES.md as the notes.
+# If the release was made by hand on GitHub (which creates the tag), it fills in the notes when
+# they're empty instead.
 # CurseForge is NOT involved: it builds from its own webhook on the same tag push.
 name: GitHub release
 
@@ -25,7 +27,7 @@ jobs:
             exit 1
           fi
 
-      - name: Create release
+      - name: Create or fill in the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -33,5 +35,14 @@ jobs:
           tail -n +2 RELEASE_NOTES.md > notes.md
           prerelease=""
           case "$GITHUB_REF_NAME" in *alpha*|*beta*) prerelease="--prerelease" ;; esac
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "SmartFlight $version" \
-            --notes-file notes.md $prerelease
+          if body="$(gh release view "$GITHUB_REF_NAME" --json body --jq .body)"; then
+            # Made by hand: keep notes someone wrote, otherwise use RELEASE_NOTES.md.
+            notes="--notes-file notes.md"
+            if [ -n "$(printf '%s' "$body" | tr -d '[:space:]')" ]; then notes=""; fi
+            if [ -n "$notes$prerelease" ]; then
+              gh release edit "$GITHUB_REF_NAME" --verify-tag $notes $prerelease
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "SmartFlight $version" \
+              --notes-file notes.md $prerelease
+          fi
