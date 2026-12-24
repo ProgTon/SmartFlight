@@ -19,6 +19,19 @@ function ns.FormatMoney(copper)
   return str .. (copper % 100) .. "c"
 end
 
+-- "12%": part as a share of whole, nil when there is nothing to compare with. The sign is left
+-- to the text around it.
+function ns.Percent(part, whole)
+  if not part or not whole or whole <= 0 then
+    return nil
+  end
+  local p = math.abs(part) * 100 / whole
+  if p > 0 and p < 0.5 then
+    return "<1%"
+  end
+  return math.floor(p + 0.5) .. "%"
+end
+
 -- "45s", "14m 5s", or "20h 34m" from an hour up (all-time totals).
 function ns.FormatTime(sec)
   if not sec or sec <= 0 then

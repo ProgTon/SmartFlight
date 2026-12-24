@@ -30,9 +30,9 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `Database.lua` | SavedVariables setup and migration, time and list-price storage | `InitDB`, `GetTime`, `RecordTime`, `GetListPrice`, `RecordListPrice`, `GetSegmentPrice`, `Destinations`, `PlayerSide`, `CountSaved` |
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
 | `Trips.lua` | Split-ticket trip detection and flight totals. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `LandingMissed`, `RecordFlight`, `PendingJourney`, `FlyOnJourney`, `NextStop`, `NpcID`, `InterruptJourney`, `DropJourney` |
-| `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName` |
+| `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName`, `TripDirect`, `SplitSums`, `SavedPercent`, `TimePercent` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
-| `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
+| `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Percent`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap` |
 | `Core.lua` | Events, hooks, map scan, tooltip, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI`, `BuyWhenPriced`, `StopWaitingPurchase` |
 | `Window.lua` | The SmartFlight window in the Achievements/Statistics look (as Countless): tabs Overview / History / Settings on the left with the flight or trip under way below them; the History and Overview lists draw a fixed set of reused rows | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `RowText`, `OverviewRows` |
@@ -264,6 +264,13 @@ templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`, 
 `PLAYER_ENTERING_WORLD`.
 Templates and `UISpecialFrames` are **not** in the ForeverAPI reference (it lists no XML
 templates); `DoesTemplateExist` is. The rest are in the reference.
+
+## Percentages
+
+Money and time saved are also shown as a share of the direct price or time. Nothing extra is
+saved: for a logged trip, the direct price is its flights' prices plus the saving, and the direct
+time is the trip's duration minus the time difference. Where the log can't tell (trips from
+before 0.9.0, unknown price, not timed) only the amounts show.
 
 ## Known issues and limits
 

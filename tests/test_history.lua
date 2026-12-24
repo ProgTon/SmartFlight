@@ -120,6 +120,43 @@ test("summary: this month, last month (across the new year), top routes, charact
   eq(s.first, at(2026, 12, 20), "first logged flight")
 end)
 
+test("percentages: only for what the log can tell", function()
+  fresh(nil)
+  ns.FormatMoney = nil
+  assert(loadfile("UI.lua"))("SmartFlight", ns)
+  eq(ns.Percent(72, 612), "12%", "rounded")
+  eq(ns.Percent(-72, 612), "12%", "the sign is the caller's")
+  eq(ns.Percent(1, 1000), "<1%", "small but not nothing")
+  eq(ns.Percent(0, 612), "0%", "nothing")
+  eq(ns.Percent(5, 0), nil, "free flight")
+  eq(ns.Percent(5, nil), nil, "unknown price")
+
+  local function trip(change)
+    local t = { time = 1000, saved = 100, timeDiff = 20, path = { "A", "B", "C" },
+      legs = { { time = 600, duration = 100, price = 200 }, { time = 1000, duration = 300, price = 200 } } }
+    if change then change(t) end
+    return { ns.TripDirect(t) }
+  end
+  local r = trip()
+  eq(r[1], 500, "direct price: paid + saved")
+  eq(r[2], 480, "direct time: 500 s door to door, 20 s more than direct")
+  eq(trip(function(t) t.legs[1].price = nil end)[1], nil, "a flight of unknown price")
+  eq(trip(function(t) t.legs[2].price = nil end)[1], nil, "also the last one")
+  eq(trip(function(t) table.remove(t.legs, 1) end)[1], nil, "a flight missing")
+  eq(trip(function(t) t.legs = {} end)[1], nil, "a trip from before 0.9.0")
+  eq(trip(function(t) t.timeDiff = nil end)[2], nil, "not timed")
+
+  -- A total whose known part goes the other way than the whole shows no percentage.
+  ns.SplitSums = function()
+    return { trips = 1, priced = 1, saved = 50, price = 500, timed = 1, untimable = 0, diff = -30, time = 300 }
+  end
+  eq(ns.SavedPercent({ tripsCount = 2, totalCopperSaved = -10 }), "", "lost overall")
+  eq(ns.TimePercent({ tripsCount = 1, totalTimeSaved = 30, totalExtraTime = 0 }), " (10%)", "time won")
+  eq(ns.TimePercent({ tripsCount = 2, totalTimeSaved = 90, totalExtraTime = 0 }), " (10% on 1 of 2 trips)",
+      "a trip from before the log")
+  eq(ns.TimePercent({ tripsCount = 1, totalTimeSaved = 0, totalExtraTime = 9 }), "", "slower overall")
+end)
+
 test("an empty log", function()
   fresh(nil)
   eq(#ns.HistoryRows({ filter = "all" }), 0, "no rows")
