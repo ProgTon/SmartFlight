@@ -1595,7 +1595,8 @@ test("a new ticket on the direct flight's own way isn't faster", function()
   SmartFlightCharDB.journey = nil
   SmartFlightDB.routes.Alliance = {}
   setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 },
-    { "Thorium Point", "REACHABLE", 1044 }, { "Morgan's Vigil", "REACHABLE", 1791 }, { "Lakeshire", "REACHABLE", 1980 } })
+    { "Thorium Point", "REACHABLE", 1044 }, { "Morgan's Vigil", "REACHABLE", 1791 },
+    { "Lakeshire", "REACHABLE", 1980 } })
   gameRoutes({ [2] = { 1, 2 }, [3] = { 1, 2, 3 }, [4] = { 1, 2, 3, 4 }, [5] = { 1, 2, 3, 4, 5 } })
   fire("TAXIMAP_OPENED")
   runTimers()
