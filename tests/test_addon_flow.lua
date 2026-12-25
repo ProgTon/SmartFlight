@@ -1213,6 +1213,55 @@ test("the flight map tooltip: SmartFlight's text and the box around it", functio
   eq(tooltipHas("1400 coins (est.) || 400 coins more (40%)"), true, "coin icons")
 end)
 
+test("the flight map tooltip moves off the drawn route", function()
+  -- The numbers of Anton's screenshot (2026-12-25): Menethil Harbor > Thelsamar > Darkshire, on a
+  -- 1920 x 1080 screen.
+  local function node(x, y)
+    return { GetScaledRect = function()
+      return x - 9, 1080 - y - 9, 18, 18
+    end }
+  end
+  local nodes = { M = node(363, 367), T = node(432, 418), D = node(377, 585), U = node(600, 250), V = node(600, 600) }
+  local width, height = 290, 230
+  local anchor, at
+  GameTooltip.GetScaledRect = function()
+    return 0, 0, width, height
+  end
+  UIParent.GetScaledRect = function()
+    return 0, 0, 1920, 1080
+  end
+  GameTooltip.SetAnchorType = function(_, a)
+    anchor = a
+  end
+  GameTooltip.SetPoint = function(_, corner, _, nodeCorner)
+    at = corner .. " " .. nodeCorner
+  end
+  local function place(path, name)
+    anchor, at = nil, nil
+    ns.ShowRouteOnMap(path, function(n)
+      return nodes[n]
+    end)
+    ns.PlaceMapTooltip(nodes[name])
+    return at
+  end
+  eq(place({ "M", "T", "D" }, "D"), "TOPLEFT BOTTOMRIGHT", "below Darkshire, off the route")
+  eq(anchor, "ANCHOR_NONE", "the game doesn't move it back")
+  eq(place({ "M", "D" }, "T"), nil, "stays where it covers nothing")
+  eq(place({ "U", "T", "V" }, "T"), "BOTTOMRIGHT TOPLEFT", "the route is on the right, both up and down")
+  eq(place(nil, "D"), nil, "no route drawn: the game's place")
+  -- At the bottom of the screen the game pushes it up again, over the route: the left is free then.
+  nodes = { A = node(650, 800), B = node(560, 1040) }
+  eq(place({ "A", "B" }, "B"), "BOTTOMRIGHT TOPLEFT", "pushed back onto the screen")
+  issecretvalue = function(v)
+    return v == width
+  end
+  eq(place({ "A", "B" }, "B"), nil, "a size that can't be read: the game's place")
+  issecretvalue = nil
+  GameTooltip.GetScaledRect, UIParent.GetScaledRect = nil, nil
+  GameTooltip.SetAnchorType, GameTooltip.SetPoint = nil, nil
+  ns.ClearRouteOnMap()
+end)
+
 test("a fastest split taken before its direct price loaded is still a trip that flies on", function()
   SmartFlightDB.settings.optimizeFor = "fastest"
   local m = madeUp()

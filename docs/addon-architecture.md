@@ -33,8 +33,8 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName`, `TripDirect`, `SplitSums`, `SavedPercent`, `TimePercent` |
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Percent`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
-| `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap` |
-| `MapTooltip.lua` | SmartFlight's part of a destination's flight map tooltip: the lines, and the box around them with the title in its top edge (own frame, child of `GameTooltip`) | `AddMapTooltip`, `HideMapTooltipBox` |
+| `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap`, `RouteSegments` |
+| `MapTooltip.lua` | SmartFlight's part of a destination's flight map tooltip: the lines, and the box around them with the title in its top edge (own frame, child of `GameTooltip`) | `AddMapTooltip`, `PlaceMapTooltip`, `HideMapTooltipBox` |
 | `Core.lua` | Events, hooks, map scan, what the tooltip says, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI`, `BuyWhenPriced`, `StopWaitingPurchase` |
 | `Window.lua` | The SmartFlight window in the Achievements/Statistics look (as Countless): tabs Overview / History / Settings on the left with the flight or trip under way below them; the History and Overview lists draw a fixed set of reused rows | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `RowText`, `OverviewRows` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
@@ -101,7 +101,7 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    split on the table: one per map, shown in the side panel and drawn on the map), unless the
    hovered node is the current offer's first stop (hovering it to click it keeps the offer).
    Also remembers the hovered button per node index, for the map overlay. Debug mode adds
-   per-leg sources. Ends with `GameTooltip:Show()`. The offer is cleared when a map opens or
+   per-leg sources. Ends with `GameTooltip:Show()` and `ns.PlaceMapTooltip`. The offer is cleared when a map opens or
    closes (`TAXIMAP_CLOSED`) and when the mode changes.
 4. **Click** (hook after `TakeTaxiNode`): remembers the ticket and checks `UnitOnTaxi("player")`
    every 0.5 s (`C_Timer.After`) for up to 5 s, as InFlight does. The hook runs even when buying
@@ -189,6 +189,10 @@ that the real client behaves like the stubs.
   A thin box is drawn around them, anchored to the tooltip's lines (`GetLeftLine`), and hidden when the tooltip is
   cleared or hidden (`HookScript` on `OnTooltipCleared` and `OnHide`), since the whole game shares
   it. If the title's width can't be read, the text shows without the box. Debug lines come after the box.
+  **Place** (`PlaceMapTooltip`, after `GameTooltip:Show()`): when a route is drawn, the tooltip goes
+  to the corner of the node where it covers the least of it (the game's own place, up and to the
+  right, wins a tie), counting that the game pushes tooltips back onto the screen. It uses
+  `SetAnchorType("ANCHOR_NONE")` and `SetPoint`; the next `SetOwner` resets that.
 - **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button; the next
   ticket of a trip under way with a "Not continuing" button, else the offer (destination, stops,
   saving, time difference; the same button reads "Clear" and drops the offer), else a hint to hover a destination; a **Go to <stop>** button that
@@ -263,7 +267,8 @@ that the real client behaves like the stubs.
 `Constants.LegacyConsts`, `DoesTemplateExist`, `IsShiftKeyDown`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
 `UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`,
 `UnitGUID`, `issecretvalue`, `C_Texture.GetAtlasInfo`, `C_CurrencyInfo.GetCoinTextureString`,
-`GameTooltip:AddDoubleLine`, `NumLines` and `GetLeftLine`;
+`GameTooltip:AddDoubleLine`, `NumLines`, `GetLeftLine`
+and `SetAnchorType`, `GetScaledRect`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`, `SearchBoxTemplate`,
 `UIPanelCloseButton`; events `ADDON_LOADED`, `TAXIMAP_OPENED`, `TAXIMAP_CLOSED`, `UPDATE_MOUSEOVER_UNIT`,
 `MODIFIER_STATE_CHANGED`, `PLAYER_CONTROL_GAINED`,

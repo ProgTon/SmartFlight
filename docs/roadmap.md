@@ -36,6 +36,7 @@ much time it costs.
 | 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
 | 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
 | 2026-12-25 | **New flight map tooltip** (Anton, picked from drawings): SmartFlight's lines in a thin box with the title set into its top edge, the direct price not repeated, coin icons, differences in plain words. PR #30's two-route tooltip would have to be adapted to it. |
+| 2026-12-25 | **The flight map tooltip keeps off the drawn route** (Anton: it covered the route in a CurseForge screenshot). It goes to the side of the flight master that covers the least of the route, and stays in the game's place when that is as good. |
 
 ## Open questions
 

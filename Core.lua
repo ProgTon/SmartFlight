@@ -739,6 +739,7 @@ local function OnTaxiNodeEnter(button)
     AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
   end
   GameTooltip:Show()
+  ns.PlaceMapTooltip(button)
 end
 
 -- The player is in the air on a ticket bought on this map.

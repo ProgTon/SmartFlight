@@ -1,7 +1,9 @@
--- SmartFlight's part of a destination's tooltip on the flight map: the text, and the box drawn
--- around it with the title set into its top edge. The box is SmartFlight's own frame on top of
--- GameTooltip, anchored to the tooltip's lines; the game's lines and border are not changed.
--- Loaded before Core.lua, which works out what to say (ns.AddMapTooltip / ns.HideMapTooltipBox).
+-- SmartFlight's part of a destination's tooltip on the flight map: the text, the box drawn
+-- around it with the title set into its top edge, and its place beside the drawn route. The box is
+-- SmartFlight's own frame on top of GameTooltip, anchored to the tooltip's lines; the game's lines
+-- and border are not changed.
+-- Loaded before Core.lua, which works out what to say (ns.AddMapTooltip, ns.PlaceMapTooltip,
+-- ns.HideMapTooltipBox).
 local _, ns = ...
 
 local WHITE, GREY, GREEN, ORANGE, BLUE = "|cffffffff", "|cffaaaaaa", "|cff33ff66", "|cffffaa00", "|cff66ccff"
@@ -185,4 +187,89 @@ function ns.AddMapTooltip(info)
     end
   end
   ShowBox(titleLine, GameTooltip:NumLines())
+end
+
+-------------------------------------------------------------------------------
+-- The place
+-------------------------------------------------------------------------------
+
+-- Where the tooltip can go, seen from the node: { its corner, the node's corner, x and y direction }.
+-- The first is where the game puts it.
+local PLACES = {
+  { "BOTTOMLEFT", "TOPRIGHT", 1, 1 },
+  { "TOPLEFT", "BOTTOMRIGHT", 1, -1 },
+  { "BOTTOMRIGHT", "TOPLEFT", -1, 1 },
+  { "TOPRIGHT", "BOTTOMLEFT", -1, -1 },
+}
+local ROUTE_MARGIN = 10 -- pixels kept free around the route
+local ROUTE_STEP = 8 -- pixels between the points of a line that are looked at
+local STOP_WEIGHT = 5 -- a covered stop counts as this many covered points
+
+local function Readable(...)
+  for i = 1, select("#", ...) do
+    local v = select(i, ...)
+    if v == nil or (issecretvalue and issecretvalue(v)) then
+      return false
+    end
+  end
+  return select("#", ...) > 0
+end
+
+-- The drawn route as points in screen pixels: { x, y, weight }, or nil if there is none.
+local function RoutePoints()
+  local points = {}
+  for _, segment in ipairs(ns.RouteSegments()) do
+    local l1, b1, w1, h1 = segment[1]:GetScaledRect()
+    local l2, b2, w2, h2 = segment[2]:GetScaledRect()
+    if not Readable(l1, b1, w1, h1, l2, b2, w2, h2) then
+      return nil
+    end
+    local x1, y1, x2, y2 = l1 + w1 / 2, b1 + h1 / 2, l2 + w2 / 2, b2 + h2 / 2
+    local steps = math.max(1, math.floor(math.sqrt((x2 - x1) ^ 2 + (y2 - y1) ^ 2) / ROUTE_STEP))
+    for i = 0, steps do
+      points[#points + 1] = { x1 + (x2 - x1) * i / steps, y1 + (y2 - y1) * i / steps,
+        (i == 0 or i == steps) and STOP_WEIGHT or 1 }
+    end
+  end
+  return #points > 0 and points or nil
+end
+
+-- Moves the tooltip to the side of the node where it covers the least of the drawn route. It stays
+-- where the game put it when no other side is better, and when there is no route on the map.
+-- Call it after GameTooltip:Show(), when the tooltip has its size.
+function ns.PlaceMapTooltip(node)
+  local points = node.GetScaledRect and GameTooltip.SetAnchorType and RoutePoints()
+  if not points then
+    return
+  end
+  local left, bottom, nodeWidth, nodeHeight = node:GetScaledRect()
+  local _, _, width, height = GameTooltip:GetScaledRect()
+  local screenLeft, screenBottom, screenWidth, screenHeight = UIParent:GetScaledRect()
+  if not Readable(left, bottom, nodeWidth, nodeHeight, width, height, screenLeft, screenBottom, screenWidth,
+      screenHeight) then
+    return
+  end
+  local best, bestCovered
+  for _, place in ipairs(PLACES) do
+    local x = place[3] > 0 and left + nodeWidth or left - width
+    local y = place[4] > 0 and bottom + nodeHeight or bottom - height
+    -- The game pushes a tooltip back onto the screen.
+    x = math.max(screenLeft, math.min(x, screenLeft + screenWidth - width))
+    y = math.max(screenBottom, math.min(y, screenBottom + screenHeight - height))
+    local covered = 0
+    for _, p in ipairs(points) do
+      if p[1] > x - ROUTE_MARGIN and p[1] < x + width + ROUTE_MARGIN and p[2] > y - ROUTE_MARGIN and
+          p[2] < y + height + ROUTE_MARGIN then
+        covered = covered + p[3]
+      end
+    end
+    if not best or covered < bestCovered then
+      best, bestCovered = place, covered
+    end
+  end
+  if best ~= PLACES[1] then
+    GameTooltip:SetAnchorType("ANCHOR_NONE") -- else the game may put it back at its own place
+    GameTooltip:ClearAllPoints()
+    GameTooltip:SetPoint(best[1], node, best[2])
+  end
 end
