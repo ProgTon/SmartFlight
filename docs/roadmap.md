@@ -16,7 +16,7 @@ much time it costs.
 | 2026-12-13 | **Flights only.** Remove boats, zeppelins, Deeprun Tram and walks (data, settings, toggles, `/sf` commands, panel checkboxes). |
 | 2026-12-13 | **Fastest mode stays.** Confirmed by open question 3 (2026-12-14): it finds faster routes. |
 | 2026-12-14 | **Built-in flight times come from InFlight** (MIT, https://github.com/LudiusMaximus/InFlight). Ship its copyright notice and license text in `THIRD-PARTY-NOTICES.md`. |
-| 2026-12-14 | **Measured times always win.** Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
+| 2026-12-14 | **Measured times always win.** (2026-12-25: except one more than 40 s off the ticket's own route, since times are shared by all characters.) Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
 | 2026-12-14 | **Prices are collected by players** (from each flight master map they open) unless a built-in source is found. Live prices always win over stored ones (reputation discounts change prices per character). |
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
@@ -36,6 +36,7 @@ much time it costs.
 | 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
 | 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
 | 2026-12-25 | **New flight map tooltip** (Anton, picked from drawings): SmartFlight's lines in a thin box with the title set into its top edge, the direct price not repeated, coin icons, differences in plain words. PR #30's two-route tooltip would have to be adapted to it. |
+| 2026-12-25 | **The green line follows the way each ticket really flies** (Anton: a straight line from Thelsamar to Lakeshire was confusing, since that ticket flies through Ironforge and Stormwind). Rings only mark where you land. The same flight had a built-in time from a shorter way, so its "faster" split was wrong: times are now checked against the route. |
 | 2026-12-25 | **The flight map tooltip keeps off the drawn route** (Anton: it covered the route in a CurseForge screenshot). It goes to the side of the flight master that covers the least of the route, and stays in the game's place when that is as good. |
 
 ## Open questions
@@ -100,11 +101,14 @@ The debug tooltip shows which step was used for each leg.
 ## Time model (Phase 7)
 
 - Stored times are without Frequent Flier (`stored = measured × 1.2` with the perk).
-- A time the player measured always wins; built-in (InFlight) times only fill gaps.
+- A time the player measured wins over a built-in (InFlight) one (exception: last line).
 - Ignored measurements: under 10 s, or over 2× the built-in time.
 - Each split-ticket stop adds 15 s (landing, new ticket).
 - The game only routes through flight masters the character knows, so built-in game-route times
-  can differ per character; measured times are the reliable ones.
+  can differ per character; measured times are the reliable ones. Since 2026-12-25 a time that doesn't fit the
+  ticket's own route is replaced by one added up from its flight paths, marked (est.): built-in times more
+  than 20 s off, and measured ones more than 40 s off (another character may have flown another way)
+  (architecture, "The way a ticket flies").
 
 ## Status and next
 

@@ -18,10 +18,11 @@ local livePrices = {} -- [dest] = copper, from the open map (loaded prices only,
 local reachable = {} -- [dest] = map index of every REACHABLE node on the open map
 local nodeNames = {} -- [map index] = node name, from the open map
 local currentIndex = nil -- map index of the flight master the open map belongs to
+local guessedRoutes = {} -- ["from>to"] = route or false, see TicketRoute; for the open map
 local nodeButtons = {} -- [map index] = the map's button, as passed to the hover hook
 -- The split-ticket route on the table: the last one shown in a tooltip on this map. Shown in the
 -- side panel and on the map; buying its first ticket starts tracking the trip (Trips.lua).
--- { finalDestination, path, directPrice, directTime, totalPrice, saved, timeDiff, estimated, mode }
+-- { finalDestination, path, directPrice, directTime, totalPrice, saved, timeDiff, estimated, timeEstimated, mode }
 local offer = nil
 local pendingTicket = nil -- ticket clicked, take-off not seen yet
 
@@ -76,10 +77,83 @@ local function CleanNodeName(rawName)
   return rawName
 end
 
--- Flight time for this character (Frequent Flier applied), or nil.
+-- The way the game flies a ticket from the open map's flight master, or nil if it doesn't say. A
+-- route is a list of flight paths (GetNumRoutes), each between two map indexes (TaxiGetNodeSlot).
+local function GameRoute(dest)
+  local index = reachable[dest]
+  if not index or not GetNumRoutes or not TaxiGetNodeSlot then
+    return nil
+  end
+  local route, at = { currentOrigin }, currentIndex
+  for i = 1, GetNumRoutes(index) or 0 do
+    local to = TaxiGetNodeSlot(index, i, false)
+    if TaxiGetNodeSlot(index, i, true) ~= at or not nodeNames[to] then
+      return nil
+    end
+    route[#route + 1] = nodeNames[to]
+    at = to
+  end
+  return at == index and route or nil
+end
+
+local function HopTime(side, from, to)
+  return ns.GetTime(side, from, to) or ns.GetTime(side, to, from) -- the way back takes about as long
+end
+
+-- The flight masters a ticket flies through, both ends included, and true if the game said so. The
+-- game only tells it for tickets from the open map's flight master. For the others it is the fastest
+-- way through flight masters the character knows (what the game picks isn't known for sure).
+-- nil when unknown.
+local function TicketRoute(side, from, to)
+  if not side then
+    return nil, false
+  end
+  if from == currentOrigin then
+    local route = GameRoute(to)
+    if route then
+      return route, true
+    end
+  end
+  if ns.GetSegmentPrice(side, from, to) then
+    return { from, to }, false
+  end
+  local key = from .. ">" .. to
+  if guessedRoutes[key] == nil then
+    local known = SmartFlightCharDB.knownNodes
+    local best = ns.FindRoute(from, to, {
+      mode = "fastest",
+      layover = 0,
+      neighbors = function(node)
+        return ns.SegmentPrices[side][node]
+      end,
+      usable = function(node)
+        return known[node]
+      end,
+      legPrice = function() end,
+      legTime = function(a, b)
+        return HopTime(side, a, b)
+      end,
+    })
+    guessedRoutes[key] = best and best.path or false
+  end
+  return guessedRoutes[key] or nil, false
+end
+
+-- Measured times are shared by all characters, and another one may have flown another way. They are only
+-- dropped when they are clearly not from this ticket's route.
+local MEASURED_TOLERANCE = 40
+
+-- Flight time for this character (Frequent Flier applied) or nil, and where it came from:
+-- "measured", "builtin" or "route" (added up from the flight paths of the ticket's route).
 local function LegTime(side, from, to)
-  local t = ns.GetTime(side, from, to)
-  return t and t * ns.SpeedFactor() or nil
+  local t, source = ns.GetTime(side, from, to)
+  local route, exact = TicketRoute(side, from, to)
+  local added
+  t, added = ns.TicketTime(route, t, exact, function(a, b)
+    return HopTime(side, a, b)
+  end, source == "measured" and MEASURED_TOLERANCE or nil)
+  source = added and "route" or source
+  return t and t * ns.SpeedFactor() or nil, source
 end
 
 -------------------------------------------------------------------------------
@@ -128,15 +202,18 @@ local function OfferText(o)
   local text = "Split to |cffffffff" .. o.finalDestination .. "|r\n|cffaaaaaavia " .. table.concat(stops, " > ") .. "|r"
   local parts = {}
   local est = o.estimated and " (est.)" or ""
+  local timeEst = o.timeEstimated and " (est.)" or ""
   if o.saved and o.saved > 0 then
     parts[#parts + 1] = "|cff33ff66save " .. FormatMoney(o.saved) .. Share(o.saved, o.directPrice) .. est .. "|r"
   elseif o.saved and o.saved < 0 then
     parts[#parts + 1] = "|cffffaa00+" .. FormatMoney(-o.saved) .. Share(o.saved, o.directPrice, "+") .. est .. "|r"
   end
   if o.timeDiff and o.timeDiff > 0 then
-    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. Share(o.timeDiff, o.directTime, "+") .. "|r"
+    parts[#parts + 1] = "|cffffaa00+" .. FormatTime(o.timeDiff) .. Share(o.timeDiff, o.directTime, "+") ..
+                          timeEst .. "|r"
   elseif o.timeDiff and o.timeDiff < 0 then
-    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. Share(o.timeDiff, o.directTime, "-") .. "|r"
+    parts[#parts + 1] = "|cff33ff66-" .. FormatTime(-o.timeDiff) .. Share(o.timeDiff, o.directTime, "-") ..
+                          timeEst .. "|r"
   end
   if #parts > 0 then
     text = text .. "\n" .. table.concat(parts, ", ")
@@ -153,6 +230,9 @@ local function RefreshMapRoute()
     ns.ClearRouteOnMap()
     return
   end
+  local function RouteOf(from, to)
+    return (TicketRoute(ns.PlayerSide(), from, to))
+  end
   local journey = JourneyHere()
   if journey then
     local route, from = {}, nil
@@ -164,9 +244,9 @@ local function RefreshMapRoute()
         route[#route + 1] = node
       end
     end
-    ns.ShowRouteOnMap(route, NodeButton, "Next")
+    ns.ShowRouteOnMap(route, NodeButton, "Next", RouteOf)
   elseif offer then
-    ns.ShowRouteOnMap(offer.path, NodeButton)
+    ns.ShowRouteOnMap(offer.path, NodeButton, nil, RouteOf)
   else
     ns.ClearRouteOnMap()
   end
@@ -495,6 +575,7 @@ local function ScanTaxiMap()
   livePrices = {}
   reachable = {}
   nodeNames = {}
+  guessedRoutes = {}
   nodeButtons = {}
   offer = nil
 
@@ -557,9 +638,14 @@ local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("|cffff55ff[SmartFlight Debug]|r")
   GameTooltip:AddLine(string.format("  %s -> %s (%s)", tostring(currentOrigin), tostring(dest), tostring(side)))
-  local _, timeSrc = ns.GetTime(side, currentOrigin, dest)
+  local _, timeSrc = LegTime(side, currentOrigin, dest)
+  local function Via(a, b)
+    local route, exact = TicketRoute(side, a, b)
+    return (route and table.concat(route, " > ") or "?") .. (exact and " (game)" or " (guess)")
+  end
   GameTooltip:AddLine(string.format("  Direct: %s c (live), %s s (%s)", tostring(directPrice),
       tostring(directTime and math.floor(directTime + 0.5)), tostring(timeSrc)))
+  GameTooltip:AddLine("  Flies: " .. Via(currentOrigin, dest))
   local rep, repSrc = ns.ReputationFactor(side, currentOrigin)
   GameTooltip:AddLine(string.format("  Discount here: x%s (%s), Frequent Flier: %s", tostring(rep), repSrc,
       ns.HasFrequentFlier() and "yes" or "no"))
@@ -571,9 +657,10 @@ local function AddDebugLines(side, dest, directPrice, directTime, best, isBetter
   for i = 1, #best.path - 1 do
     local a, b = best.path[i], best.path[i + 1]
     local price, info = ns.LegPrice(side, a, b, currentOrigin, livePrices)
-    local t, tSrc = ns.GetTime(side, a, b)
+    local t, tSrc = LegTime(side, a, b)
     GameTooltip:AddLine(string.format("    %s > %s: %s c (%s, discount %s), %s s (%s)", a, b, tostring(price),
-        info.source, tostring(info.discount or "-"), tostring(t), tostring(tSrc)))
+        info.source, tostring(info.discount or "-"), tostring(t and math.floor(t + 0.5)), tostring(tSrc)))
+    GameTooltip:AddLine("      flies " .. Via(a, b))
   end
 end
 
@@ -595,7 +682,8 @@ local function FindBestRoute(side, dest, mode)
       return price, info.estimated
     end,
     legTime = function(from, to)
-      return LegTime(side, from, to)
+      local t, source = LegTime(side, from, to)
+      return t, source == "route"
     end,
   })
 end
@@ -675,10 +763,11 @@ local function OnTaxiNodeEnter(button)
     ns.ObserveDiscount(side, currentOrigin, livePrices)
   end
   local directPrice = livePrices[dest]
-  local directTime = LegTime(side, currentOrigin, dest)
+  local directTime, directSource = LegTime(side, currentOrigin, dest)
 
   -- For ns.AddMapTooltip.
-  local info = { directPrice = directPrice, directTime = directTime, gamePrice = TaxiNodeCost(index) }
+  local info = { directPrice = directPrice, directTime = directTime, directTimeEst = directSource == "route",
+    gamePrice = TaxiNodeCost(index) }
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
     info.trip = dest == journey.finalDestination and "Last ticket of your split trip" or
@@ -690,7 +779,9 @@ local function OnTaxiNodeEnter(button)
     if mode == "cheapest" then
       isBetter = ns.SplitSaving(directPrice, best) ~= nil
     else
-      isBetter = directTime ~= nil and not best.timeUnknown and best.totalTime < directTime
+      -- An added-up direct time can be some seconds off, too much to call a split faster.
+      isBetter = directTime ~= nil and directSource ~= "route" and not best.timeUnknown and
+                     best.totalTime < directTime
     end
   end
 
@@ -708,6 +799,7 @@ local function OnTaxiNodeEnter(button)
         saved = saved,
         timeDiff = timeDiff,
         estimated = best.priceEstimated,
+        timeEstimated = best.timeEstimated or directSource == "route",
         mode = mode,
       }
       RefreshTaxiPanel()
@@ -754,11 +846,8 @@ local function OnTakeoff(ticket)
     speedFactor = ns.SpeedFactor(),
   }
   -- For the window: a time the player measured gives a countdown, a built-in one "lands around".
-  local t, source = ns.GetTime(ns.PlayerSide(), ticket.from, ticket.to)
-  if t then
-    SmartFlightCharDB.flight.expected = t * ns.SpeedFactor()
-    SmartFlightCharDB.flight.expectedExact = source == "measured"
-  end
+  SmartFlightCharDB.flight.expected = ticket.time
+  SmartFlightCharDB.flight.expectedExact = ticket.time and ticket.timeSource == "measured"
 
   local result = ns.OnTicketBought(ticket.from, ticket.to, ticket.price, time(), ticket.suggestion,
       ticket.chosen)
@@ -801,8 +890,11 @@ local function OnTakeTaxiNode(index)
     -- The direct price hadn't loaded when the split was found; without it the trip isn't tracked.
     suggestion.directPrice = livePrices[suggestion.finalDestination]
   end
+  -- Now, while the map can still say which way the ticket flies.
+  local flightTime, timeSource = LegTime(ns.PlayerSide(), currentOrigin, dest)
   pendingTicket = { from = currentOrigin, to = dest, price = livePrices[dest], suggestion = suggestion,
-    withGo = buyingWithGo, chosen = buyingSplit ~= nil }
+    withGo = buyingWithGo, chosen = buyingSplit ~= nil,
+    time = flightTime, timeSource = timeSource }
   WatchTakeoff(pendingTicket, 0)
 end
 

@@ -145,6 +145,31 @@ test("split saving: only savings above rounding count", function()
   eq(ns.SplitSaving(100, { path = { "A", "C" }, totalPrice = 10 }), nil, "direct route")
 end)
 
+test("a whole ticket's time is used only when it fits the ticket's route", function()
+  local hops = { ["A>B"] = 100, ["B>C"] = 202, ["C>D"] = 102, ["A>Ironforge"] = 100, ["Ironforge>C"] = 244 }
+  local function hop(from, to)
+    return hops[from .. ">" .. to]
+  end
+  local function time(route, whole, exact, tolerance)
+    local t, added = ns.TicketTime(route, whole, exact, hop, tolerance)
+    return tostring(t) .. (added and " added" or "")
+  end
+  -- 100 + 202 s, and 2 s less for not landing at B: 300 s.
+  eq(time({ "A", "B", "C" }, 280, true), "280", "20 s shorter")
+  eq(time({ "A", "B", "C" }, 279, true), "300 added", "too short for this route")
+  eq(time({ "A", "B", "C" }, 320, true), "320", "20 s longer")
+  eq(time({ "A", "B", "C" }, 321, true), "300 added", "too long for the game's route")
+  eq(time({ "A", "B", "C", "D" }, nil, true), "400 added", "past two flight masters")
+  eq(time({ "A", "Ironforge", "C" }, nil, true), "300 added", "44 s less for not landing in Ironforge")
+  eq(time({ "A", "B", "C" }, 900, false), "900", "a guessed route can't show it is too long")
+  eq(time({ "A", "B", "C" }, 200, false), "300 added", "but it can show it is too short")
+  eq(time({ "A", "B", "C" }, 240, true, 60), "240", "a wider tolerance")
+  eq(time({ "A", "B", "C" }, 239, true, 60), "300 added", "and its limit")
+  eq(time({ "A", "B", "X" }, 50, true), "50", "a flight path with no time: can't check")
+  eq(time({ "A", "B" }, 50, true), "50", "one flight path")
+  eq(time(nil, 50, true), "50", "route unknown")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

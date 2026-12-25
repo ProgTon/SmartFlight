@@ -65,3 +65,11 @@ returns can be read from play that is recorded anyway.
 | T1 | Hover a split: "SmartFlight" sits in the top edge of a thin box around all of SmartFlight's text, no line runs through text or outside the tooltip, no text touches the right edge, the coins look like the game's, and a percentage follows the saving and the time difference | OK (2026-12-25, Anton's screenshot of Menethil Harbor → Darkshire). Anton then asked for the percentage right after the amount: "99c (15%) cheaper" |
 | T2 | Then hover a destination without a split (the box fits the one line), and something outside the map, such as a bag item (no box) (`/probe` sftip-2) | open |
 | T3 | Menethil Harbor map, hover Darkshire (and other splits): the tooltip doesn't cover the drawn route where another side of the flight master is free, and it stays put while the mouse moves on the node. Right after a split whose tooltip moved, a bag item's tooltip is in its usual place, with no box (`/probe` sftip-3) | Route visible at Menethil Harbor → Darkshire: OK (2026-12-25, Anton's screenshot). Jumping and the bag item: open |
+
+## The way a ticket flies: line and times (not released yet)
+
+| # | Check | Result |
+|---|---|---|
+| L1 | Thelsamar map, `/sf debug`, hover Lakeshire: "Flies: Thelsamar > Ironforge > Stormwind > Lakeshire (game)". "(guess)" there means the game didn't answer `GetNumRoutes` / `TaxiGetNodeSlot` (`/probe` sfline-1) | open |
+| L2 | Same map in fastest mode, hover Darkshire: no faster split via Lakeshire (before: "38s (10%) faster") (`/probe` sfline-1) | open |
+| L3 | Menethil Harbor map in cheapest mode, hover Darkshire: the green line goes Thelsamar, Ironforge, Stormwind, Darkshire, with rings only on Thelsamar and Darkshire. With `/sf debug` on, the first ticket, which isn't under the mouse, "flies Menethil Harbor > Thelsamar (game)" (`/probe` sfline-2) | open |
