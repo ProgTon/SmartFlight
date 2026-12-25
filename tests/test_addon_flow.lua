@@ -1507,6 +1507,129 @@ test("times of an hour or more show hours", function()
   eq(ns.FormatTime(1234 * 60 + 5), "20h 34m", "a long total")
 end)
 
+-- Anton's map of 2026-12-25: Thelsamar, without Farholde Keep. The ticket to Lakeshire flies
+-- through Ironforge and Stormwind; its built-in time (267 s) is from someone who flew another way.
+local function thelsamar()
+  SmartFlightCharDB.journey = nil
+  SmartFlightDB.routes.Alliance = {}
+  setMap({ { "Thelsamar", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 99 }, { "Stormwind", "REACHABLE", 144 },
+    { "Lakeshire", "REACHABLE", 333 }, { "Darkshire", "REACHABLE", 441 }, { "Sentinel Hill", "REACHABLE", 243 },
+    { "Menethil Harbor", "REACHABLE", 297 }, { "Southshore", "REACHABLE", 594 },
+    { "Farholde Keep", "NONE", 0 } })
+  fire("TAXIMAP_CLOSED")
+  fire("TAXIMAP_OPENED")
+  runTimers()
+end
+-- The game's routes on that map: map indexes, start first.
+local function gameRoutes(routes)
+  GetNumRoutes = function(i)
+    return routes[i] and #routes[i] - 1 or 0
+  end
+  TaxiGetNodeSlot = function(i, hop, isSource)
+    return routes[i][isSource and hop or hop + 1]
+  end
+end
+local THELSAMAR = { [2] = { 1, 2 }, [3] = { 1, 2, 3 }, [4] = { 1, 2, 3, 4 }, [5] = { 1, 2, 3, 5 },
+  [6] = { 1, 2, 3, 6 }, [7] = { 1, 7 }, [8] = { 1, 7, 8 } }
+
+test("no faster split from a time flown another way", function()
+  for _, source in ipairs({ "game", "guess" }) do
+    if source == "game" then
+      gameRoutes(THELSAMAR)
+    end
+    thelsamar()
+    SmartFlightDB.settings.optimizeFor = "fastest"
+    hover(5)
+    eq(tooltipHas("Direct flight || 6m 20s  "), true, source .. ": direct")
+    eq(tooltipHas("Faster with"), false, source .. ": no split via Lakeshire")
+    hover(4)
+    eq(tooltipHas("Direct flight || 7m 12s (est.)  "), true, source .. ": 109 + 210 + 113 s, not 4m 27s")
+    take(4)
+    onTaxi = true
+    runTimers()
+    eq(SmartFlightCharDB.flight.expected, 432, source .. ": the landing time in the window too")
+    eq(SmartFlightCharDB.flight.expectedExact, false, source .. ": not a countdown")
+    onTaxi = false
+    SmartFlightCharDB.flight, SmartFlightCharDB.journey = nil, nil
+    GetNumRoutes, TaxiGetNodeSlot = nil, nil
+  end
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+end)
+
+test("a direct time added up from its flight paths doesn't make a split faster", function()
+  -- 900 s doesn't fit the game's route. The ticket from Ironforge (60 s) would look faster.
+  local times = ns.DefaultTimes.Alliance.Thelsamar
+  local saved = times.Darkshire
+  times.Darkshire = { time = 900 }
+  gameRoutes(THELSAMAR)
+  thelsamar()
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  SmartFlightDB.routes.Alliance = { Stormwind = { Darkshire = { time = 30 } },
+    Ironforge = { Darkshire = { time = 60 } } }
+  hover(5)
+  eq(tooltipHas("Direct flight || 5m 49s (est.)  "), true, "109 + 210 + 30 s")
+  eq(tooltipHas("Faster with"), false, "no split")
+  times.Darkshire = saved
+  SmartFlightDB.routes.Alliance = {}
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+  GetNumRoutes, TaxiGetNodeSlot = nil, nil
+end)
+
+test("with Farholde Keep discovered, the built-in time fits and the split is back", function()
+  thelsamar()
+  map[9] = { "Farholde Keep", "REACHABLE", 567 }
+  gameRoutes({ [4] = { 1, 9, 4 }, [5] = { 1, 2, 3, 5 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  hover(5)
+  eq(tooltipHas("Buy a new ticket at Lakeshire"), true, "split")
+  eq(tooltipHas("5m 42s || 38s (10%) faster"), true, "267 + 15 + 60 s")
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+  GetNumRoutes, TaxiGetNodeSlot = nil, nil
+end)
+
+test("the green line follows the way each ticket flies", function()
+  local function buttonOf(name)
+    return name
+  end
+  local function drawn()
+    local out = {}
+    for _, s in ipairs(ns.RouteSegments()) do
+      out[#out + 1] = s[1] .. ">" .. s[2]
+    end
+    return table.concat(out, " ")
+  end
+  local show, routeOf, path = ns.ShowRouteOnMap, nil, nil
+  ns.ShowRouteOnMap = function(p, b, n, r)
+    path, routeOf = p, r
+    return show(p, b, n, r)
+  end
+  gameRoutes(THELSAMAR)
+  thelsamar()
+  hover(8) -- cheaper via Ironforge, while the direct flight goes through Menethil Harbor
+  eq(table.concat(path, ">"), "Thelsamar>Ironforge>Southshore", "split")
+  eq(show({ "Thelsamar", "Lakeshire", "Darkshire" }, buttonOf, nil, routeOf), 2, "rings only where you land")
+  eq(drawn(), "Thelsamar>Ironforge Ironforge>Stormwind Stormwind>Lakeshire Lakeshire>Darkshire", "through both")
+  -- A later ticket: the game can't be asked, so the fastest way through known flight masters.
+  show({ "Thelsamar", "Menethil Harbor", "Stormwind" }, buttonOf, nil, routeOf)
+  eq(drawn(), "Thelsamar>Menethil Harbor Menethil Harbor>Ironforge Ironforge>Stormwind", "later ticket")
+  show({ "Thelsamar", "Lakeshire" }, buttonOf)
+  eq(drawn(), "Thelsamar>Lakeshire", "no way known: straight")
+  show({ "Thelsamar", "Lakeshire" }, function(name)
+    return name ~= "Stormwind" and name or nil
+  end, nil, routeOf)
+  eq(drawn(), "Thelsamar>Ironforge Ironforge>Lakeshire", "a flight master without a button is skipped")
+  -- Answers that don't lead from here to the destination aren't used.
+  gameRoutes({ [4] = { 5, 3, 4 } })
+  eq(table.concat(routeOf("Thelsamar", "Lakeshire"), ">"), "Thelsamar>Ironforge>Stormwind>Lakeshire", "wrong start")
+  gameRoutes({ [4] = { 1, 2, 3 } })
+  eq(table.concat(routeOf("Thelsamar", "Lakeshire"), ">"), "Thelsamar>Ironforge>Stormwind>Lakeshire", "wrong end")
+  GetNumRoutes, TaxiGetNodeSlot = nil, nil
+  ns.ShowRouteOnMap = show
+  fire("TAXIMAP_CLOSED")
+end)
+
 print(string.format("%d passed, %d failed", passed, failed))
 if failed > 0 then
   os.exit(1)

@@ -12,10 +12,12 @@ All notable changes to **SmartFlight** are documented in this file.
 
 - The flight map tooltip is easier to read. Everything SmartFlight adds is in its own box, the direct price no longer shows twice, prices use coin icons, and a split says in plain words how it compares ("3m 16s (54%) longer").
 - The flight map tooltip moves to another side of the flight master when it would cover the route drawn on the map.
+- The green line on the flight map follows the way each ticket flies, also through flight masters where you don't land. It used to go straight from stop to stop. Rings still mark only your stops.
 - Times of an hour or more show as hours and minutes ("20h 34m" instead of "1234m 5s"), such as your total time in the air.
 
 ### Fixed
 
+- Some flight times were too short, so SmartFlight could call a split faster when it was slower. A built-in time could be from someone who had discovered more flight masters and flew a shorter way, such as Thelsamar to Lakeshire without going through Ironforge and Stormwind. A time that doesn't fit the way your ticket flies is now added up from the flight paths on that way, and marked "(est.)".
 - Taking a new split with Shift-click at a stop of another split trip kept the old trip, so Fly On at stops could fly you on toward the old destination. The split you pick now replaces the old trip.
 - A split taken before the direct ticket's price had loaded wasn't tracked as a trip, so Fly On at stops didn't work for it.
 - Splits no longer stop at flight masters your character hasn't discovered yet. SmartFlight counted every flight master listed on the map as known. This corrects itself the next time you open a flight map.

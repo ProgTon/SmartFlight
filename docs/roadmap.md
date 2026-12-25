@@ -36,6 +36,7 @@ much time it costs.
 | 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
 | 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
 | 2026-12-25 | **New flight map tooltip** (Anton, picked from drawings): SmartFlight's lines in a thin box with the title set into its top edge, the direct price not repeated, coin icons, differences in plain words. PR #30's two-route tooltip would have to be adapted to it. |
+| 2026-12-25 | **The green line follows the way each ticket really flies** (Anton: a straight line from Thelsamar to Lakeshire was confusing, since that ticket flies through Ironforge and Stormwind). Rings only mark where you land. The same flight had a built-in time from a shorter way, so its "faster" split was wrong: times are now checked against the route. |
 | 2026-12-25 | **The flight map tooltip keeps off the drawn route** (Anton: it covered the route in a CurseForge screenshot). It goes to the side of the flight master that covers the least of the route, and stays in the game's place when that is as good. |
 
 ## Open questions
@@ -104,7 +105,9 @@ The debug tooltip shows which step was used for each leg.
 - Ignored measurements: under 10 s, or over 2× the built-in time.
 - Each split-ticket stop adds 15 s (landing, new ticket).
 - The game only routes through flight masters the character knows, so built-in game-route times
-  can differ per character; measured times are the reliable ones.
+  can differ per character; measured times are the reliable ones. Since 2026-12-25 a built-in time that
+  doesn't fit the ticket's own route is replaced by the sum of its flight paths, marked (est.)
+  (architecture, "The way a ticket flies").
 
 ## Status and next
 

@@ -9,11 +9,11 @@ ns = ns or {}
 --   neighbors  function(node) -> set { [dest] = true } of possible tickets from node
 --   usable     function(node) -> true if the route may stop at node (the character knows it)
 --   legPrice   function(from, to) -> price or nil, estimated (bool)
---   legTime    function(from, to) -> seconds or nil
+--   legTime    function(from, to) -> seconds or nil, estimated (bool)
 --   layover    seconds added for every stop (default 15)
 -- Cheapest skips legs with an unknown price; fastest skips legs with an unknown time.
 -- Returns nil, or { path = {start, ..., goal}, totalPrice, totalTime, priceUnknown,
--- priceEstimated, timeUnknown }. totalTime includes layovers.
+-- priceEstimated, timeUnknown, timeEstimated }. totalTime includes layovers.
 function ns.FindRoute(start, goal, opts)
   local fastest = opts.mode == "fastest"
   local layover = opts.layover or 15
@@ -42,7 +42,7 @@ function ns.FindRoute(start, goal, opts)
     for dest in pairs(opts.neighbors(node) or {}) do
       if not done[dest] and dest ~= start and (dest == goal or opts.usable(dest)) then
         local price, priceEst = opts.legPrice(node, dest)
-        local time = opts.legTime(node, dest)
+        local time, timeEst = opts.legTime(node, dest)
         if node ~= start and time then
           time = time + layover
         end
@@ -63,6 +63,7 @@ function ns.FindRoute(start, goal, opts)
               priceUnknown = cur.priceUnknown or price == nil,
               priceEstimated = cur.priceEstimated or (priceEst and true or false),
               timeUnknown = cur.timeUnknown or time == nil,
+              timeEstimated = cur.timeEstimated or (timeEst and true or false),
               prev = node,
             }
           end
@@ -87,7 +88,40 @@ function ns.FindRoute(start, goal, opts)
     priceUnknown = rec.priceUnknown or false,
     priceEstimated = rec.priceEstimated or false,
     timeUnknown = rec.timeUnknown or false,
+    timeEstimated = rec.timeEstimated or false,
   }
+end
+
+-- A ticket over several flight paths flies through flight masters on the way, and which ones depends
+-- on those the character knows. The saved time of the whole ticket (built-in) may be from someone who
+-- flew another way, so it is only used when it fits the flight paths of this ticket's own route.
+-- Not landing on the way mostly saves a few seconds. The most in InFlight's times (646 tickets of
+-- both factions, 2026-12-25): 49 s past one flight master, 61 s past two, 85 s past three.
+local PASSING_SAVED, PASSING_SAVED_EACH = 30, 20
+
+-- Time of a ticket that flies `route` (node names, start and end included).
+--   wholeTime  the saved time of the whole ticket, or nil
+--   exact      true if the route is the game's own, not SmartFlight's guess of it. A guess is the
+--              fastest way there, so it can only show that wholeTime is too short.
+--   hopTime    function(from, to) -> seconds or nil, for one flight path
+-- Returns seconds or nil, and true if it was added up from the flight paths instead of wholeTime.
+function ns.TicketTime(route, wholeTime, exact, hopTime)
+  if not route or #route < 3 then
+    return wholeTime, false
+  end
+  local sum = 0
+  for i = 1, #route - 1 do
+    local t = hopTime(route[i], route[i + 1])
+    if not t then
+      return wholeTime, false
+    end
+    sum = sum + t
+  end
+  local slack = PASSING_SAVED + PASSING_SAVED_EACH * (#route - 2)
+  if wholeTime and wholeTime >= sum - slack and (not exact or wholeTime <= sum + slack) then
+    return wholeTime, false
+  end
+  return sum, true
 end
 
 -- Money a split-ticket route saves over the direct ticket, or nil when it saves nothing real.

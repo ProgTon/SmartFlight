@@ -8,6 +8,7 @@ local _, ns = ...
 
 local WHITE, GREY, GREEN, ORANGE, BLUE = "|cffffffff", "|cffaaaaaa", "|cff33ff66", "|cffffaa00", "|cff66ccff"
 local GOLD = "|cffffd100"
+local EST = GREY .. " (est.)|r"
 local TITLE_INDENT = "   " -- room for the piece of the top edge left of the title
 local INDENT = "  " -- keeps the text off the box's sides
 local BOX_COLOR = { 0.6, 0.51, 0.3 }
@@ -143,10 +144,13 @@ local function AddSplit(split)
 
   local price = GREY .. "unknown price|r"
   if not best.priceUnknown then
-    price = WHITE .. Coins(best.totalPrice) .. "|r" .. (best.priceEstimated and GREY .. " (est.)|r" or "")
+    price = WHITE .. Coins(best.totalPrice) .. "|r" .. (best.priceEstimated and EST or "")
   end
   local priceDiff = Difference(split.saved and -split.saved, split.directPrice, Coins, "cheaper", "more", "same price")
-  local time = split.timeDiff and WHITE .. ns.FormatTime(best.totalTime) .. "|r" or GREY .. "unknown time|r"
+  local time = GREY .. "unknown time|r"
+  if split.timeDiff then
+    time = WHITE .. ns.FormatTime(best.totalTime) .. "|r" .. (best.timeEstimated and EST or "")
+  end
   local timeDiff = Difference(split.timeDiff, split.directTime, ns.FormatTime, "faster", "longer", "same time")
   -- What the mode is about comes first.
   if fastest then
@@ -161,6 +165,7 @@ end
 -- Adds SmartFlight's lines and the box. info:
 --   trip         a line about the split trip under way, or nil
 --   directPrice, directTime   nil when unknown
+--   directTimeEst   the direct time was added up from its flight paths
 --   gamePrice    the price in the game's own line above ours
 --   split        { mode, best (from FindRoute), saved, timeDiff, directPrice, directTime }, or nil
 --   canTake      Shift-click takes the split
@@ -172,7 +177,10 @@ function ns.AddMapTooltip(info)
     Line("|cff00ff00" .. info.trip .. "|r")
   end
   -- The game shows the direct price itself; only say it when its line has none (yet).
-  local direct = info.directTime and WHITE .. ns.FormatTime(info.directTime) .. "|r" or GREY .. "unknown time|r"
+  local direct = GREY .. "unknown time|r"
+  if info.directTime then
+    direct = WHITE .. ns.FormatTime(info.directTime) .. "|r" .. (info.directTimeEst and EST or "")
+  end
   if not info.directPrice then
     direct = GREY .. "unknown price|r" .. WHITE .. ", |r" .. direct
   elseif info.directPrice == 0 or info.directPrice ~= info.gamePrice then

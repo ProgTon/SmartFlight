@@ -31,9 +31,9 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `Pricing.lua` | Frequent Flier, reputation discounts, price of a leg | `HasFrequentFlier`, `RefreshFrequentFlier`, `SpeedFactor`, `PerkPriceFactor`, `GetReaction`, `ReputationFactor`, `ObserveDiscount`, `LegPrice` |
 | `Trips.lua` | Split-ticket trip detection and flight totals. Pure: names, prices and times come in as arguments | `OnTicketBought`, `OnArrived`, `LandingMissed`, `RecordFlight`, `PendingJourney`, `FlyOnJourney`, `NextStop`, `NpcID`, `InterruptJourney`, `DropJourney` |
 | `History.lua` | The flight log (every flight and trip, compact strings) and what the window shows from it: list rows by month, overview figures. Pure except `date()` | `InitHistory`, `LogFlight`, `LogTrip`, `JourneyLegs`, `HistoryItems`, `HistoryRows`, `HistorySummary`, `HistoryCharacters`, `ShortName`, `TripDirect`, `SplitSums`, `SavedPercent`, `TimePercent` |
-| `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
+| `Router.lua` | Route search (Dijkstra), and the time of a ticket that flies through other flight masters. Pure: everything comes in as functions | `FindRoute`, `SplitSaving`, `TicketTime` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Percent`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
-| `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap`, `RouteSegments` |
+| `MapOverlay.lua` | Draws a split route on the flight map (a line along the way each ticket flies, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap`, `RouteSegments` |
 | `MapTooltip.lua` | SmartFlight's part of a destination's flight map tooltip: the lines, and the box around them with the title in its top edge (own frame, child of `GameTooltip`) | `AddMapTooltip`, `PlaceMapTooltip`, `HideMapTooltipBox` |
 | `Core.lua` | Events, hooks, map scan, what the tooltip says, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI`, `BuyWhenPriced`, `StopWaitingPurchase` |
 | `Window.lua` | The SmartFlight window in the Achievements/Statistics look (as Countless): tabs Overview / History / Settings on the left with the flight or trip under way below them; the History and Overview lists draw a fixed set of reused rows | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `RowText`, `OverviewRows` |
@@ -164,7 +164,7 @@ timing on 10,000 flights: decode about 30 ms (once per change), rows about 11 ms
 known to the character; the goal always is), `opts.legPrice`, `opts.legTime`, `opts.layover`
 (15 s per stop). Cheapest skips legs with no known price; fastest skips legs with no known time.
 Ties break on the other measure. Returns `{ path, totalPrice, totalTime, priceUnknown,
-priceEstimated, timeUnknown }`.
+priceEstimated, timeUnknown, timeEstimated }`.
 
 In `Core.lua`, neighbors of the start are the live destinations; of other nodes, everything in
 `ns.Destinations`. Leg prices come from `ns.LegPrice` (live → seen list price (account-wide for a
@@ -172,8 +172,23 @@ single flight path, this character's own for longer tickets) → segment base
 price, × reputation factor × Frequent Flier; at a flight master whose discount wasn't seen, the factor
 comes from its faction standing, else the median of discounts seen elsewhere in the same group, else 1;
 the groups are shared flight masters, where both factions have a flight path (Booty Bay,
-Gadgetzan, Everlook, Cenarion Hold...; `ns.IsSharedNode`), and faction flight masters). Leg times from `ns.GetTime` (measured → built-in)
-× `ns.SpeedFactor()`.
+Gadgetzan, Everlook, Cenarion Hold...; `ns.IsSharedNode`), and faction flight masters). Leg times from `LegTime`: `ns.GetTime`
+(measured → built-in), checked against the ticket's route (below), × `ns.SpeedFactor()`.
+
+**The way a ticket flies** (`TicketRoute` in `Core.lua`). A ticket over several flight paths flies through
+flight masters on the way, and which ones depends on those the character knows.
+- From the open map's flight master, the game says it: `GetNumRoutes(index)` flight paths, each between two
+  map indexes, `TaxiGetNodeSlot(index, i, isSource)`. An answer that doesn't lead from here to the
+  destination isn't used.
+- For later tickets (and if the game doesn't answer) it is a guess: the single flight path if there is one,
+  else the fastest way through known flight masters. Kept per map opening (`guessedRoutes`).
+
+It is used for the map line and for times: `ns.TicketTime` uses a built-in time only if it fits the sum of the
+route's flight paths (up to 30 s + 20 s per flight master passed shorter; also not that much longer when the
+route is the game's own). Otherwise the sum is the time, marked `(est.)`. A measured time always wins.
+The sum counts landings the ticket doesn't make, so it is a little long: fastest mode suggests nothing when the
+direct time is such a sum. Seen 2026-12-25: Thelsamar → Lakeshire, built-in 267 s, flies via Ironforge and
+Stormwind (the live price 333 = (110 + 50 + 210) × 0.9), 432 s as a sum.
 
 Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
 `tests/test_addon_flow.lua` loads every file in the TOC against a stubbed WoW API and runs a
@@ -185,7 +200,7 @@ that the real client behaves like the stubs.
 - **Flight map tooltip** (`MapTooltip.lua`, flow step 3): lines on `GameTooltip` under a
   "SmartFlight" title: the direct flight's time (its price only when it is unknown, 0 or missing
   from the game's own line above), and for a split the stops, price and time, each with its difference to the
-  right; what the mode is about comes first. `(est.)` marks prices that rely on a guessed discount.
+  right; what the mode is about comes first. `(est.)` marks prices that rely on a guessed discount, and times added up from flight paths.
   A thin box is drawn around them, anchored to the tooltip's lines (`GetLeftLine`), and hidden when the tooltip is
   cleared or hidden (`HookScript` on `OnTooltipCleared` and `OnHide`), since the whole game shares
   it. If the title's width can't be read, the text shows without the box. Debug lines come after the box.
@@ -205,7 +220,7 @@ that the real client behaves like the stubs.
   calls `ns.RefreshUI()`, which refreshes both; total saved, "More" (opens the window), logo.
 - **Map overlay** (`MapOverlay.lua`), unless `mapDrawings` is off (then `RefreshMapRoute` clears
   it; tooltips and the panel are unchanged): the rest of the trip under way, else the offer, as a green
-  line from node to node, numbered rings on the stops and a gold ring on the destination. During
+  line along the way each ticket flies (`TicketRoute`; rings only where the player lands), numbered rings on the stops and a gold ring on the destination. During
   a trip, the next stop gets a bigger ring labelled "Next" (e.g. when Fly On at stops is off or
   Shift was held).
   Anchored to the node buttons: the button the hover hook received, else `TaxiButton<index>`.
@@ -262,7 +277,7 @@ that the real client behaves like the stubs.
 ## WoW API used
 
 `CreateFrame`, `hooksecurefunc`, `NumTaxiNodes`, `TaxiNodeGetType`, `TaxiNodeName`, `TaxiNodeCost`,
-`TakeTaxiNode`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`, `C_Timer.After`,
+`TakeTaxiNode`, `GetNumRoutes`, `TaxiGetNodeSlot`, `TaxiNodeOnButtonEnter`, `UnitOnTaxi`, `UnitFactionGroup`, `time`, `C_Timer.After`,
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `IsShiftKeyDown`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
 `UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`,
@@ -311,7 +326,12 @@ Sensitive areas first; check these before changing related code.
 8. **Titan Panel and the minimap button** work on Forever (seen in game, 2026-12). The data
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
-   authors knew; characters who know fewer may get longer game routes.
+   authors knew; characters who know fewer may get longer game routes. `ns.TicketTime` catches the ones that
+   are clearly too short; a difference of up to about a minute can still pass. For tickets after the first, the
+   route is a guess. A time the player measured before discovering a flight master on a shorter way is kept
+   until they fly it again. `GetNumRoutes` and `TaxiGetNodeSlot` exist on Forever (reference), but only
+   Blizzard's `Blizzard_FlightMap` uses `TaxiGetNodeSlot`; their answers with `TaxiFrame` need the in-game
+   check L1.
 10. **Map overlay:** confirmed in game (2026-12-19, build 71542): the node buttons are
     `TaxiButton<index>`, an addon button may call `TakeTaxiNode` (also right at `TAXIMAP_OPENED`
     for "Fly On at stops"), and Shift held while talking to the flight master is still seen.
