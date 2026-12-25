@@ -37,24 +37,35 @@ local function EnsureBox()
     return t
   end
   local left, right, bottom, stub = Edge(), Edge(), Edge(), Edge()
-  left:SetWidth(1)
   left:SetPoint("TOPLEFT")
   left:SetPoint("BOTTOMLEFT")
-  right:SetWidth(1)
   right:SetPoint("TOPRIGHT")
   right:SetPoint("BOTTOMRIGHT")
-  bottom:SetHeight(1)
   bottom:SetPoint("BOTTOMLEFT")
   bottom:SetPoint("BOTTOMRIGHT")
-  stub:SetHeight(1)
   stub:SetPoint("TOPLEFT")
   stub:SetWidth(STUB)
   box.top = Edge() -- from the title's end to the right side
-  box.top:SetHeight(1)
+  box.vertical, box.horizontal = { left, right }, { bottom, stub, box.top }
   -- The tooltip is shared with the rest of the game: never leave the box on someone else's.
   GameTooltip:HookScript("OnTooltipCleared", ns.HideMapTooltipBox)
   GameTooltip:HookScript("OnHide", ns.HideMapTooltipBox)
   return box
+end
+
+-- One unit, but never under one screen pixel: at a small UI scale an edge could vanish. Set each
+-- time, since the scale can change.
+local function SetThickness()
+  local size = 1
+  if PixelUtil and PixelUtil.GetNearestPixelSize then
+    size = PixelUtil.GetNearestPixelSize(1, box:GetEffectiveScale(), 1)
+  end
+  for _, t in ipairs(box.vertical) do
+    t:SetWidth(size)
+  end
+  for _, t in ipairs(box.horizontal) do
+    t:SetHeight(size)
+  end
 end
 
 -- Draws the box from the title's line to the last line. Without the lines' font strings or a
@@ -69,6 +80,7 @@ local function ShowBox(titleLine, lastLine)
     return
   end
   EnsureBox()
+  SetThickness()
   box:ClearAllPoints()
   box:SetPoint("TOPLEFT", title, "LEFT", -BOX_OUT, 0) -- LEFT: halfway down the title
   box:SetPoint("BOTTOMLEFT", last, "BOTTOMLEFT", -BOX_OUT, -5)
@@ -93,7 +105,7 @@ local function Coins(copper)
 end
 
 local function Line(text)
-  GameTooltip:AddLine(INDENT .. text)
+  GameTooltip:AddLine(INDENT .. text .. INDENT)
 end
 
 local function DoubleLine(left, right)
@@ -104,7 +116,10 @@ end
 local function Difference(diff, direct, format, less, more, same)
   if not diff then
     return ""
-  elseif diff == 0 then
+  end
+  -- Frequent Flier and discounts give fractions: under half a second or copper is no difference.
+  diff = math.floor(diff + 0.5)
+  if diff == 0 then
     return GREY .. same .. "|r"
   end
   local percent = ns.Percent(diff, direct)
@@ -144,6 +159,7 @@ end
 -- Adds SmartFlight's lines and the box. info:
 --   trip         a line about the split trip under way, or nil
 --   directPrice, directTime   nil when unknown
+--   gamePrice    the price in the game's own line above ours
 --   split        { mode, best (from FindRoute), saved, timeDiff, directPrice, directTime }, or nil
 --   canTake      Shift-click takes the split
 function ns.AddMapTooltip(info)
@@ -153,12 +169,12 @@ function ns.AddMapTooltip(info)
   if info.trip then
     Line("|cff00ff00" .. info.trip .. "|r")
   end
-  -- The game shows the direct price itself; only say it when there is none (yet).
+  -- The game shows the direct price itself; only say it when its line has none (yet).
   local direct = info.directTime and WHITE .. ns.FormatTime(info.directTime) .. "|r" or GREY .. "unknown time|r"
   if not info.directPrice then
     direct = GREY .. "unknown price|r" .. WHITE .. ", |r" .. direct
-  elseif info.directPrice == 0 then
-    direct = WHITE .. Coins(0) .. ", |r" .. direct
+  elseif info.directPrice == 0 or info.directPrice ~= info.gamePrice then
+    direct = WHITE .. Coins(info.directPrice) .. ", |r" .. direct
   end
   DoubleLine(WHITE .. "Direct flight|r", direct)
   if info.split then

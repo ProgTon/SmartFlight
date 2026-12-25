@@ -62,5 +62,5 @@ returns can be read from play that is recorded anyway.
 
 | # | Check | Result |
 |---|---|---|
-| T1 | Hover a split: "SmartFlight" sits in the top edge of a thin box around all of SmartFlight's text, no line runs through text or outside the tooltip, the coins look like the game's, and a percentage follows the saving and the time difference (`/probe` sftip-1) | open |
+| T1 | Hover a split: "SmartFlight" sits in the top edge of a thin box around all of SmartFlight's text, no line runs through text or outside the tooltip, no text touches the right edge, the coins look like the game's, and a percentage follows the saving and the time difference (`/probe` sftip-1) | open |
 | T2 | Then hover a destination without a split (the box fits the one line), and something outside the map, such as a bag item (no box) (`/probe` sftip-2) | open |

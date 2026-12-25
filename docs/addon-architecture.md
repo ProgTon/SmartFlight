@@ -183,8 +183,8 @@ that the real client behaves like the stubs.
 ## UI
 
 - **Flight map tooltip** (`MapTooltip.lua`, flow step 3): lines on `GameTooltip` under a
-  "SmartFlight" title: the direct flight's time (its price only when it is unknown or 0, since the
-  game shows it above), and for a split the stops, price and time, each with its difference to the
+  "SmartFlight" title: the direct flight's time (its price only when it is unknown, 0 or missing
+  from the game's own line above), and for a split the stops, price and time, each with its difference to the
   right; what the mode is about comes first. `(est.)` marks prices that rely on a guessed discount.
   A thin box is drawn around them, anchored to the tooltip's lines (`GetLeftLine`), and hidden when the tooltip is
   cleared or hidden (`HookScript` on `OnTooltipCleared` and `OnHide`), since the whole game shares

@@ -677,7 +677,8 @@ local function OnTaxiNodeEnter(button)
   local directPrice = livePrices[dest]
   local directTime = LegTime(side, currentOrigin, dest)
 
-  local info = { directPrice = directPrice, directTime = directTime } -- for ns.AddMapTooltip
+  -- For ns.AddMapTooltip.
+  local info = { directPrice = directPrice, directTime = directTime, gamePrice = TaxiNodeCost(index) }
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
     info.trip = dest == journey.finalDestination and "Last ticket of your split trip" or

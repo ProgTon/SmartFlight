@@ -79,6 +79,19 @@ local methods = {
     self.hooked = self.hooked or {}
     self.hooked[name] = fn
   end,
+  SetPoint = function(self, point, to)
+    self.points = self.points or {}
+    self.points[point] = to
+  end,
+  SetWidth = function(self, w)
+    self.width = w
+  end,
+  SetHeight = function(self, h)
+    self.height = h
+  end,
+  GetEffectiveScale = function()
+    return 0.64
+  end,
   GetWidth = function()
     return 140
   end,
@@ -1122,14 +1135,24 @@ test("the flight map tooltip: SmartFlight's text and the box around it", functio
   madeUp()
   hover(2)
   local text = table.concat(tooltip, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-  eq(text, table.concat({ " ", "   SmartFlight", "  Direct flight || 3m 20s  ", " ", "  Cheaper with a stop",
-    "  Buy a new ticket at Beta", "  3s 0c (est.) || 7s 0c cheaper (70%)  ", "  4m 25s || 1m 5s longer (33%)  ", " ",
-    "  Shift-click to take this route" }, "\n"), "cheapest")
+  eq(text, table.concat({ " ", "   SmartFlight", "  Direct flight || 3m 20s  ", " ", "  Cheaper with a stop  ",
+    "  Buy a new ticket at Beta  ", "  3s 0c (est.) || 7s 0c cheaper (70%)  ", "  4m 25s || 1m 5s longer (33%)  ", " ",
+    "  Shift-click to take this route  " }, "\n"), "cheapest")
   local box
   for _, f in ipairs(frames) do
     box = f.parent == GameTooltip and f.top and f or box
   end
   eq(box.shown, true, "box around it")
+  eq(box.points.TOPLEFT.line, 2, "from the title")
+  eq(box.points.BOTTOMLEFT.line, 10, "to the last line")
+  eq(box.horizontal[1].height, 1, "a unit thick without PixelUtil")
+  PixelUtil = { GetNearestPixelSize = function(size, scale, minPixels)
+    return size * minPixels * 1.5 + (scale - scale)
+  end }
+  hover(2)
+  PixelUtil = nil
+  eq(box.horizontal[3].height, 1.5, "at least a pixel thick")
+  eq(box.vertical[2].width, 1.5, "the sides too")
   GameTooltip.hooked.OnTooltipCleared()
   eq(box.shown, false, "gone when the game reuses the tooltip")
   hover(2)
@@ -1151,6 +1174,32 @@ test("the flight map tooltip: SmartFlight's text and the box around it", functio
   issecretvalue = nil
   eq(box.shown, false, "no box when the title's width can't be read")
   eq(tooltipHas("Cheaper with a stop"), true, "the text still shows")
+
+  local cost = TaxiNodeCost
+  TaxiNodeCost = function() -- known on the last hover, now 0 again
+    return 0
+  end
+  hover(2)
+  TaxiNodeCost = cost
+  eq(tooltipHas("Direct flight || 10s 0c, 3m 20s"), true, "the price is said when the game's line has none")
+
+  local function trip(final)
+    SmartFlightCharDB.journey = { path = { "Beta", "Alpha", "Omega", "Far" }, startTime = clock,
+      finalDestination = final, directPrice = 500, flown = { "Beta", "Alpha" }, paid = 0, tickets = 1,
+      at = "Alpha", to = "Alpha", landedAt = clock, autoFly = false }
+    hover(2)
+    SmartFlightCharDB.journey = nil
+  end
+  trip("Far")
+  eq(tooltipHas("Next ticket toward Far"), true, "a stop of the trip under way")
+  trip("Omega")
+  eq(tooltipHas("Last ticket of your split trip"), true, "its last flight")
+
+  tooltip = {}
+  ns.AddMapTooltip({ directPrice = 100, gamePrice = 100, directTime = 100, split = { mode = "cheapest", saved = 10,
+    timeDiff = 0.3, directPrice = 100, directTime = 100,
+    best = { path = { "A", "B", "C" }, totalPrice = 90, totalTime = 100.3 } } })
+  eq(tooltipHas("1m 40s || same time"), true, "a fraction of a second is no difference")
 
   C_CurrencyInfo = { GetCoinTextureString = function(copper)
     return copper .. " coins"
