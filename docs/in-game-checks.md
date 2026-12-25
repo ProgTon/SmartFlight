@@ -56,4 +56,12 @@ returns can be read from play that is recorded anyway.
 
 | # | Check | Result |
 |---|---|---|
-| P1 | Hover a split: the tooltip and the panel show a percentage after the saving and after the time difference, and the panel's text and **Saved** line don't overlap a button or setting (`/probe` sfpct-1) | open |
+| P1 | Hover a split: the panel shows a percentage after the saving and after the time difference, and the panel's text and **Saved** line don't overlap a button or setting. The tooltip's percentages are in T1 | OK (2026-12-25, Anton's screenshot of Menethil Harbor → Darkshire) |
+
+## The flight map tooltip in a box (not released yet)
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Hover a split: "SmartFlight" sits in the top edge of a thin box around all of SmartFlight's text, no line runs through text or outside the tooltip, no text touches the right edge, the coins look like the game's, and a percentage follows the saving and the time difference | OK (2026-12-25, Anton's screenshot of Menethil Harbor → Darkshire). Anton then asked for the percentage right after the amount: "99c (15%) cheaper" |
+| T2 | Then hover a destination without a split (the box fits the one line), and something outside the map, such as a bag item (no box) (`/probe` sftip-2) | open |
+| T3 | Menethil Harbor map, hover Darkshire (and other splits): the tooltip doesn't cover the drawn route where another side of the flight master is free, and it stays put while the mouse moves on the node. Right after a split whose tooltip moved, a bag item's tooltip is in its usual place, with no box (`/probe` sftip-3) | Route visible at Menethil Harbor → Darkshire: OK (2026-12-25, Anton's screenshot). Jumping and the bag item: open |

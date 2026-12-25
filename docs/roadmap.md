@@ -35,6 +35,8 @@ much time it costs.
 | 2026-12-19 | **Every setting in the flight map side panel too** (Anton, from the Ideas list), not only in the window's Settings tab: Cheapest/Fastest, Fly On at stops, Minimap button, Debug info and the drawings option. |
 | 2026-12-23 | **Other client languages: say it now, support it later** (Anton). The CurseForge text and README say the built-in prices and times need the English client; matching flight masters by ID instead of name comes later. |
 | 2026-12-23 | **The review fixes don't depend on PR #30** (Anton isn't sure about showing cheapest and fastest together). They keep the Cheapest/Fastest mode; #30 stays open until Anton decides. |
+| 2026-12-25 | **New flight map tooltip** (Anton, picked from drawings): SmartFlight's lines in a thin box with the title set into its top edge, the direct price not repeated, coin icons, differences in plain words. PR #30's two-route tooltip would have to be adapted to it. |
+| 2026-12-25 | **The flight map tooltip keeps off the drawn route** (Anton: it covered the route in a CurseForge screenshot). It goes to the side of the flight master that covers the least of the route, and stays in the game's place when that is as good. |
 
 ## Open questions
 
@@ -113,6 +115,7 @@ The debug tooltip shows which step was used for each leg.
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
 - **Merged 2026-12-23, not released yet:** the review fixes (PR #33, `CHANGELOG.md` `[Unreleased]`).
 - **Merged 2026-12-24, not released yet:** savings also shown as percentages (PR #35).
+- **Merged 2026-12-25, not released yet:** the new flight map tooltip (PR #36, two decisions of 2026-12-25).
 - **On hold:** PR #30 (open question 6).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.

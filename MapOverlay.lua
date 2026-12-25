@@ -10,6 +10,7 @@ local GOAL_COLOR = { 1, 0.82, 0 }
 
 local overlay
 local lines, rings, labels = {}, {}, {}
+local segments = {} -- the lines on the map now: { from, to } node buttons
 
 local function EnsureOverlay()
   if overlay or not TaxiFrame then
@@ -44,6 +45,7 @@ local function Ring(i)
 end
 
 function ns.ClearRouteOnMap()
+  segments = {}
   for _, l in pairs(lines) do
     l:Hide()
   end
@@ -72,6 +74,7 @@ function ns.ShowRouteOnMap(path, buttonOf, nextLabel)
         l:SetStartPoint("CENTER", prev)
         l:SetEndPoint("CENTER", b)
         l:Show()
+        segments[#segments + 1] = { prev, b }
       end
       local ring, label = Ring(i - 1)
       local color = (i == #path) and GOAL_COLOR or STOP_COLOR
@@ -100,4 +103,9 @@ function ns.ShowRouteOnMap(path, buttonOf, nextLabel)
     prev = b
   end
   return shown
+end
+
+-- The lines drawn now, as { from, to } pairs of node buttons (for placing the tooltip beside them).
+function ns.RouteSegments()
+  return segments
 end

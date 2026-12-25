@@ -10,6 +10,8 @@ All notable changes to **SmartFlight** are documented in this file.
 
 ### Changed
 
+- The flight map tooltip is easier to read. Everything SmartFlight adds is in its own box, the direct price no longer shows twice, prices use coin icons, and a split says in plain words how it compares ("3m 16s (54%) longer").
+- The flight map tooltip moves to another side of the flight master when it would cover the route drawn on the map.
 - Times of an hour or more show as hours and minutes ("20h 34m" instead of "1234m 5s"), such as your total time in the air.
 
 ### Fixed
