@@ -185,7 +185,7 @@ flight masters on the way, and which ones depends on those the character knows.
 
 It is used for the map line and for times: `ns.TicketTime` adds up the route's flight paths, minus what not landing
 saves at each flight master passed (`PASSING_SAVED`: Undercity 74 s, Ironforge 44 s, most 2 s; medians of the
-built-in data). A built-in time is used only if it is within 20 s of that, a measured one within 60 s (it may be
+built-in data). A built-in time is used only if it is within 20 s of that, a measured one within 40 s (it may be
 from another character who flew another way); for a guessed route only the lower limit counts. Otherwise the sum
 is the time, marked `(est.)`. Fastest mode suggests nothing when the direct time is such a sum. Seen 2026-12-25: Thelsamar → Lakeshire, built-in 267 s, flies via Ironforge and
 Stormwind (the live price 333 = (110 + 50 + 210) × 0.9), 375 s added up.
@@ -327,7 +327,7 @@ Sensitive areas first; check these before changing related code.
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes. `ns.TicketTime` catches the ones that
-   don't fit; a difference of up to 20 s can still pass (60 s for a measured time). For tickets after the first, the
+   don't fit; a difference of up to 20 s can still pass (40 s for a measured time). For tickets after the first, the
    route is a guess. `GetNumRoutes` and `TaxiGetNodeSlot` exist on Forever (reference), but only
    Blizzard's `Blizzard_FlightMap` uses `TaxiGetNodeSlot`; their answers with `TaxiFrame` need the in-game
    check L1.

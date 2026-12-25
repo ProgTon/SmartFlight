@@ -141,7 +141,7 @@ end
 
 -- Measured times are shared by all characters, and another one may have flown another way. They are only
 -- dropped when they are clearly not from this ticket's route.
-local MEASURED_TOLERANCE = 60
+local MEASURED_TOLERANCE = 40
 
 -- Flight time for this character (Frequent Flier applied) or nil, and where it came from:
 -- "measured", "builtin" or "route" (added up from the flight paths of the ticket's route).

@@ -16,7 +16,7 @@ much time it costs.
 | 2026-12-13 | **Flights only.** Remove boats, zeppelins, Deeprun Tram and walks (data, settings, toggles, `/sf` commands, panel checkboxes). |
 | 2026-12-13 | **Fastest mode stays.** Confirmed by open question 3 (2026-12-14): it finds faster routes. |
 | 2026-12-14 | **Built-in flight times come from InFlight** (MIT, https://github.com/LudiusMaximus/InFlight). Ship its copyright notice and license text in `THIRD-PARTY-NOTICES.md`. |
-| 2026-12-14 | **Measured times always win.** (2026-12-25: except one more than 60 s off the ticket's own route, since times are shared by all characters.) Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
+| 2026-12-14 | **Measured times always win.** (2026-12-25: except one more than 40 s off the ticket's own route, since times are shared by all characters.) Built-in times only fill gaps and never overwrite a time the player measured. Implausible measurements (under ~10 s, or over 2× the built-in time) are ignored. |
 | 2026-12-14 | **Times are stored without the Frequent Flier boost.** Forever's Legacy perk "Frequent Flier" (per character) makes flights 20% faster. Divide measured times by the boost factor before storing; multiply when showing. Same approach as InFlight (`InFlight:FrequentFlierFactor`). |
 | 2026-12-14 | **Prices are collected by players** (from each flight master map they open) unless a built-in source is found. Live prices always win over stored ones (reputation discounts change prices per character). |
 | 2026-12-14 | **Built-in segment prices from the game's `TaxiPath` table** (wago.tools, Forever build) as estimates; live prices still win. |
@@ -107,7 +107,7 @@ The debug tooltip shows which step was used for each leg.
 - The game only routes through flight masters the character knows, so built-in game-route times
   can differ per character; measured times are the reliable ones. Since 2026-12-25 a time that doesn't fit the
   ticket's own route is replaced by one added up from its flight paths, marked (est.): built-in times more
-  than 20 s off, and measured ones more than 60 s off (another character may have flown another way)
+  than 20 s off, and measured ones more than 40 s off (another character may have flown another way)
   (architecture, "The way a ticket flies").
 
 ## Status and next

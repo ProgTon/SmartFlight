@@ -1582,9 +1582,9 @@ test("a time another character measured on another way isn't used", function()
   SmartFlightDB.routes.Alliance = { Thelsamar = { Lakeshire = { time = 267 } } }
   hover(5)
   eq(tooltipHas("Faster with"), false, "267 s, measured with Farholde Keep discovered")
-  SmartFlightDB.routes.Alliance.Thelsamar.Lakeshire.time = 330
+  SmartFlightDB.routes.Alliance.Thelsamar.Lakeshire.time = 340
   hover(4)
-  eq(tooltipHas("Direct flight || 5m 30s  "), true, "a measured time that can be this route's is used")
+  eq(tooltipHas("Direct flight || 5m 40s  "), true, "a measured time that can be this route's is used")
   SmartFlightDB.routes.Alliance = {}
   SmartFlightDB.settings.optimizeFor = "cheapest"
   GetNumRoutes, TaxiGetNodeSlot = nil, nil
