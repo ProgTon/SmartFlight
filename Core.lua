@@ -139,18 +139,20 @@ local function TicketRoute(side, from, to)
   return guessedRoutes[key] or nil, false
 end
 
+-- Measured times are shared by all characters, and another one may have flown another way. They are only
+-- dropped when they are clearly not from this ticket's route.
+local MEASURED_TOLERANCE = 60
+
 -- Flight time for this character (Frequent Flier applied) or nil, and where it came from:
 -- "measured", "builtin" or "route" (added up from the flight paths of the ticket's route).
 local function LegTime(side, from, to)
   local t, source = ns.GetTime(side, from, to)
-  if source ~= "measured" then
-    local route, exact = TicketRoute(side, from, to)
-    local added
-    t, added = ns.TicketTime(route, t, exact, function(a, b)
-      return HopTime(side, a, b)
-    end)
-    source = added and "route" or source
-  end
+  local route, exact = TicketRoute(side, from, to)
+  local added
+  t, added = ns.TicketTime(route, t, exact, function(a, b)
+    return HopTime(side, a, b)
+  end, source == "measured" and MEASURED_TOLERANCE or nil)
+  source = added and "route" or source
   return t and t * ns.SpeedFactor() or nil, source
 end
 
@@ -777,8 +779,7 @@ local function OnTaxiNodeEnter(button)
     if mode == "cheapest" then
       isBetter = ns.SplitSaving(directPrice, best) ~= nil
     else
-      -- An added-up direct time is a little too long (it counts the landings on the way), which would
-      -- make splits look faster than they are.
+      -- An added-up direct time can be some seconds off, too much to call a split faster.
       isBetter = directTime ~= nil and directSource ~= "route" and not best.timeUnknown and
                      best.totalTime < directTime
     end

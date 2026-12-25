@@ -1510,7 +1510,7 @@ end)
 -- Anton's map of 2026-12-25: Thelsamar, without Farholde Keep. The ticket to Lakeshire flies
 -- through Ironforge and Stormwind; its built-in time (267 s) is from someone who flew another way.
 local function thelsamar()
-  SmartFlightCharDB.journey = nil
+  SmartFlightCharDB.journey, SmartFlightCharDB.knownNodes = nil, {}
   SmartFlightDB.routes.Alliance = {}
   setMap({ { "Thelsamar", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 99 }, { "Stormwind", "REACHABLE", 144 },
     { "Lakeshire", "REACHABLE", 333 }, { "Darkshire", "REACHABLE", 441 }, { "Sentinel Hill", "REACHABLE", 243 },
@@ -1543,11 +1543,11 @@ test("no faster split from a time flown another way", function()
     eq(tooltipHas("Direct flight || 6m 20s  "), true, source .. ": direct")
     eq(tooltipHas("Faster with"), false, source .. ": no split via Lakeshire")
     hover(4)
-    eq(tooltipHas("Direct flight || 7m 12s (est.)  "), true, source .. ": 109 + 210 + 113 s, not 4m 27s")
+    eq(tooltipHas("Direct flight || 6m 15s (est.)  "), true, source .. ": 109 + 210 + 113 - 44 - 13 s, not 4m 27s")
     take(4)
     onTaxi = true
     runTimers()
-    eq(SmartFlightCharDB.flight.expected, 432, source .. ": the landing time in the window too")
+    eq(SmartFlightCharDB.flight.expected, 375, source .. ": the landing time in the window too")
     eq(SmartFlightCharDB.flight.expectedExact, false, source .. ": not a countdown")
     onTaxi = false
     SmartFlightCharDB.flight, SmartFlightCharDB.journey = nil, nil
@@ -1557,7 +1557,7 @@ test("no faster split from a time flown another way", function()
 end)
 
 test("a direct time added up from its flight paths doesn't make a split faster", function()
-  -- 900 s doesn't fit the game's route. The ticket from Ironforge (60 s) would look faster.
+  -- 900 s doesn't fit the game's route. With the ticket from Ironforge: 109 + 15 + 167 s.
   local times = ns.DefaultTimes.Alliance.Thelsamar
   local saved = times.Darkshire
   times.Darkshire = { time = 900 }
@@ -1565,12 +1565,44 @@ test("a direct time added up from its flight paths doesn't make a split faster",
   thelsamar()
   SmartFlightDB.settings.optimizeFor = "fastest"
   SmartFlightDB.routes.Alliance = { Stormwind = { Darkshire = { time = 30 } },
-    Ironforge = { Darkshire = { time = 60 } } }
+    Ironforge = { Darkshire = { time = 167 } } }
   hover(5)
-  eq(tooltipHas("Direct flight || 5m 49s (est.)  "), true, "109 + 210 + 30 s")
+  eq(tooltipHas("Direct flight || 4m 52s (est.)  "), true, "109 + 210 + 30 - 44 - 13 s")
   eq(tooltipHas("Faster with"), false, "no split")
   times.Darkshire = saved
   SmartFlightDB.routes.Alliance = {}
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+  GetNumRoutes, TaxiGetNodeSlot = nil, nil
+end)
+
+test("a time another character measured on another way isn't used", function()
+  gameRoutes(THELSAMAR)
+  thelsamar()
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  SmartFlightDB.routes.Alliance = { Thelsamar = { Lakeshire = { time = 267 } } }
+  hover(5)
+  eq(tooltipHas("Faster with"), false, "267 s, measured with Farholde Keep discovered")
+  SmartFlightDB.routes.Alliance.Thelsamar.Lakeshire.time = 330
+  hover(4)
+  eq(tooltipHas("Direct flight || 5m 30s  "), true, "a measured time that can be this route's is used")
+  SmartFlightDB.routes.Alliance = {}
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+  GetNumRoutes, TaxiGetNodeSlot = nil, nil
+end)
+
+test("a new ticket on the direct flight's own way isn't faster", function()
+  -- The built-in time to Lakeshire (359 s) is too long for this route, about 230 s.
+  SmartFlightCharDB.journey = nil
+  SmartFlightDB.routes.Alliance = {}
+  setMap({ { "Menethil Harbor", "CURRENT", 0 }, { "Ironforge", "REACHABLE", 297 },
+    { "Thorium Point", "REACHABLE", 1044 }, { "Morgan's Vigil", "REACHABLE", 1791 }, { "Lakeshire", "REACHABLE", 1980 } })
+  gameRoutes({ [2] = { 1, 2 }, [3] = { 1, 2, 3 }, [4] = { 1, 2, 3, 4 }, [5] = { 1, 2, 3, 4, 5 } })
+  fire("TAXIMAP_OPENED")
+  runTimers()
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  hover(5)
+  eq(tooltipHas("(est.)"), true, "direct time added up")
+  eq(tooltipHas("Faster with"), false, "no split at Morgan's Vigil")
   SmartFlightDB.settings.optimizeFor = "cheapest"
   GetNumRoutes, TaxiGetNodeSlot = nil, nil
 end)

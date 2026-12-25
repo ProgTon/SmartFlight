@@ -183,12 +183,12 @@ flight masters on the way, and which ones depends on those the character knows.
 - For later tickets (and if the game doesn't answer) it is a guess: the single flight path if there is one,
   else the fastest way through known flight masters. Kept per map opening (`guessedRoutes`).
 
-It is used for the map line and for times: `ns.TicketTime` uses a built-in time only if it fits the sum of the
-route's flight paths (up to 30 s + 20 s per flight master passed shorter; also not that much longer when the
-route is the game's own). Otherwise the sum is the time, marked `(est.)`. A measured time always wins.
-The sum counts landings the ticket doesn't make, so it is a little long: fastest mode suggests nothing when the
-direct time is such a sum. Seen 2026-12-25: Thelsamar → Lakeshire, built-in 267 s, flies via Ironforge and
-Stormwind (the live price 333 = (110 + 50 + 210) × 0.9), 432 s as a sum.
+It is used for the map line and for times: `ns.TicketTime` adds up the route's flight paths, minus what not landing
+saves at each flight master passed (`PASSING_SAVED`: Undercity 74 s, Ironforge 44 s, most 2 s; medians of the
+built-in data). A built-in time is used only if it is within 20 s of that, a measured one within 60 s (it may be
+from another character who flew another way); for a guessed route only the lower limit counts. Otherwise the sum
+is the time, marked `(est.)`. Fastest mode suggests nothing when the direct time is such a sum. Seen 2026-12-25: Thelsamar → Lakeshire, built-in 267 s, flies via Ironforge and
+Stormwind (the live price 333 = (110 + 50 + 210) × 0.9), 375 s added up.
 
 Covered by `tests/test_router.lua`, `tests/test_pricing.lua` and `tests/test_trips.lua`.
 `tests/test_addon_flow.lua` loads every file in the TOC against a stubbed WoW API and runs a
@@ -327,9 +327,8 @@ Sensitive areas first; check these before changing related code.
    broker works with any LibDataBroker display; the minimap button works without one.
 9. Built-in times are the game's route time for characters who knew the flight masters InFlight's
    authors knew; characters who know fewer may get longer game routes. `ns.TicketTime` catches the ones that
-   are clearly too short; a difference of up to about a minute can still pass. For tickets after the first, the
-   route is a guess. A time the player measured before discovering a flight master on a shorter way is kept
-   until they fly it again. `GetNumRoutes` and `TaxiGetNodeSlot` exist on Forever (reference), but only
+   don't fit; a difference of up to 20 s can still pass (60 s for a measured time). For tickets after the first, the
+   route is a guess. `GetNumRoutes` and `TaxiGetNodeSlot` exist on Forever (reference), but only
    Blizzard's `Blizzard_FlightMap` uses `TaxiGetNodeSlot`; their answers with `TaxiFrame` need the in-game
    check L1.
 10. **Map overlay:** confirmed in game (2026-12-19, build 71542): the node buttons are

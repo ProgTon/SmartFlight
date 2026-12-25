@@ -95,17 +95,29 @@ end
 -- A ticket over several flight paths flies through flight masters on the way, and which ones depends
 -- on those the character knows. The saved time of the whole ticket (built-in) may be from someone who
 -- flew another way, so it is only used when it fits the flight paths of this ticket's own route.
--- Not landing on the way mostly saves a few seconds. The most in InFlight's times (646 tickets of
--- both factions, 2026-12-25): 49 s past one flight master, 61 s past two, 85 s past three.
-local PASSING_SAVED, PASSING_SAVED_EACH = 30, 20
+local PASSING_SAVED = {
+  -- Seconds saved by flying past a flight master instead of landing there: medians of the tickets past
+  -- just that one in InFlight's times (2026-12-25). It depends on how far off the way the landing is.
+  ["Bloodvenom Post"] = 45,
+  ["Cenarion Hold"] = 9,
+  ["Farholde Keep"] = 37,
+  ["Ironforge"] = 44,
+  ["Morgan's Vigil"] = 25,
+  ["Stormwind"] = 13,
+  ["Thorium Point"] = 11,
+  ["Undercity"] = 74,
+}
+local PASSING_SAVED_ELSEWHERE = 2
+local TIME_TOLERANCE = 20 -- seconds a saved time may differ from its route's
 
 -- Time of a ticket that flies `route` (node names, start and end included).
 --   wholeTime  the saved time of the whole ticket, or nil
 --   exact      true if the route is the game's own, not SmartFlight's guess of it. A guess is the
 --              fastest way there, so it can only show that wholeTime is too short.
 --   hopTime    function(from, to) -> seconds or nil, for one flight path
+--   tolerance  seconds wholeTime may differ from the route's time (default 20)
 -- Returns seconds or nil, and true if it was added up from the flight paths instead of wholeTime.
-function ns.TicketTime(route, wholeTime, exact, hopTime)
+function ns.TicketTime(route, wholeTime, exact, hopTime, tolerance)
   if not route or #route < 3 then
     return wholeTime, false
   end
@@ -116,9 +128,12 @@ function ns.TicketTime(route, wholeTime, exact, hopTime)
       return wholeTime, false
     end
     sum = sum + t
+    if i > 1 then
+      sum = sum - (PASSING_SAVED[route[i]] or PASSING_SAVED_ELSEWHERE)
+    end
   end
-  local slack = PASSING_SAVED + PASSING_SAVED_EACH * (#route - 2)
-  if wholeTime and wholeTime >= sum - slack and (not exact or wholeTime <= sum + slack) then
+  tolerance = tolerance or TIME_TOLERANCE
+  if wholeTime and wholeTime >= sum - tolerance and (not exact or wholeTime <= sum + tolerance) then
     return wholeTime, false
   end
   return sum, true

@@ -72,4 +72,4 @@ returns can be read from play that is recorded anyway.
 |---|---|---|
 | L1 | Thelsamar map, `/sf debug`, hover Lakeshire: "Flies: Thelsamar > Ironforge > Stormwind > Lakeshire (game)". "(guess)" there means the game didn't answer `GetNumRoutes` / `TaxiGetNodeSlot` (`/probe` sfline-1) | open |
 | L2 | Same map in fastest mode, hover Darkshire: no faster split via Lakeshire (before: "38s (10%) faster") (`/probe` sfline-1) | open |
-| L3 | Menethil Harbor map in cheapest mode, hover Darkshire: the green line goes Thelsamar, Ironforge, Stormwind, Darkshire, with rings only on Thelsamar and Darkshire (`/probe` sfline-2) | open |
+| L3 | Menethil Harbor map in cheapest mode, hover Darkshire: the green line goes Thelsamar, Ironforge, Stormwind, Darkshire, with rings only on Thelsamar and Darkshire. With `/sf debug` on, the first ticket, which isn't under the mouse, "flies Menethil Harbor > Thelsamar (game)" (`/probe` sfline-2) | open |
