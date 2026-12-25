@@ -201,8 +201,8 @@ local PLACES = {
   { "BOTTOMRIGHT", "TOPLEFT", -1, 1 },
   { "TOPRIGHT", "BOTTOMLEFT", -1, -1 },
 }
-local ROUTE_MARGIN = 10 -- pixels kept free around the route
-local ROUTE_STEP = 8 -- pixels between the points of a line that are looked at
+local ROUTE_MARGIN = 10 -- kept free around the route
+local ROUTE_STEP = 8 -- distance between the points of a line that are looked at
 local STOP_WEIGHT = 5 -- a covered stop counts as this many covered points
 
 local function Readable(...)
@@ -215,7 +215,7 @@ local function Readable(...)
   return select("#", ...) > 0
 end
 
--- The drawn route as points in screen pixels: { x, y, weight }, or nil if there is none.
+-- The drawn route as points in GetScaledRect's units: { x, y, weight }, or nil if there is none.
 local function RoutePoints()
   local points = {}
   for _, segment in ipairs(ns.RouteSegments()) do
