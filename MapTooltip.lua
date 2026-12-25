@@ -114,7 +114,7 @@ local function DoubleLine(left, right)
   GameTooltip:AddDoubleLine(INDENT .. left, right .. INDENT)
 end
 
--- "99c cheaper (15%)": how a split differs from the direct flight. diff is split minus direct.
+-- "99c (15%) cheaper": how a split differs from the direct flight. diff is split minus direct.
 local function Difference(diff, direct, format, less, more, same)
   if not diff then
     return ""
@@ -125,8 +125,8 @@ local function Difference(diff, direct, format, less, more, same)
     return GREY .. same .. "|r"
   end
   local percent = ns.Percent(diff, direct)
-  return (diff < 0 and GREEN or ORANGE) .. format(math.abs(diff)) .. " " .. (diff < 0 and less or more) ..
-      (percent and " (" .. percent .. ")" or "") .. "|r"
+  return (diff < 0 and GREEN or ORANGE) .. format(math.abs(diff)) ..
+      (percent and " (" .. percent .. ")" or "") .. " " .. (diff < 0 and less or more) .. "|r"
 end
 
 local function AddSplit(split)

@@ -376,7 +376,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
   hover(2)
   eq(tooltipHas("Buy new tickets at Thelsamar, then Ironforge, then Stormwind"), true,
     "Menethil Harbor > Darkshire stops")
-  eq(tooltipHas("99c cheaper ("), true, "full saving with the estimated discount at Thelsamar")
+  eq(tooltipHas("99c ("), true, "full saving with the estimated discount at Thelsamar")
   eq(tooltipHas("(est.)"), true, "marked est.")
 
   SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
@@ -385,7 +385,7 @@ test("real prices: splits through flight masters never visited (seen in game 202
   fire("TAXIMAP_OPENED")
   hover(2)
   eq(tooltipHas("Buy a new ticket at Ironforge"), true, "Thelsamar > Southshore via Ironforge")
-  eq(tooltipHas("1s 98c cheaper ("), true, "the saving seen in game")
+  eq(tooltipHas("1s 98c ("), true, "the saving seen in game")
   SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
 
@@ -1136,7 +1136,7 @@ test("the flight map tooltip: SmartFlight's text and the box around it", functio
   hover(2)
   local text = table.concat(tooltip, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   eq(text, table.concat({ " ", "   SmartFlight", "  Direct flight || 3m 20s  ", " ", "  Cheaper with a stop  ",
-    "  Buy a new ticket at Beta  ", "  3s 0c (est.) || 7s 0c cheaper (70%)  ", "  4m 25s || 1m 5s longer (33%)  ", " ",
+    "  Buy a new ticket at Beta  ", "  3s 0c (est.) || 7s 0c (70%) cheaper  ", "  4m 25s || 1m 5s (33%) longer  ", " ",
     "  Shift-click to take this route  " }, "\n"), "cheapest")
   local box
   for _, f in ipairs(frames) do
@@ -1210,7 +1210,7 @@ test("the flight map tooltip: SmartFlight's text and the box around it", functio
   SmartFlightDB.settings.optimizeFor = "cheapest"
   eq(tooltipHas("Faster with a stop"), true, "fastest")
   eq(tooltip[7]:find("faster", 1, true) ~= nil, true, "the time comes first in fastest mode")
-  eq(tooltipHas("1400 coins (est.) || 400 coins more (40%)"), true, "coin icons")
+  eq(tooltipHas("1400 coins (est.) || 400 coins (40%) more"), true, "coin icons")
 end)
 
 test("the flight map tooltip moves off the drawn route", function()
