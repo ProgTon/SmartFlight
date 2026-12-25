@@ -115,7 +115,7 @@ The debug tooltip shows which step was used for each leg.
   2026-12-19 and 2026-12-21; still open: #21 checks 2–4 (`docs/in-game-checks.md`, `/probe`).
 - **Merged 2026-12-23, not released yet:** the review fixes (PR #33, `CHANGELOG.md` `[Unreleased]`).
 - **Merged 2026-12-24, not released yet:** savings also shown as percentages (PR #35).
-- **In review:** the new flight map tooltip (2026-12-25 decision), before the CurseForge screenshots.
+- **Merged 2026-12-25, not released yet:** the new flight map tooltip (PR #36, two decisions of 2026-12-25).
 - **On hold:** PR #30 (open question 6).
 - **Next:** the open #21 checks, then open question 4 (how discounts combine, and how the game
   rounds), in game.
