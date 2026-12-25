@@ -21,6 +21,7 @@ Trips.lua
 History.lua
 UI.lua
 MapOverlay.lua
+MapTooltip.lua
 Core.lua
 Window.lua
 Broker.lua

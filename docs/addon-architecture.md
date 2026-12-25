@@ -34,7 +34,8 @@ for in-game tests. Without them only `Broker.lua` does nothing.
 | `Router.lua` | Route search (Dijkstra). Pure: everything comes in as functions | `FindRoute` |
 | `UI.lua` | Formatting and frame helpers; picks templates only if `DoesTemplateExist` says the client has them | `FormatMoney`, `FormatTime`, `Percent`, `Template`, `CreateBackdropFrame`, `CreateButton`, `CreateCheck` |
 | `MapOverlay.lua` | Draws a split route on the flight map (line, numbered rings on stops, gold ring on the destination) on SmartFlight's own frame over `TaxiFrame` | `ShowRouteOnMap`, `ClearRouteOnMap` |
-| `Core.lua` | Events, hooks, map scan, tooltip, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI`, `BuyWhenPriced`, `StopWaitingPurchase` |
+| `MapTooltip.lua` | SmartFlight's part of a destination's flight map tooltip: the lines, and the box around them with the title in its top edge (own frame, child of `GameTooltip`) | `AddMapTooltip`, `HideMapTooltipBox` |
+| `Core.lua` | Events, hooks, map scan, what the tooltip says, the split on the table (offer), flight map side panel with Go button, flight timing, `/sf` | `RefreshUI`, `BuyWhenPriced`, `StopWaitingPurchase` |
 | `Window.lua` | The SmartFlight window in the Achievements/Statistics look (as Countless): tabs Overview / History / Settings on the left with the flight or trip under way below them; the History and Overview lists draw a fixed set of reused rows | `ToggleWindow`, `GetWindow`, `RefreshWindow`, `TripStatus`, `TotalsText`, `RowText`, `OverviewRows` |
 | `Broker.lua` | LibDataBroker object (Titan Panel and other display addons) and LibDBIcon minimap button | `InitBroker`, `RefreshBroker`, `HasMinimapButton`, `SetMinimapButtonShown` |
 
@@ -92,12 +93,11 @@ overwritten by built-ins). Then `edges` and the removed `allow*` settings are de
    path that is free in the built-in prices, such as Rut'theran Village ↔ Auberdine): it isn't used or
    stored, and prices are read again on hover and when a ticket is bought.
 3. **Hover** (hook after Blizzard's `TaxiNodeOnButtonEnter`): re-reads the live prices (and
-   re-observes the discount if one changed), adds the direct price ("unknown price" if there is
-   none yet) and time,
+   re-observes the discount if one changed), works out the direct price and time,
    runs `ns.FindRoute`, and if a route with stops beats the direct flight in the current mode
    (cheapest: `ns.SplitSaving`, which needs at least 1c saved per ticket, since each ticket's
    price can be off by under 1c from rounding),
-   adds the stops, cost (with savings) and time difference, and makes it the **offer** (the
+   passes the stops, cost and time difference to `ns.AddMapTooltip`, and makes it the **offer** (the
    split on the table: one per map, shown in the side panel and drawn on the map), unless the
    hovered node is the current offer's first stop (hovering it to click it keeps the offer).
    Also remembers the hovered button per node index, for the map overlay. Debug mode adds
@@ -182,8 +182,13 @@ that the real client behaves like the stubs.
 
 ## UI
 
-- **Tooltip lines** on `GameTooltip` (flow step 3). `(est.)` marks prices that rely on a guessed
-  discount.
+- **Flight map tooltip** (`MapTooltip.lua`, flow step 3): lines on `GameTooltip` under a
+  "SmartFlight" title: the direct flight's time (its price only when it is unknown or 0, since the
+  game shows it above), and for a split the stops, price and time, each with its difference to the
+  right; what the mode is about comes first. `(est.)` marks prices that rely on a guessed discount.
+  A thin box is drawn around them, anchored to the tooltip's lines (`GetLeftLine`), and hidden when the tooltip is
+  cleared or hidden (`HookScript` on `OnTooltipCleared` and `OnHide`), since the whole game shares
+  it. If the title's width can't be read, the text shows without the box. Debug lines come after the box.
 - **Flight map side panel** (`SmartFlightTaxiPanel`) next to `TaxiFrame`: mode button; the next
   ticket of a trip under way with a "Not continuing" button, else the offer (destination, stops,
   saving, time difference; the same button reads "Clear" and drops the offer), else a hint to hover a destination; a **Go to <stop>** button that
@@ -208,7 +213,7 @@ that the real client behaves like the stubs.
   it and takes the click: it buys the offer's first ticket through `BuyWhenPriced`, as Go does
   (so Fly On at stops applies). Its `OnEnter` calls `TaxiNodeOnButtonEnter(node)` to show the
   node's tooltip again; releasing Shift or leaving hides it. The split tooltip says
-  "Shift-click: take the split (like Go)".
+  "Shift-click to take this route".
 - **Fly On at stops** (`autoFly`, window checkbox): when the map opens at a stop of a split trip
   (within the trip window) whose ticket was bought with Go or Shift-click (`journey.autoFly`), and
   Shift isn't held (`IsShiftKeyDown`), `AutoFly` buys the next ticket with `TakeTaxiNode`, as the
@@ -257,7 +262,8 @@ that the real client behaves like the stubs.
 `C_Reputation.GetFactionDataByID`, `C_Traits.GetConfigIDByTreeID`, `C_Traits.GetNodeInfo`,
 `Constants.LegacyConsts`, `DoesTemplateExist`, `IsShiftKeyDown`, `UnitName`, `date`, `strtrim`, `GameTooltip`, `TaxiFrame`,
 `UIParent`, `DEFAULT_CHAT_FRAME`, `SlashCmdList`, `UISpecialFrames`, `LibStub`,
-`UnitGUID`, `issecretvalue`, `C_Texture.GetAtlasInfo`;
+`UnitGUID`, `issecretvalue`, `C_Texture.GetAtlasInfo`, `C_CurrencyInfo.GetCoinTextureString`,
+`GameTooltip:AddDoubleLine`, `NumLines` and `GetLeftLine`;
 templates `UIPanelButtonTemplate`, `UICheckButtonTemplate`, `BackdropTemplate`, `SearchBoxTemplate`,
 `UIPanelCloseButton`; events `ADDON_LOADED`, `TAXIMAP_OPENED`, `TAXIMAP_CLOSED`, `UPDATE_MOUSEOVER_UNIT`,
 `MODIFIER_STATE_CHANGED`, `PLAYER_CONTROL_GAINED`,

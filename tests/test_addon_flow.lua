@@ -123,6 +123,18 @@ local tooltip = {}
 GameTooltip.AddLine = function(_, l)
   tooltip[#tooltip + 1] = l
 end
+GameTooltip.AddDoubleLine = function(_, l, r)
+  tooltip[#tooltip + 1] = l .. " || " .. r
+end
+GameTooltip.NumLines = function()
+  return #tooltip
+end
+local titleWidth = 90
+GameTooltip.GetLeftLine = function(_, i)
+  return tooltip[i] and { line = i, GetStringWidth = function()
+    return titleWidth
+  end }
+end
 local chat = {}
 DEFAULT_CHAT_FRAME = {
   AddMessage = function(_, m)
@@ -258,9 +270,10 @@ local function lastFlight()
   return ns.DecodeFlight(h, h.flights[#h.flights])
 end
 
+-- Without colour codes, so a test reads like the tooltip does.
 local function tooltipHas(text)
   for _, l in ipairs(tooltip) do
-    if l:find(text, 1, true) then
+    if l:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):find(text, 1, true) then
       return true
     end
   end
@@ -285,8 +298,8 @@ test("a split trip from the tooltip suggestion to arrival", function()
     { "Sentinel Hill", "REACHABLE", 477 }, { "Darkshire", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Cheaper with split tickets"), true, "suggestion shown")
-  eq(tooltipHas("Darkshire > Sentinel Hill > Stormwind"), true, "stops")
+  eq(tooltipHas("Cheaper with "), true, "suggestion shown")
+  eq(tooltipHas("Buy new tickets at Darkshire, then Sentinel Hill, then Stormwind"), true, "stops")
   take(5)
   fly(175)
   eq(ns.NextStop(ns.PendingJourney(time())), "Sentinel Hill", "next ticket")
@@ -348,8 +361,9 @@ test("real prices: splits through flight masters never visited (seen in game 202
     { "Ironforge", "REACHABLE", 297 }, { "Stormwind", "REACHABLE", 342 }, { "Southshore", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Thelsamar > Ironforge > Stormwind"), true, "Menethil Harbor > Darkshire stops")
-  eq(tooltipHas("(save 99c, "), true, "full saving with the estimated discount at Thelsamar")
+  eq(tooltipHas("Buy new tickets at Thelsamar, then Ironforge, then Stormwind"), true,
+    "Menethil Harbor > Darkshire stops")
+  eq(tooltipHas("99c cheaper ("), true, "full saving with the estimated discount at Thelsamar")
   eq(tooltipHas("(est.)"), true, "marked est.")
 
   SmartFlightCharDB.discounts = { ["Booty Bay"] = 0.9 }
@@ -357,8 +371,8 @@ test("real prices: splits through flight masters never visited (seen in game 202
     { "Menethil Harbor", "REACHABLE", 297 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("Stop at: |cffffffffIronforge|r"), true, "Thelsamar > Southshore via Ironforge")
-  eq(tooltipHas("(save 1s 98c, "), true, "the saving seen in game")
+  eq(tooltipHas("Buy a new ticket at Ironforge"), true, "Thelsamar > Southshore via Ironforge")
+  eq(tooltipHas("1s 98c cheaper ("), true, "the saving seen in game")
   SmartFlightDB.routes, SmartFlightCharDB.discounts, SmartFlightCharDB.listPrices = routes, discounts, listPrices
 end)
 
@@ -635,10 +649,11 @@ test("a price of 0 when the map opens is read again on hover and purchase", func
   fire("TAXIMAP_OPENED")
   eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Darkshire"), nil, "0 not stored")
   hover(2)
-  eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "still 0: unknown, not 0c")
+  eq(tooltipHas("Direct flight || unknown price, "), true, "still 0: unknown, not 0c")
   m[2][3], m[3][3] = 639, 512
   hover(2)
-  eq(tooltipHas("Direct: |cffffffff6s 39c|r"), true, "price read again on hover")
+  eq(tooltipHas("unknown price"), false, "price read again on hover")
+  eq(tooltipHas("6s 39c"), false, "the game shows the direct price itself")
   eq(ns.GetListPrice("Alliance", "Menethil Harbor", "Ironforge") ~= nil, true, "other prices stored too")
   m[2][3] = 0 -- after the click the map may answer 0 again; the known price is kept
   take(2)
@@ -770,7 +785,7 @@ test("Shift-click on a destination with a split takes the split, like Go", funct
   end
   tooltip = {}
   hooks.TaxiNodeOnButtonEnter(node)
-  eq(tooltipHas("Shift-click: take the split (like Go)"), true, "hint in the tooltip")
+  eq(tooltipHas("Shift-click to take this route"), true, "hint in the tooltip")
   eq(#frames, before, "no layer without Shift")
   shift = true
   fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
@@ -850,7 +865,7 @@ test("map drawings can be switched off, from the panel or the window, in step", 
   hover(2)
   eq(drawn, nil, "nothing drawn while off")
   eq(textShown("Split to |cffffffffIronforge|r") ~= nil, true, "the panel still shows the split")
-  eq(tooltipHas("Cheaper with split tickets"), true, "the tooltip still shows it")
+  eq(tooltipHas("Cheaper with "), true, "the tooltip still shows it")
   local windowCheck = textShown("Draw routes on the flight map").parent
   eq(windowCheck.checked, false, "the window's checkbox follows")
   windowCheck.checked = true
@@ -1103,6 +1118,52 @@ test("a split picked at a stop of another trip replaces that trip", function()
   fire("TAXIMAP_CLOSED")
 end)
 
+test("the flight map tooltip: SmartFlight's text and the box around it", function()
+  madeUp()
+  hover(2)
+  local text = table.concat(tooltip, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  eq(text, table.concat({ " ", "   SmartFlight", "  Direct flight || 3m 20s  ", " ", "  Cheaper with a stop",
+    "  Buy a new ticket at Beta", "  3s 0c (est.) || 7s 0c cheaper (70%)  ", "  4m 25s || 1m 5s longer (33%)  ", " ",
+    "  Shift-click to take this route" }, "\n"), "cheapest")
+  local box
+  for _, f in ipairs(frames) do
+    box = f.parent == GameTooltip and f.top and f or box
+  end
+  eq(box.shown, true, "box around it")
+  GameTooltip.hooked.OnTooltipCleared()
+  eq(box.shown, false, "gone when the game reuses the tooltip")
+  hover(2)
+  eq(box.shown, true, "back on the next hover")
+  hover(1)
+  eq(box.shown, false, "not on a place you can't fly to")
+  hover(2)
+  GameTooltip.hooked.OnHide()
+  eq(box.shown, false, "gone with the tooltip")
+
+  hover(3)
+  eq(#tooltip, 3, "no split: only the direct flight's time")
+  eq(box.shown, true, "box there too")
+
+  issecretvalue = function(v)
+    return v == titleWidth
+  end
+  hover(2)
+  issecretvalue = nil
+  eq(box.shown, false, "no box when the title's width can't be read")
+  eq(tooltipHas("Cheaper with a stop"), true, "the text still shows")
+
+  C_CurrencyInfo = { GetCoinTextureString = function(copper)
+    return copper .. " coins"
+  end }
+  SmartFlightDB.settings.optimizeFor = "fastest"
+  hover(2)
+  C_CurrencyInfo = nil
+  SmartFlightDB.settings.optimizeFor = "cheapest"
+  eq(tooltipHas("Faster with a stop"), true, "fastest")
+  eq(tooltip[7]:find("faster", 1, true) ~= nil, true, "the time comes first in fastest mode")
+  eq(tooltipHas("1400 coins (est.) || 400 coins more (40%)"), true, "coin icons")
+end)
+
 test("a fastest split taken before its direct price loaded is still a trip that flies on", function()
   SmartFlightDB.settings.optimizeFor = "fastest"
   local m = madeUp()
@@ -1111,7 +1172,7 @@ test("a fastest split taken before its direct price loaded is still a trip that 
   fire("TAXIMAP_OPENED")
   runTimers()
   hover(2)
-  eq(tooltipHas("Direct: |cffaaaaaaunknown price|r"), true, "not loaded yet")
+  eq(tooltipHas("Direct flight || unknown price, "), true, "not loaded yet")
   m[2][3], m[4][3] = 1000, 900
   local go = textShown("Go to Gamma")
   go.scripts.OnClick(go)
@@ -1152,7 +1213,7 @@ test("a split never stops at a flight master the character hasn't discovered", f
   runTimers()
   hover(2)
   eq(tooltipHas("Hub"), false, "no undiscovered stop")
-  eq(tooltipHas("Stop at: |cffffffffBeta|r"), true, "the best route through discovered ones")
+  eq(tooltipHas("Buy a new ticket at Beta"), true, "the best route through discovered ones")
   local known = SmartFlightCharDB.knownNodes
   eq(known.Hub, nil, "Hub forgotten")
   eq(known.Far, nil, "a node only shown on a route's way isn't known")
@@ -1163,7 +1224,7 @@ test("a split never stops at a flight master the character hasn't discovered", f
   fire("TAXIMAP_OPENED")
   runTimers()
   hover(2)
-  eq(tooltipHas("Stop at: |cffffffffHub|r"), true, "used once discovered")
+  eq(tooltipHas("Buy a new ticket at Hub"), true, "used once discovered")
   fire("TAXIMAP_CLOSED")
 end)
 
@@ -1174,7 +1235,7 @@ test("a flight that is free in the game's data shows 0c and is flown on to", fun
   setMap({ { "Rut'theran Village", "CURRENT", 0 }, { "Auberdine", "REACHABLE", 0 }, { "Astranaar", "REACHABLE", 0 } })
   fire("TAXIMAP_OPENED")
   hover(2)
-  eq(tooltipHas("|cffffffff0c|r"), true, "Auberdine is free")
+  eq(tooltipHas("Direct flight || 0c, "), true, "Auberdine is free")
   hover(3)
   eq(tooltipHas("unknown price"), true, "any other 0 is a price not loaded yet")
   onTaxi = true

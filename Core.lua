@@ -600,42 +600,6 @@ local function FindBestRoute(side, dest, mode)
   })
 end
 
-local function AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
-  local stops = {}
-  for i = 2, #best.path - 1 do
-    stops[#stops + 1] = best.path[i]
-  end
-
-  GameTooltip:AddLine(mode == "fastest" and "|cff66ccff[SmartFlight] Faster with split tickets|r" or
-                          "|cff33ff66[SmartFlight] Cheaper with split tickets|r")
-  GameTooltip:AddLine("  Stop at: |cffffffff" .. table.concat(stops, " > ") .. "|r |cffaaaaaa(buy a new ticket)|r")
-
-  local costLine = "  Cost: |cffffffff" .. FormatMoney(best.totalPrice) .. "|r"
-  if best.priceUnknown then
-    costLine = "  Cost: |cffaaaaaaunknown|r"
-  elseif saved and saved > 0 then
-    costLine = costLine .. " |cff33ff66(save " .. FormatMoney(saved) .. Share(saved, directPrice) .. ")|r"
-  elseif saved and saved < 0 then
-    costLine = costLine .. " |cffffaa00(+" .. FormatMoney(-saved) .. Share(saved, directPrice, "+") .. ")|r"
-  end
-  if best.priceEstimated and not best.priceUnknown then
-    costLine = costLine .. " |cffaaaaaa(est.)|r"
-  end
-  GameTooltip:AddLine(costLine)
-
-  if timeDiff then
-    local diff = "|cffaaaaaa(same)|r"
-    if timeDiff > 0 then
-      diff = "|cffffaa00(+" .. FormatTime(timeDiff) .. Share(timeDiff, directTime, "+") .. ")|r"
-    elseif timeDiff < 0 then
-      diff = "|cff33ff66(-" .. FormatTime(-timeDiff) .. Share(timeDiff, directTime, "-") .. ")|r"
-    end
-    GameTooltip:AddLine("  Time: |cffffffff" .. FormatTime(best.totalTime) .. "|r " .. diff)
-  else
-    GameTooltip:AddLine("  Time: |cffaaaaaaunknown|r")
-  end
-end
-
 -- Shift-click on a destination with a split takes the split, as Go does. The game buys the direct
 -- ticket as soon as a node is clicked, so while Shift is held over such a node, SmartFlight puts
 -- its own button on top of it to take that click.
@@ -692,6 +656,7 @@ local function OnTaxiNodeEnter(button)
   if not button or not button.GetID or not currentOrigin or not SmartFlightDB then
     return
   end
+  ns.HideMapTooltipBox()
   local index = button:GetID()
   nodeButtons[index] = button
   splitNode = nil
@@ -712,19 +677,12 @@ local function OnTaxiNodeEnter(button)
   local directPrice = livePrices[dest]
   local directTime = LegTime(side, currentOrigin, dest)
 
+  local info = { directPrice = directPrice, directTime = directTime } -- for ns.AddMapTooltip
   local journey = ns.PendingJourney(time())
   if journey and journey.at == currentOrigin and ns.NextStop(journey) == dest then
-    GameTooltip:AddLine(" ")
-    GameTooltip:AddLine(dest == journey.finalDestination and
-                            "|cff00ff00[SmartFlight] Last ticket of your split trip|r" or
-                            ("|cff00ff00[SmartFlight] Next ticket toward " .. journey.finalDestination .. "|r"))
+    info.trip = dest == journey.finalDestination and "Last ticket of your split trip" or
+                    ("Next ticket toward " .. journey.finalDestination)
   end
-
-  GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("|cffffd100[SmartFlight]|r Direct: " ..
-                          (directPrice and ("|cffffffff" .. FormatMoney(directPrice) .. "|r") or
-                              "|cffaaaaaaunknown price|r") .. ", " ..
-                          (directTime and FormatTime(directTime) or "|cffaaaaaaunknown time|r"))
 
   local best, isBetter = FindBestRoute(side, dest, mode), false
   if best and #best.path > 2 then
@@ -753,9 +711,16 @@ local function OnTaxiNodeEnter(button)
       }
       RefreshTaxiPanel()
     end
-    AddSplitLines(mode, best, saved, timeDiff, directPrice, directTime)
+    info.split = {
+      mode = mode,
+      best = best,
+      saved = saved,
+      timeDiff = timeDiff,
+      directPrice = directPrice,
+      directTime = directTime,
+    }
     if offer and offer.finalDestination == dest then
-      GameTooltip:AddLine("  |cffaaaaaaShift-click: take the split (like Go)|r")
+      info.canTake = true
       splitNode = button
       if IsShiftKeyDown and IsShiftKeyDown() then
         ShowShiftLayer()
@@ -768,6 +733,7 @@ local function OnTaxiNodeEnter(button)
     RefreshTaxiPanel()
   end
 
+  ns.AddMapTooltip(info)
   if cfg.debugMode then
     AddDebugLines(side, dest, directPrice, directTime, best, isBetter)
   end

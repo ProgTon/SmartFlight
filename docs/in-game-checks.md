@@ -56,4 +56,11 @@ returns can be read from play that is recorded anyway.
 
 | # | Check | Result |
 |---|---|---|
-| P1 | Hover a split: the tooltip and the panel show a percentage after the saving and after the time difference, and the panel's text and **Saved** line don't overlap a button or setting (`/probe` sfpct-1) | open |
+| P1 | Hover a split: the panel shows a percentage after the saving and after the time difference, and the panel's text and **Saved** line don't overlap a button or setting (`/probe` sfpct-1). The tooltip's percentages are in T1 | open |
+
+## The flight map tooltip in a box (not released yet)
+
+| # | Check | Result |
+|---|---|---|
+| T1 | Hover a split: "SmartFlight" sits in the top edge of a thin box around all of SmartFlight's text, no line runs through text or outside the tooltip, the coins look like the game's, and a percentage follows the saving and the time difference (`/probe` sftip-1) | open |
+| T2 | Then hover a destination without a split (the box fits the one line), and something outside the map, such as a bag item (no box) (`/probe` sftip-2) | open |
